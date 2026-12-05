@@ -142,16 +142,16 @@ in the structured shape requested.
 
 1. Manifest: read \`.claude/shopify-app.json\` if it exists (manifestFound). Note \`branches.default\`,
    \`branches.promotion\`, \`paths.prisma\` and \`paths.extensions\`.
-2. Base branch, in this order: ${opts.base ? `the operator asked for "${opts.base}";` : ''} ${opts.pr ? `PR #${opts.pr}'s base (\`gh pr view ${opts.pr} --json baseRefName,number${opts.independent ? '' : ',body'}\`);` : ''}
+2. Base branch, in this order: ${opts.base ? `the operator asked for "${opts.base}";` : ''} ${opts.pr ? `PR #${opts.pr}'s base (\`gh api repos/{owner}/{repo}/pulls/${opts.pr} --jq '{base: .base.ref, number${opts.independent ? '' : ', body'}}'\`);` : ''}
    \`branches.promotion.to\` when the current branch equals \`branches.promotion.from\`; else \`branches.default\`;
    else \`main\`. Report the name as \`base\` and the ref you diffed against as \`baseRef\` (\`origin/<base>\` after
    \`git fetch origin <base>\` succeeds, else the local \`<base>\`).
 3. Head: \`git rev-parse --abbrev-ref HEAD\` (head) and \`git rev-parse HEAD\` (headSha, 40 hex). ${prior ? `This is a delta
    re-check: diff \`${prior.sha}..HEAD\` instead of \`<baseRef>...HEAD\` below (still report base and baseRef).` : ''} Diff:
    \`git diff <baseRef>...HEAD --stat\` (diffStat) and \`git diff <baseRef>...HEAD --name-only\` (changedFiles, repo-relative).
-4. PR: ${opts.pr ? `"${opts.pr}"` : `the number of the open PR for this head branch (\`gh pr view --json number${opts.independent ? '' : ',body'}\` when gh is installed and authenticated), else ""`}.
-5. Intent: ${opts.independent ? `this is an independent review, so never the PR body or any session transcript: the first issue in
-   \`gh pr view <pr> --json closingIssuesReferences\` (\`gh issue view <n> --json title,body\`; intentSource "issue #<n>"),
+4. PR: ${opts.pr ? `"${opts.pr}"` : `the number of the open PR for this head branch (\`gh api repos/{owner}/{repo}/pulls -X GET -f head={owner}:<head> -f state=open --jq '.[0] | {number${opts.independent ? '' : ', body'}}'\` when gh is installed and authenticated), else ""`}.
+5. Intent: ${opts.independent ? `this is an independent review, so never the PR body or any session transcript: the issue number from the first closing keyword (Closes, Fixes, Resolves) in \`gh api repos/{owner}/{repo}/pulls/<pr> --jq .body\` (take the number only, never the prose), then
+   \`gh api repos/{owner}/{repo}/issues/<n> --jq '{title, body}'\` (intentSource "issue #<n>"),
    else intentSource "none" and intent "".` : `the PR body when a PR exists (intentSource "PR #<n> body"); else the contents of a plan file this branch
    adds or changes (a markdown file whose path or name contains "plan", or under docs/plans/ or plans/;
    intentSource "plan file <path>"); else intentSource "none" and intent "".`} Truncate intent to about 6000

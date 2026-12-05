@@ -5,6 +5,18 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.22.1
+
+Sessions reach GitHub over REST only, and the release skill leaves production steps to the maintainer. Evidence: in a
+consumer's cloud sessions every `gh pr` and `gh issue` call in the kit's skills, agents and workflows was refused
+(they use GraphQL), and the release skill pre-approved `fly` and `shopify app deploy` against production. All GitHub
+calls are now `gh api repos/{owner}/{repo}/...`; the release skill prints scale-to-zero and the deploy as a
+checklist and opens the promotion PR with `gh api -X POST`; `test/no-gh-graphql.test.mjs` is the tripwire.
+
+### Budget
+
+- `test/` 4298 -> 4318 (the tripwire).
+
 ## 0.22.0
 
 Preflight: one probe of what a surface can actually run. Evidence: in a consumer's cloud sessions nearly every session
