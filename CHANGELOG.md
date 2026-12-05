@@ -31,7 +31,7 @@ manifest; nothing probed the surface.
 
 ### Budget
 
-- `hooks/` 2350 -> 2568 (the probe script, its two registrations, the doctor's drift line), `test/` 4075 -> 4291
+- `hooks/` 2350 -> 2575 (the probe script, its two registrations, the doctor's drift line), `test/` 4075 -> 4298
   (`test/preflight.test.mjs`), `schemas/` 280 -> 309 (the `preflight` section), `templates/` 1285 -> 1288 (the three
   rules and the settings entry): the consumer's mid-task blockers above. `skills/` and `README.md` stay at their
   ceilings by tightening other lines.

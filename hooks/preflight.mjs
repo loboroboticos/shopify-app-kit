@@ -6,7 +6,8 @@
 // Zero dependencies; node 20+. Never throws: a broken probe is a `fail` with the error as its evidence.
 //   node preflight.mjs [--full] [--json] [--hook] [--parent-only] [--can <lane>] [--only <cap,cap>] [--root <dir>]
 // Exit: 0 no required capability failed, 1 one did, 2 usage or an unreadable manifest. --can: 0 runnable, 1 not, 2 an
-// unknown lane. --hook (stdin: the hook JSON) runs the fast tier, prints at most HOOK_CAP characters, always exits 0.
+// unknown lane. --hook (stdin: the hook JSON) runs the fast tier, ignores --json and --can, prints at most HOOK_CAP
+// characters and always exits 0.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -14,6 +15,7 @@ import { spawn, spawnSync } from 'node:child_process';
 const HOOK_CAP = 1500;
 const MANIFEST = path.join('.claude', 'shopify-app.json');
 const FULL_BY_DEFAULT = ['host', 'command'];
+const NEEDS = { tool: ['bin'], env: ['names', 'array'], file: ['path'], plugin: ['name'], host: ['url'], command: ['run'] }; // required probe fields
 const ci = process.env.GITHUB_ACTIONS === 'true';
 const surface = ci ? 'ci' : 'session';
 const trunc = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -116,14 +118,18 @@ async function check(consumer, opts, sessionDir) {
   const pf = m?.preflight;
   if (!pf || typeof pf !== 'object') return { ...consumer, none: true };
   const caps = Object.entries(pf.capabilities ?? {}).filter(([name]) => !opts.only || opts.only.includes(name));
-  const results = await Promise.all(caps.map(([name, c]) => {
+  const results = await Promise.all(caps.map(([name, raw]) => {
+    const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const tier = c.tier ?? (FULL_BY_DEFAULT.includes(c.probe) ? 'full' : 'fast');
     const base = { name, probe: c.probe, tier, required: c.required !== false, owner: c.owner ?? 'agent', fix: c.fix ?? '' };
     if (Array.isArray(c.surfaces) && !c.surfaces.includes(surface)) return { ...base, status: 'n/a', evidence: `not a ${surface} capability` };
     if (tier === 'full' && !opts.full) return { ...base, status: 'not run', evidence: 'full tier; run with --full' };
     const run = async () => {
       try {
+        if (c !== raw) return { status: 'fail', evidence: `the capability must be an object, not ${JSON.stringify(raw)}` };
         if (!PROBES[c.probe]) return { status: 'fail', evidence: `unknown probe type ${JSON.stringify(c.probe)}` };
+        const [field, kind] = NEEDS[c.probe] ?? [];
+        if (field && !(kind === 'array' ? Array.isArray(c[field]) && c[field].length : typeof c[field] === 'string' && c[field])) return { status: 'fail', evidence: `probe ${c.probe} needs ${field} (${kind === 'array' ? 'a non-empty array of names' : 'a string'})` };
         return await PROBES[c.probe](c, { root: consumer.root, sessionDir });
       } catch (e) { return { status: 'fail', evidence: `probe error: ${trunc(e.message)}` }; }
     };
@@ -133,10 +139,11 @@ async function check(consumer, opts, sessionDir) {
   const lanes = Object.entries(pf.lanes ?? {}).map(([label, names]) => {
     const list = Array.isArray(names) ? names : [];
     const declared = (n) => (pf.capabilities ?? {})[n] !== undefined;
+    if (opts.only && list.some((n) => declared(n) && !opts.only.includes(n))) return null; // --only left part of this lane out
     const missing = list.filter((n) => !declared(n) || by[n]?.status === 'fail').map((n) => (declared(n) ? n : `${n} (undeclared)`));
     const notRun = list.filter((n) => declared(n) && (!by[n] || by[n].status === 'not run'));
     return { label, status: missing.length ? 'not runnable' : notRun.length ? 'unknown' : 'runnable', missing, notRun };
-  });
+  }).filter(Boolean);
   const count = (s) => results.filter((r) => r.status === s).length;
   const summary = { pass: count('pass'), fail: count('fail'), requiredFail: results.filter((r) => r.status === 'fail' && r.required).length, na: count('n/a'), notRun: count('not run') };
   return { ...consumer, capabilities: results, lanes, summary };
@@ -180,7 +187,7 @@ async function main() {
   let opts;
   try { opts = parseArgs(process.argv.slice(2)); } catch (e) { console.error(`preflight: ${e.message}\nusage: node preflight.mjs [--full] [--json] [--hook] [--parent-only] [--can <lane>] [--only <cap,cap>] [--root <dir>]`); return process.argv.includes('--hook') ? 0 : 2; }
   let input = {};
-  if (opts.hook) { opts.full = false; try { input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { input = {}; } }
+  if (opts.hook) { Object.assign(opts, { full: false, json: false, can: null }); try { input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { input = {}; } }
   const start = input.cwd || process.cwd();
   const sessionDir = input.cwd || process.env.CLAUDE_PROJECT_DIR || null;
   const { consumers, nested } = findConsumers(opts, start);
@@ -204,7 +211,7 @@ async function main() {
   const reports = await Promise.all(consumers.map((c) => check(c, opts, sessionDir)));
   if (opts.only && !reports.some((r) => r.capabilities?.length)) { console.error(`preflight: no capability named ${opts.only.join(', ')}`); return opts.hook ? 0 : 2; }
   const code = Math.max(0, ...reports.map((r) => (r.error ? 2 : r.summary?.requiredFail ? 1 : 0)));
-  if (opts.json) { console.log(JSON.stringify({ surface, tier: opts.full ? 'full' : 'fast', exit: code, consumers: reports.map(({ manifest, ...r }) => r) }, null, 2)); return opts.hook ? 0 : code; }
+  if (opts.json) { console.log(JSON.stringify({ surface, tier: opts.full ? 'full' : 'fast', exit: code, consumers: reports.map(({ manifest, ...r }) => r) }, null, 2)); return code; }
   const live = reports.filter((r) => !r.none);
   if (opts.hook) { if (live.length) console.log(hookText(live, opts)); return 0; }
   console.log(reports.map((r) => (r.error ? `preflight ${r.label}: ${r.error}` : r.none ? `preflight ${r.label}: the manifest has no preflight section; nothing to probe.` : table(r, opts))).join('\n\n'));

@@ -4,14 +4,14 @@
   "dirs": {
     "agents": 760,
     "docs": 190,
-    "hooks": 2568,
+    "hooks": 2575,
     "lessons": 45,
     "routines": 715,
     "schemas": 309,
     "scripts": 70,
     "skills": 3460,
     "templates": 1288,
-    "test": 4291,
+    "test": 4298,
     "workflows": 1090
   },
   "files": {

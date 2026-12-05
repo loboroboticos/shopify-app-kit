@@ -68,16 +68,19 @@ describe('preflight probes', () => {
     ['command: timeout', { probe: 'command', run: 'echo started; sleep 5', timeout: 1 }, 'fail', /timed out after 1s/],
     ['command: cwd outside the root', { probe: 'command', run: 'true', cwd: '..' }, 'fail', /outside/],
     ['an unknown probe type is a fail, never a throw', { probe: 'telepathy' }, 'fail', /unknown probe type "telepathy"/],
-    ['a broken probe is a fail with the error', { probe: 'tool' }, 'fail', /probe error|bin|argument/],
+    ['a probe missing its field is a fail naming it', { probe: 'tool' }, 'fail', /^probe tool needs bin \(a string\)$/],
+    ['env: no names is a fail, not a vacuous pass', { probe: 'env' }, 'fail', /^probe env needs names/],
+    ['command: no run is a fail, not bash running "undefined"', { probe: 'command' }, 'fail', /^probe command needs run/],
+    ['a non-object capability is a fail, never a throw', null, 'fail', /^the capability must be an object, not null$/],
   ]) test(label, () => { const c = one(probe, ['--full'], opts); assert.equal(c.status, status, c.evidence); assert.match(c.evidence, evidence); });
 
   test('command evidence is truncated to 160 characters', () => assert.ok(one({ probe: 'command', run: `printf '${'x'.repeat(400)}'` }).evidence.length <= 160));
 
   test('guards from the hook cwd: inside passes, the parent fails', () => {
     const root = consumer({ capabilities: { g: { probe: 'guards' } } });
-    const at = (cwd) => json(pf(['--json', '--hook', '--root', root], { input: { cwd } })).consumers[0].capabilities[0];
-    assert.equal(at(path.join(root, '.claude')).status, 'pass');
-    assert.match(at(tmp).evidence, new RegExp(`session started in ${tmp}, so ${root}/\\.claude/settings\\.json did not load`));
+    const at = (cwd) => pf(['--hook', '--root', root], { input: { cwd } }).stdout;
+    assert.match(at(path.join(root, '.claude')), /: 1 pass, 0 fail/);
+    assert.match(at(tmp), new RegExp(`session started in ${tmp}, so ${root}/\\.claude/settings\\.json did not load`));
   });
 
   test('host probes run concurrently', () => {
@@ -128,13 +131,17 @@ describe('preflight tiers, surfaces and exit codes', () => {
   test('lane lines: runnable, not runnable, unknown until --full', () => {
     const out = pf(['--root', consumer({ capabilities: caps, lanes: { a: ['forced'], b: ['fast'], c: ['slow'] } })]).stdout;
     for (const l of ['lane a: runnable', 'lane b: not runnable here (missing: fast)', 'lane c: unknown until --full (not run: slow)']) assert.ok(out.includes(l), `${l}\n${out}`);
+    const only = pf(['--full', '--only', 'forced', '--root', consumer({ capabilities: caps, lanes: { a: ['forced'], b: ['fast', 'forced'] } })]).stdout;
+    assert.match(only, /lane a: runnable/); assert.doesNotMatch(only, /lane b/, 'a lane --only cut is left out, not "unknown until --full"');
   });
 });
 
 describe('preflight --hook and secrets', () => {
   test('--hook always exits 0 and stays under 1,500 characters with many failures, printing nothing for passes', () => {
     const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`cap-${i}`, { probe: 'file', path: `missing-${i}`, fix: `create missing-${i} with a long explanation of how`.repeat(2) }]));
-    const r = pf(['--hook'], { input: { cwd: consumer({ capabilities: { ...many, good: { probe: 'file', path: '.claude' } }, lanes: { l: ['cap-1'] } }) } });
+    const cwd = consumer({ capabilities: { ...many, good: { probe: 'file', path: '.claude' } }, lanes: { l: ['cap-1'] } });
+    for (const extra of [['--json'], ['--can', 'l']]) { const x = pf(['--hook', ...extra], { input: { cwd } }); assert.ok(x.status === 0 && x.stdout.length <= 1500, `--hook ${extra.join(' ')}`); }
+    const r = pf(['--hook'], { input: { cwd } });
     assert.equal(r.status, 0);
     assert.ok(r.stdout.length <= 1500, `${r.stdout.length} characters`);
     assert.match(r.stdout, /^preflight c\d+ \(session, fast tier\): 1 pass, 60 fail/);
