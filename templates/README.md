@@ -41,7 +41,7 @@ the guards and stamping the manifest. The same script works by hand:
 | `.github/workflows/dependency-audit.yml` | Weekly dependency audit; a High or Critical finding opens or comments an issue through the failure-issue action and the run stays green. | `.github/actions/failure-issue` |
 | `.github/actions/failure-issue/action.yml` | Composite action: search open issues, comment on the match or create one. Idempotent per open issue. | `issues: write` |
 | `.github/dependabot.yml` | Weekly bumps for actions, npm (root and server) and docker; minor and patch grouped; framework majors ignored as deliberate migrations. | `paths.server` |
-| `.github/ISSUE_TEMPLATE/work-item.md` | Deprecated in 0.24.0; use `work-item.yml`. The work-item template with the "Close condition needs" ladder and the irreversibility check. | `.claude/rules/pr-and-issues.md` |
+| `.github/ISSUE_TEMPLATE/work-item.md` | Deprecated in 0.23.2 (deleted in 0.24.0); use `work-item.yml`. The work-item template with the "Close condition needs" ladder and the irreversibility check. | `.claude/rules/pr-and-issues.md` |
 | `.github/pull_request_template.md` | The default PR shape: what changed and why, `Verified:`, `Not run:`, `Surprises:`, one issue link. | `.claude/rules/pr-and-issues.md` |
 | `.github/PULL_REQUEST_TEMPLATE/release.md` | The promotion PR shape: verdict sentence first, then `Not run:`, `Roll back:`, `Cannot be undone:`. | `branches.promotion` |
 | `.github/commit-template.txt` | The commit shape for `git config commit.template`: outcome subject under 70 characters, why in the body, `Refs`. | `.github/pull_request_template.md` |
