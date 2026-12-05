@@ -115,7 +115,7 @@ the research first; never write "if the other side handles it this is fine" when
 
 1. Independent audit with fresh eyes: read the diff, then the changed files in full, then whatever they touch.
 2. Only after that, if `### PR` names a pull request and you have P1 or higher findings, read its discussion
-   (`gh pr view --comments` or the GitHub tools available to you). Validate and attribute anything from there
+   (`gh api repos/{owner}/{repo}/issues/<n>/comments` or the GitHub tools available to you). Validate and attribute anything from there
    that you include.
 3. Do not spawn subagents.
 

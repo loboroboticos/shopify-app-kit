@@ -162,7 +162,7 @@ and return them in the structured shape requested.
    any migrations/ directory or under prismaPath. touchesPrisma: any changed file under prismaPath, named
    schema.prisma, or under a migrations/ directory. extensionFiles: changed files under one of the extensions
    directories. workflowFiles: changed files under .github/workflows/.
-4. PR: ${opts.pr ? `"${opts.pr}"` : 'the number of the open PR from <from> into <to> (`gh pr list --base <to> --head <from> --json number,body` when gh is installed and authenticated), else ""'};
+4. PR: ${opts.pr ? `"${opts.pr}"` : 'the number of the open PR from <from> into <to> (`gh api repos/{owner}/{repo}/pulls -X GET -f base=<to> -f head={owner}:<from> -f state=open --jq ".[0] | {number, body}"` when gh is installed and authenticated), else ""'};
    prBody: that PR's body when one exists, else "" (truncate to about 6000 characters and say so in notes).
 5. refsResolved: true only when \`git rev-parse --verify\` succeeded on both headRef and baseRef and the diff ran;
    false when either ref is missing or the diff failed (an empty changedFiles then means "unknown", not "nothing").

@@ -132,7 +132,7 @@ const scope = await agent(`You are the read-only scoping pass for a plan review 
 create branches, stashes or worktrees. Gather the facts below with the file system, jq and (when installed) gh, and
 return them in the structured shape requested.
 
-1. The plan: ${opts.plan ? `read the file \`${opts.plan}\` (source "plan file ${opts.plan}")` : opts.pr ? `the body of PR #${opts.pr} (\`gh pr view ${opts.pr} --json body,title,number\`; source "PR #${opts.pr} body")` : opts.issue ? `the body of issue #${opts.issue} (\`gh issue view ${opts.issue} --json body,title,number\`; source "issue #${opts.issue}")` : 'the plan file this branch adds or changes (a markdown file whose path or name contains "plan", or under docs/plans/ or plans/), else the body of the open PR for this branch, else planFound false'}.
+1. The plan: ${opts.plan ? `read the file \`${opts.plan}\` (source "plan file ${opts.plan}")` : opts.pr ? `the body of PR #${opts.pr} (\`gh api repos/{owner}/{repo}/pulls/${opts.pr} --jq '{body, title, number}'\`; source "PR #${opts.pr} body")` : opts.issue ? `the body of issue #${opts.issue} (\`gh api repos/{owner}/{repo}/issues/${opts.issue} --jq '{body, title, number}'\`; source "issue #${opts.issue}")` : 'the plan file this branch adds or changes (a markdown file whose path or name contains "plan", or under docs/plans/ or plans/), else the body of the open PR for this branch, else planFound false'}.
    Return the plan text verbatim in plan (truncate to about 12000 characters and say so in notes), a five-line
    summary in summary, and its markdown headings in order in sections.
 2. request: the raw initiating request when the plan cites one (an issue it links, a "Request" or "Problem" section,

@@ -36,9 +36,9 @@ splices and checks it, and its tests are the specification. Never hand-edit the 
 1. The review returns the receipt: `/shopify-app-kit:pre-pr-review` as `receipt` in its result; the `review` skill
    builds `{ v: 1, kind: "review", sha, base, verdict, confirmed, roster, models, independent: null }` itself.
 2. Write it to a scratch file, then in the repo:
-   `gh pr view <n> --json body --jq .body > body.md`,
+   `gh api repos/{owner}/{repo}/pulls/<n> --jq .body > body.md`,
    `node "${CLAUDE_PLUGIN_ROOT}/hooks/review-gate.mjs" splice body.md receipt.json > new.md` (the plugin's copy, never
-   a branch's), `gh pr edit <n> --body-file new.md`. `splice` refuses a malformed receipt and keeps the rest of the
+   a branch's), `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@new.md`. `splice` refuses a malformed receipt and keeps the rest of the
    body byte for byte. Scratch files go outside the repo.
 3. The sha is `git rev-parse HEAD` at review time: check `receipt.sha` equals it, and push exactly what was
    reviewed before splicing. `review-gate.mjs receipt < body.md` prints the current receipt alone.
