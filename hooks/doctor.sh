@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# shopify-app-kit v0.21.1
+# shopify-app-kit v0.22.0
 # hooks/doctor.sh: SessionStart briefing for a consumer repo. Validates .claude/shopify-app.json structurally
 # (required keys, enums, patterns of schema v1), prints one paragraph of facts to stdout, reports vendored-hook
 # drift and a kit.routines entry that is not a consumer routine this kit ships, checks the two companions (the
 # Shopify plugin and the graphify skill), and, when gh is on PATH, prints the last successful run of every
 # scheduled workflow. Never exits non-zero. Silent when the repo has no manifest (it is not a consumer).
-# Registered by the plugin's hooks/hooks.json; not vendored.
+# Registered by the plugin's hooks/hooks.json (beside preflight.mjs --parent-only); not vendored.
 set -uo pipefail
 
 # The graphify release the templates' kit-bootstrap.sh installs; both pins are compared by test/templates.test.mjs.
@@ -148,11 +148,12 @@ if [ -d "$hookdir" ]; then
 elif [ -n "$kv" ]; then
   echo "Drift: the manifest says kit.version $kv but $root/.claude/hooks/kit/ does not exist; run /shopify-app-kit:sync."
 fi
-# The review gate sync vendors beside the guards: once synced to this kit, both files are there and stamped like them.
+# The review gate and preflight, vendored by sync beside the guards: once synced to this kit, each is there and stamped.
 if [ -n "$kv" ] && [ "$kv" = "$KIT_VERSION" ] && [ -d "$root/.github" ]; then
-  for g in .github/kit/review-gate.mjs .github/workflows/kit-review-gate.yml; do
+  for g in .github/kit/review-gate.mjs .github/workflows/kit-review-gate.yml .github/kit/preflight.mjs; do
     gv="$(sed -n '2s/^[#/]* shopify-app-kit v//p' "$root/$g" 2>/dev/null)"
-    if [ -z "$gv" ]; then echo "Drift: $g is missing or has no version header, so PRs are not review-gated; run /shopify-app-kit:sync."
+    case "$g" in *preflight*) why="nothing probes what a session or CI can run" ;; *) why="PRs are not review-gated" ;; esac
+    if [ -z "$gv" ]; then echo "Drift: $g is missing or has no version header, so $why; run /shopify-app-kit:sync."
     elif [ "$gv" != "$kv" ]; then echo "Drift: $g is v$gv but the manifest's kit.version is $kv; re-run /shopify-app-kit:sync."; fi
   done
 fi

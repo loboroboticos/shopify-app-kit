@@ -37,6 +37,12 @@ Each is enforced by the named hook or test; the sentence here is the pointer, no
 - A `human:*` label says who does the work, not who closes the issue: a session closes it once that work is
   done and its close condition is met, a routine never does (`.claude/rules/pr-and-issues.md`).
 
+## Preflight
+
+- If no preflight summary is in context at session start, run `node .github/kit/preflight.mjs` before anything else.
+- On a new blocker, stop; do not work around it or skip the test. Add a capability with a probe and a fix to the manifest's `preflight` section, then fix it or escalate. The same blocker must not hit twice.
+- Never report work as verified when a required test tier did not run; say what did not run and why.
+
 ## Pointers
 
 - Docs map: `docs/README.md`, "Docs map" section; one owner per fact.

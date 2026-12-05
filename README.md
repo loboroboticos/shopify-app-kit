@@ -30,6 +30,7 @@ The repo root is the plugin root and its own marketplace.
 | `/shopify-app-kit:pre-pr-review` | Workflow (`workflows/pre-pr-review.js`): scopes the branch from the manifest, runs the diff-stage roster in parallel (the stack reviewers only when the diff touches their files), merges findings on the same spot, sends every blocker and major to a skeptic, and returns one verdict (`block`, `changes-needed`, `approve`) with the merged findings and the review receipt for the PR body. Takes an optional base branch or `{ base, pr, reviewers, all, models, independent, independentFiles, delta, reviewerSession }`. |
 | `/shopify-app-kit:independent-review <PR>` | The outsider review the gate requires on `review.independentFor` paths: pre-pr-review in independent mode (intent from the linked issue and the house rules only, the full roster plus `review-correctness`, an efficiency pass, an adversarial pass on the risky files), one COMMENT review carrying its receipt, and the link recorded in the PR body's receipt. Model-invocable, so an orchestrator can start it in a fresh session; it refuses in a session that authored the head commits or was handed the author's plan or notes. |
 | `hooks/kit-review-gate.yml` + `hooks/review-gate.mjs` | The review gate, vendored by `sync` to `.github/workflows/` and `.github/kit/`. See [The review gate](#the-review-gate). |
+| `hooks/preflight.mjs` | Probes what this surface (a session or CI) can actually run, from the manifest's `preflight` section, and prints each failure with its fix and owner. Vendored by `sync` to `.github/kit/`; runs at SessionStart, in CI and on demand. See [Preflight](#preflight). |
 | `/shopify-app-kit:release-readiness` | Workflow (`workflows/release-readiness.js`): scopes the promotion range (`branches.promotion.from` -> `.to`, or `{ base, head }`), runs only the release dimensions the manifest enables (`api-version`, `webhooks`, `migrations` when the range touches `paths.prisma`, `branch-model`, `billing` when `billing.live`, `extension` when `paths.extensions` is set, `app-store-review` for a public app, its auth and scope checks over the whole checkout), each as one read-only kit agent on the shared finding shape, verifies every blocker and major, and returns `go`, `go-with-notes` or `no-go` with the findings and a pasteable checklist for the promotion PR body (the `release` skill's list, pre-ticked where a dimension passed). A dimension that returns nothing keeps the verdict off `go`. |
 | `/shopify-app-kit:plan-review` | Workflow (`workflows/plan-review.js`): runs the four `design-review-*` agents in parallel on a plan (a markdown file path, a PR number whose body is the plan, or `#<issue>`), with the manifest facts the plan touches and the ADR directory in their prompts; merges findings on the same section, verifies every blocker and major, and returns `sound`, `revise` or `rethink` with the findings and the decisions the plan should record as ADRs (findings a reviewer tags `adr: true`). |
 | `hooks/guard-shopify-cli.sh` | PreToolUse guard for `shopify app dev`, `shopify app deploy`, `shopify app config use`, `<pm> run deploy` and `shopify theme dev`, driven by the manifest's `shopifyCli` policies, read from this checkout only: a checkout that predates a stricter policy enforces the older one until its `.claude/shopify-app.json` is updated from `origin/<default>`; the doctor reports the difference at session start, the drift notice after the next guarded `git` or `gh` call. Fails closed when the manifest or `jq` is missing. |
@@ -82,11 +83,11 @@ The repo root is the plugin root and its own marketplace.
 2. Write `.claude/shopify-app.json` (see the manifest contract below; start from
    `test/fixtures/manifests/npm-root-app.json` or `pnpm-root-app.json`).
 
-3. Run `/shopify-app-kit:sync`. It copies `hooks/lib.sh` and `hooks/guard-*.sh` into `.claude/hooks/kit/`, sets
-   `kit.version` in the manifest, and prints the `hooks.PreToolUse` snippet to add to `.claude/settings.json`
-   (one entry per guard; the snippet is in `skills/sync/SKILL.md`, step 5). Guards are vendored on purpose: they
+3. Run `/shopify-app-kit:sync`. It copies `hooks/lib.sh` and `hooks/guard-*.sh` into `.claude/hooks/kit/` (the gate
+   and preflight into `.github/`), sets `kit.version` in the manifest, and prints the settings snippet (one entry
+   per guard plus preflight under SessionStart; `skills/sync/SKILL.md`, step 5). Guards are vendored on purpose: they
    fire from the consumer's own settings even when the plugin has not loaded (fresh clone, offline marketplace).
-   The plugin's `hooks/hooks.json` registers only the SessionStart doctor.
+   The plugin's `hooks/hooks.json` registers the SessionStart doctor and `preflight.mjs --parent-only`.
 
 4. Commit `.claude/shopify-app.json`, `.claude/hooks/kit/` and `.claude/settings.json`. Run `/shopify-app-kit:doctor`
    in a new session; it should report no drift.
@@ -99,16 +100,9 @@ A new app starts from the official template and then applies the kit's repo shel
 shopify app init --template=https://github.com/Shopify/shopify-app-template-react-router
 ```
 
-`templates/` holds everything the template does not give you: the verify gate that rehearses migrations from
-an empty database and fails on schema drift, secret scanning from a version-pinned checksum-verified gitleaks
-binary, a weekly dependency audit that opens an issue on a High or Critical finding, dependabot with framework
-majors ignored, the work-item issue template whose "Close condition needs" ladder names who can close each item,
-an `.env.example` that says which value is public, a docs map with the test that keeps it complete and undated,
-the ADR shape and the seed decisions a new app takes before Phase 1, a `.claudeignore` that keeps `graphify-out/`
-out of context, and the `.claude/` wiring (the marketplace pin, the remote-session bootstrap hook, a starter
-manifest with expiring offline tokens, App Pricing and RLS Postgres, four path-scoped rule seeds, the four
-vendored guards registered, a short CLAUDE.md). `templates/README.md` lists every file and every placeholder,
-plus the gitleaks version and checksum; `test/templates.test.mjs` keeps the directory honest.
+`templates/` holds everything the template does not give you (the `templates/` row above);
+`templates/README.md` lists every file, every placeholder and the gitleaks pin, and `test/templates.test.mjs`
+keeps the directory honest.
 
 `/shopify-app-kit:new-app <app-name>` does the whole thing: the preconditions, `shopify app init` (or a clone
 when init would need the maintainer's account), the overlay through `skills/new-app/scripts/apply-overlay.mjs`,
@@ -121,9 +115,6 @@ Upgrading: bump nothing in the consumer, just re-run `/shopify-app-kit:sync` aft
 The doctor flags hook headers whose `# shopify-app-kit vX.Y.Z` line no longer matches `kit.version`. Point the
 manifest's optional `$schema` at the newest tag
 (`https://raw.githubusercontent.com/loboroboticos/shopify-app-kit/v<version>/schemas/shopify-app.v1.schema.json`).
-
-Tags are created by `.github/workflows/release-tag.yml` when a version bump merges to `main`; nobody pushes a
-kit tag by hand (see [Developing the kit](#developing-the-kit)).
 
 ## Companion plugins
 
@@ -318,6 +309,15 @@ author. A dismissed review or a base manifest change does not re-run the gate on
 
 What it proves: a session reviewed this commit and recorded it; a role-holder's receipt attests, not proves. Independence
 is a fresh session without the author's context plus the maintainer's merge, not who starts it or which account.
+
+## Preflight
+
+`hooks/preflight.mjs` probes what a session or CI can run before a task meets a blocker halfway. `preflight.capabilities`
+maps a name to one probe: `tool` (`bin`, `min`), `env` (`names`; values never printed), `file` (`path`), `plugin`
+(`name`), `guards`, `host` (`url`, `expect`; curl), `command` (`run`, `cwd`, `timeout`), plus `tier` (`fast`, or `full`
+for `--full`), `required`, `surfaces` (`session`, `ci`), a one-line `fix` and its `owner` (`agent`, `human`);
+`preflight.lanes` groups them, and `--can <lane>` answers by exit code. In CI it is one step in the existing workflow:
+`run: node .github/kit/preflight.mjs --full`. Flags and exit codes: the script's header; each key: the schema.
 
 ## Lessons
 

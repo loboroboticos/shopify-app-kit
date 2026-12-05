@@ -119,7 +119,7 @@ describe('templates/', () => {
     }
   });
 
-  test('settings.json pins the kit marketplace and registers the guards and the bootstrap hook', () => {
+  test('settings.json pins the kit marketplace and registers the guards, the bootstrap hook and preflight', () => {
     const s = JSON.parse(read('.claude/settings.json'));
     assert.equal(s.extraKnownMarketplaces['shopify-app-kit'].source.repo, 'loboroboticos/shopify-app-kit');
     assert.equal(s.enabledPlugins['shopify-app-kit@shopify-app-kit'], true);
@@ -135,7 +135,9 @@ describe('templates/', () => {
     for (const tool of ['mcp__github__merge_pull_request', 'mcp__plugin_github_github__push_files']) {
       assert.ok(mcp.some((h) => new RegExp(`^(?:${h.matcher})$`).test(tool) && h.hooks.some((x) => x.command.includes('hooks/kit/guard-protected-branch.sh'))), tool);
     }
-    assert.ok(s.hooks.SessionStart.flatMap((h) => h.hooks.map((x) => x.command)).some((c) => c.includes('kit-bootstrap.sh')));
+    const start = s.hooks.SessionStart.flatMap((h) => h.hooks.map((x) => x.command));
+    assert.ok(start.some((c) => c.includes('kit-bootstrap.sh')));
+    assert.ok(start.includes('node "$CLAUDE_PROJECT_DIR/.github/kit/preflight.mjs" --hook'), 'preflight runs at SessionStart from the vendored copy');
   });
 
   test('YAML templates pass the structural check before and after substitution', () => {
