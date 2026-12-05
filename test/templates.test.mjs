@@ -137,6 +137,10 @@ describe('templates/', () => {
     }
     const start = s.hooks.SessionStart.flatMap((h) => h.hooks.map((x) => x.command));
     assert.ok(start.some((c) => c.includes('kit-bootstrap.sh')));
+    const boot = s.hooks.SessionStart.filter((h) => h.hooks.some((x) => x.command.includes('kit-bootstrap.sh')));
+    assert.equal(boot.length, 1);
+    assert.equal(boot[0].matcher, 'startup', 'the bootstrap runs for the startup source only');
+    assert.equal(boot[0].hooks.length, 1, 'nothing else rides on the startup matcher');
     assert.ok(start.includes('node "$CLAUDE_PROJECT_DIR/.github/kit/preflight.mjs" --hook'), 'preflight runs at SessionStart from the vendored copy');
   });
 
@@ -246,27 +250,19 @@ describe('templates/', () => {
     }
   });
 
-  test('kit-bootstrap.sh is remote-only, installs both plugins and graphify at the doctor\'s pin, writes the opt-out and never fails the session', () => {
+  test('kit-bootstrap.sh is remote-only, installs the pinned kit release and the companion, writes the opt-out and never fails the session', () => {
     const text = read('.claude/hooks/kit-bootstrap.sh');
     assert.match(text, /CLAUDE_CODE_REMOTE/);
-    assert.match(text, /claude plugin marketplace add loboroboticos\/shopify-app-kit/);
-    assert.match(text, /grep -q 'shopify-app-kit@shopify-app-kit'/);
+    assert.match(text, /claude plugin marketplace add "loboroboticos\/shopify-app-kit#v\$pinned"/);
+    assert.match(text, /\.kit\.version/);
     assert.match(text, /claude plugin install -y shopify-app-kit@shopify-app-kit/);
+    assert.doesNotMatch(text, /marketplace update|plugin update -y|graphifyy|GRAPHIFY_VERSION/, 'no floating update, no graphify install');
     // The marketplace id first, then the bare name a cloud container's built-in directory carries; a line either way.
     assert.match(text, /claude plugin install -y shopify-ai-toolkit@claude-plugins-official [^\n]*\|\| claude plugin install -y shopify-ai-toolkit /);
     assert.match(text, /shopify-ai-toolkit installed;[\s\S]*shopify-ai-toolkit install failed/);
     assert.match(text, /\.config\/shopify-ai-toolkit\/opt-out/);
     assert.match(text, /^exit 0$/m);
     assert.doesNotMatch(text, /set -e/);
-    // graphify: a pip package (graphifyy) plus `graphify install`, pinned to the same release the doctor names.
-    assert.equal(text.match(/^GRAPHIFY_VERSION="(\d+\.\d+\.\d+)"$/m)?.[1], fs.readFileSync(path.join(kitRoot, 'hooks', 'doctor.sh'), 'utf8').match(/^GRAPHIFY_VERSION="([^"]+)"$/m)[1], 'GRAPHIFY_VERSION="X.Y.Z" is set, to the release the doctor pins');
-    assert.match(text, /pip install --quiet "graphifyy==\$GRAPHIFY_VERSION"/);
-    assert.match(text, /uv tool install "graphifyy==\$GRAPHIFY_VERSION"/);
-    assert.match(text, /pipx install "graphifyy==\$GRAPHIFY_VERSION"/);
-    assert.match(text, /graphify install >\/dev\/null/);
-    assert.match(text, /command -v graphify/);
-    assert.match(text, /skills\/graphify\/SKILL\.md/);
-    assert.doesNotMatch(text, /claude plugin install graphify/, 'graphify is not a Claude Code plugin');
     // Outside a remote session it exits 0 immediately.
     const r = spawnSync('bash', [path.join(templatesDir, '.claude/hooks/kit-bootstrap.sh')], { encoding: 'utf8', env: { ...process.env, CLAUDE_CODE_REMOTE: '' } });
     assert.equal(r.status, 0);
@@ -278,33 +274,34 @@ describe('templates/', () => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 
-  test('kit-bootstrap.sh refreshes an installed kit: marketplace update, plugin update, one before/after line, exit 0', () => {
+  test('kit-bootstrap.sh installs the release kit.version names, never updates, and exits 0', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-bootstrap-home-'));
     const bin = path.join(home, 'bin');
-    const cache = path.join(home, 'cache');
-    fs.mkdirSync(path.join(cache, '.claude-plugin'), { recursive: true });
-    fs.mkdirSync(path.join(home, '.claude', 'plugins'), { recursive: true });
-    fs.mkdirSync(path.join(home, '.claude', 'skills', 'graphify'), { recursive: true });
-    fs.writeFileSync(path.join(home, '.claude', 'skills', 'graphify', 'SKILL.md'), '');
-    fs.writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'shopify-app-kit@shopify-app-kit': [{ scope: 'user', installPath: cache }] } }));
-    const plugin = path.join(cache, '.claude-plugin', 'plugin.json');
-    // A fake claude: both plugins listed, every call logged, `plugin update` moves the cache to 0.18.1 unless told to fail.
+    const proj = path.join(home, 'proj');
     fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env bash\necho "$*" >> "${home}/calls"\ncase " $* " in\n  *' plugin list '*) printf 'shopify-app-kit@shopify-app-kit\\nshopify-ai-toolkit@claude-plugins-official\\n' ;;\n  *' plugin update '*) [ -z "\${FAIL_UPDATE:-}" ] || exit 1; printf '{"version":"0.18.1"}' > "${plugin}" ;;\nesac\n`, { mode: 0o755 });
+    fs.mkdirSync(path.join(proj, '.claude'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(proj, '.claude', 'shopify-app.json'), JSON.stringify({ kit: { schemaVersion: 1, version: '0.18.0' } }));
+    // A fake claude: every call logged; INSTALLED lists the kit; FAIL_ADD makes the marketplace add fail.
+    fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env bash\necho "$*" >> "${home}/calls"\ncase " $* " in\n  *' plugin list '*) printf 'shopify-ai-toolkit@claude-plugins-official\\n'; [ -z "\${INSTALLED:-}" ] || echo shopify-app-kit@shopify-app-kit ;;\n  *' marketplace add '*) [ -z "\${FAIL_ADD:-}" ] || exit 1 ;;\nesac\n`, { mode: 0o755 });
     const run = (env = {}) => {
-      fs.writeFileSync(plugin, '{"version":"0.18.0"}');
       fs.rmSync(path.join(home, 'calls'), { force: true });
-      return spawnSync('bash', [path.join(templatesDir, '.claude/hooks/kit-bootstrap.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: home, CLAUDE_CONFIG_DIR: '', CLAUDE_CODE_REMOTE: '1', ...env } });
+      return spawnSync('bash', [path.join(templatesDir, '.claude/hooks/kit-bootstrap.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: home, CLAUDE_CONFIG_DIR: '', CLAUDE_PROJECT_DIR: proj, CLAUDE_CODE_REMOTE: '1', ...env } });
     };
+    const calls = () => fs.readFileSync(path.join(home, 'calls'), 'utf8');
     const ok = run();
     assert.equal(ok.status, 0, ok.stderr);
-    assert.match(ok.stdout, /^kit-bootstrap: shopify-app-kit 0\.18\.0 -> 0\.18\.1; a newer version loads from the next session$/m);
-    const calls = fs.readFileSync(path.join(home, 'calls'), 'utf8');
-    assert.match(calls, /^plugin marketplace update shopify-app-kit\nplugin update -y shopify-app-kit@shopify-app-kit$/m);
-    assert.doesNotMatch(calls, /plugin install/);
-    const failed = run({ FAIL_UPDATE: '1' });
+    assert.match(ok.stdout, /^kit-bootstrap: shopify-app-kit v0\.18\.0 installed;/m);
+    assert.match(calls(), /^plugin marketplace add loboroboticos\/shopify-app-kit#v0\.18\.0\nplugin install -y shopify-app-kit@shopify-app-kit$/m);
+    assert.doesNotMatch(calls(), /marketplace update|plugin update/);
+    const failed = run({ FAIL_ADD: '1' });
     assert.equal(failed.status, 0);
-    assert.match(failed.stdout, /^kit-bootstrap: shopify-app-kit 0\.18\.0 kept \(marketplace or plugin update failed\)/m);
+    assert.match(failed.stdout, /^kit-bootstrap: shopify-app-kit v0\.18\.0 install failed/m);
+    fs.writeFileSync(path.join(proj, '.claude', 'shopify-app.json'), JSON.stringify({ kit: { schemaVersion: 1, version: null } }));
+    const unpinned = run();
+    assert.equal(unpinned.status, 0);
+    assert.match(unpinned.stdout, /no kit\.version/);
+    assert.doesNotMatch(calls(), /marketplace add/);
     fs.rmSync(home, { recursive: true, force: true });
   });
 

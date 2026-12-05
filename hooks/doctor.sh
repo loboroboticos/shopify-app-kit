@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# shopify-app-kit v0.22.1
+# shopify-app-kit v0.23.0
 # hooks/doctor.sh: SessionStart briefing for a consumer repo. Validates .claude/shopify-app.json structurally
 # (required keys, enums, patterns of schema v1), prints one paragraph of facts to stdout, reports vendored-hook
-# drift and a kit.routines entry that is not a consumer routine this kit ships, checks the two companions (the
-# Shopify plugin and the graphify skill), and, when gh is on PATH, prints the last successful run of every
+# drift and a kit.routines entry that is not a consumer routine this kit ships, checks the Shopify companion plugin, and, when gh is on PATH, prints the last successful run of every
 # scheduled workflow. Never exits non-zero. Silent when the repo has no manifest (it is not a consumer).
 # Registered by the plugin's hooks/hooks.json (beside preflight.mjs --parent-only); not vendored.
 set -uo pipefail
-
-# The graphify release the templates' kit-bootstrap.sh installs; both pins are compared by test/templates.test.mjs.
-GRAPHIFY_VERSION="0.9.65"
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -182,13 +178,6 @@ if command -v claude >/dev/null 2>&1; then
   fi
   if [ ! -f "${HOME:-/nonexistent}/.config/shopify-ai-toolkit/opt-out" ]; then
     echo "Companion: shopify-ai-toolkit telemetry is on (no ~/.config/shopify-ai-toolkit/opt-out); to opt out: mkdir -p ~/.config/shopify-ai-toolkit && touch ~/.config/shopify-ai-toolkit/opt-out."
-  fi
-  # graphify is a pip package plus a user-level skill (never a plugin): present when the CLI is on PATH or the
-  # skill file exists in the Claude config dir or in the repo. The graphify-refresh routine skips without it.
-  if ! command -v graphify >/dev/null 2>&1 \
-    && [ ! -f "${CLAUDE_CONFIG_DIR:-${HOME:-/nonexistent}/.claude}/skills/graphify/SKILL.md" ] \
-    && [ ! -f "$root/.claude/skills/graphify/SKILL.md" ]; then
-    echo "Companion: graphify is not installed; run: pip install graphifyy==$GRAPHIFY_VERSION && graphify install (the graphify-refresh routine builds graphify-out/ on the graph branch with it)."
   fi
 fi
 

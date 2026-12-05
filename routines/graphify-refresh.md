@@ -1,5 +1,7 @@
 # graphify-refresh
 
+> **Deprecated in 0.23.0; deleted in 0.24.0.** The bootstrap no longer installs graphify, so this routine skips without it.
+
 The weekly rebuild of the repository's knowledge graph with the graphify companion, committed to the
 `graph` branch so every session starts from a current map without the default branch ever carrying it.
 
