@@ -7,7 +7,7 @@
    compacted to a few lines when every `## X.Y.Z` heading, every `### Budget` section `raisedIn` can name and every
    fact another file cites (the personas' upstream commit) survive; `git log -p CHANGELOG.md` keeps the rest.
 3. Open a PR to `main`; merge when CI is green. Read the diff once more for repo literals (business names, store
-   handles, product names), a reference not linked from its SKILL.md, and a stale `# shopify-app-kit v` header.
+   handles, product names), a reference not linked from its SKILL.md, and a stale `# shopify-app-kit v` header. Move the CLI pin in `ci.yml` to `npm view @anthropic-ai/claude-code version` (Dependabot can't).
 4. Do not tag. `.github/workflows/release-tag.yml` runs on the push to `main`, creates the annotated tag
    `vX.Y.Z` on the merge commit if it does not exist, and publishes the GitHub Release with the CHANGELOG
    section as its notes. An existing tag is a logged no-op. Never push a kit tag by hand; if the workflow did not

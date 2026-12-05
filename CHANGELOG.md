@@ -5,6 +5,18 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.1
+
+CI scans for secrets and the private-name tripwire gets harder to slip past. Evidence: the kit had no secret scan of
+its own, `ci.yml` installed the Claude Code CLI unpinned, and the tripwire matched only fixed term lengths, so a
+32-character id or a spelling without separators passed. A gitleaks job (binary pinned by version and SHA-256) scans
+each PR's commits; `ci.yml` pins the CLI version and the release checklist names how it is bumped; the tripwire
+windows 32 characters, carries the separator-free form of a hyphenated term, and checks the PR's commit messages.
+
+### Budget
+
+- `test/` 4318 -> 4339 lines: the tripwire's windowing function, its commit-message test and its fixture test.
+
 ## 0.23.0
 
 A consumer session runs the kit release its manifest names. Evidence: the template bootstrap ran `marketplace update`

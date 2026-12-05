@@ -16,7 +16,10 @@ and never ships to a consumer, which is why it is not a root `CLAUDE.md` (the pl
 
 No store handle, business name, product name, owner login or consumer repository appears in a file, a commit
 message, an issue, a PR or a comment. `test/no-repo-literals.test.mjs` is the tripwire; it matches the private
-terms by hash, so they never appear in the kit either. Refer to a consumer as "a consumer" or by its portfolio id.
+terms by hash, so they never appear in the kit either. It scans every file and the commit messages of the PR range
+(`git log --format=%B origin/<base>..HEAD`), windowing each run of term characters at the hashed lengths and at 32;
+a term's separator-free spelling is its own hash entry. `.github/workflows/secret-scan.yml` runs gitleaks over the PR's
+commits (`.gitleaks.toml`). Refer to a consumer as "a consumer" or by its portfolio id.
 
 ## Commands
 
