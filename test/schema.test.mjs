@@ -45,6 +45,9 @@ describe('schema v1', () => {
     ['config-required dev without configs', (m) => { delete m.shopifyCli.configs; }, /shopifyCli: missing required configs/],
     ['database without provider', (m) => { delete m.database.provider; }, /database: missing required provider/],
     ['review.independentFor not an array', (m) => { m.review = { independentFor: 'app/billing/**' }; }, /review\.independentFor: expected type array/],
+    ['review.guarded not an array', (m) => { m.review = { guarded: 'app/billing/**' }; }, /review\.guarded: expected type array/],
+    ['review.ui not an array', (m) => { m.review = { ui: 'app/routes/**' }; }, /review\.ui: expected type array/],
+    ['review.approvers holds an empty login', (m) => { m.review = { approvers: [''] }; }, /review\.approvers\[0\]/],
     ['review.models value not a model name', (m) => { m.review = { models: { default: 'Sonnet 4!' } }; }, /review\.models\.default: must match/],
   ];
   for (const [label, fn, re] of mutants) {
@@ -54,6 +57,12 @@ describe('schema v1', () => {
       assert.ok(errs.some((e) => re.test(e)), `expected ${re} in ${JSON.stringify(errs)}`);
     });
   }
+
+  test('review.guarded, review.ui and review.approvers validate beside the deprecated review.independentFor', () => {
+    const m = mutate('npm-root-app.json', (x) => { x.review = { guarded: ['app/billing/**'], ui: ['app/routes/app.*'], approvers: ['example-owner'], independentFor: ['app/old/**'] }; });
+    assert.deepEqual(validate(m, schema), []);
+    assert.match(schema.properties.review.properties.independentFor.description, /^Deprecated: use guarded/);
+  });
 
   test('mutant (pnpm-root): switching deploy to config-required without configs fails', () => {
     const errs = validate(mutate('pnpm-root-app.json', (m) => { m.shopifyCli.deployPolicy = 'config-required'; }), schema);

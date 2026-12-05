@@ -5,6 +5,20 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.24.0
+
+One shape for each PR and issue, lane, hold and live-run labels, and manifest keys for guarded and UI paths.
+Evidence: the kit shipped no PR template, and a consumer audit found 47.5% of sampled PR body text restated the diff.
+
+### Deprecated
+
+- `templates/.github/ISSUE_TEMPLATE/work-item.md`, replaced by `work-item.yml`; the next minor deletes it.
+- `review.independentFor`, replaced by `review.guarded` (sync moves it); still valid and still read by the gate.
+
+### Budget
+
+- `templates/` 1288 -> 1517 lines: the five new `.github/` templates. `schemas/` 309 -> 324: three review keys. `test/` 4346 -> 4388: the new template, label and schema tests. `CHANGELOG.md` 950 -> 956.
+
 ## 0.23.1
 
 CI scans for secrets and the private-name tripwire gets harder to slip past. Evidence: the kit had no secret scan of

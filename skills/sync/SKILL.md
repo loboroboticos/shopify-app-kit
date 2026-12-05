@@ -29,7 +29,7 @@ edits their logic, and touches nothing outside `.claude/` but the review gate's 
    Consumers' tripwire tests compare this line with the manifest's `kit.version`.
 4. **Record the version.** Edit the manifest in place (the Edit tool, never a `jq` rewrite, which reformats the
    file): set `kit.version` to the plugin version and, when `$schema` is present, point its ref at the tag
-   (`…/shopify-app-kit/v<version>/schemas/shopify-app.v1.schema.json`). The doctor reports either one stale.
+   (`…/shopify-app-kit/v<version>/schemas/shopify-app.v1.schema.json`). The doctor reports either one stale. A `review.independentFor` array moves to `review.guarded`, old key deleted.
 5. **Print the registration snippet** and ask the user to merge it into `<root>/.claude/settings.json`
    when `hooks.PreToolUse` does not already register the guards (the doctor reports this): one entry per
    `guard-*.sh` copied under `Bash`, the GitHub MCP entry and preflight under `SessionStart`; none for `lib.sh`. A consumer

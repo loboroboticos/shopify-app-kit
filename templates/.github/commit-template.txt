@@ -1,0 +1,8 @@
+# .github/commit-template.txt (shopify-app-kit template)
+# Use with: git config commit.template .github/commit-template.txt
+# Subject: the outcome, under 70 characters. No "review", "address" or "follow-up", no issue number prefix.
+# Body: one to three sentences on why. Then the issue line.
+
+ 
+
+Refs #__

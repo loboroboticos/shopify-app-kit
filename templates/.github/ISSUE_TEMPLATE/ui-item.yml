@@ -1,0 +1,115 @@
+# .github/ISSUE_TEMPLATE/ui-item.yml (shopify-app-kit template)
+# The work-item form for a merchant-facing screen: the same fields plus the ones a UI needs settled first.
+# Rules: .claude/rules/pr-and-issues.md.
+name: UI item
+description: A merchant-facing screen or flow, with the copy and states settled before it is built
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true when this is done, and for whom.
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: The route or surface this changes.
+    validations:
+      required: true
+  - type: textarea
+    id: merchant-job
+    attributes:
+      label: Merchant job
+      description: What the merchant is trying to get done here.
+    validations:
+      required: true
+  - type: input
+    id: primary-action
+    attributes:
+      label: Primary action
+    validations:
+      required: true
+  - type: textarea
+    id: states
+    attributes:
+      label: States
+      description: Empty, loading, error, success and any other state, one line each.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: A numbered list; each one checkable.
+    validations:
+      required: true
+  - type: textarea
+    id: mobile
+    attributes:
+      label: Mobile acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: copy
+    attributes:
+      label: Exact copy
+      description: Every string the merchant reads, verbatim.
+    validations:
+      required: true
+  - type: checkboxes
+    id: seen
+    attributes:
+      label: Owner has seen it
+      options:
+        - label: The owner has seen a mock or the copy and agreed
+          required: true
+  - type: textarea
+    id: test-plan
+    attributes:
+      label: Test plan
+      description: Which test covers which criterion.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: What closes it.
+    validations:
+      required: true
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      options:
+        - ui
+        - guarded
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: Required capabilities
+      description: "code only, agent:ci, agent:cloud, agent:local or a human:* rung."
+    validations:
+      required: true
+  - type: textarea
+    id: touches
+    attributes:
+      label: Touches
+      description: One path glob per line.
+  - type: textarea
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: "Full links, or nothing."
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources

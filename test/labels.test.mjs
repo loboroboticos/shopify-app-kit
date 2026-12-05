@@ -66,6 +66,12 @@ describe('labels.json', () => {
     assert.equal(names.filter((n) => /^roi:[0-9]$/.test(n)).length, 5, 'five ROI buckets');
     assert.match(labels.find((l) => l.name === 'blocked').description, /after #N/);
   });
+
+  test('the lane, hold, relay, live-run and platform labels are present, one lane label per lane', () => {
+    for (const n of ['lane:trivial', 'lane:standard', 'lane:complex', 'lane:ui', 'lane:guarded', 'hold', 'relayed-by-agent', 'live-run-owed', 'platform']) assert.ok(names.includes(n), n);
+    assert.deepEqual(names.filter((n) => n.startsWith('lane:')).sort(), ['lane:complex', 'lane:guarded', 'lane:standard', 'lane:trivial', 'lane:ui']);
+    assert.ok(!names.filter((n) => WORK_TYPE.test(n)).some((n) => n.startsWith('lane:')), 'a lane is not a work type');
+  });
 });
 
 describe('scripts/sync-labels.mjs', () => {
