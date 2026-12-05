@@ -31,8 +31,9 @@ jobs:
 
       - name: Install the Claude Code CLI
         run: |
+          # The CLI version is pinned; the release checklist (skills/kit-dev/references/release.md) bumps it.
           # One retry for a flaky registry; a second failure fails the job, so the validators below always run.
-          npm i -g @anthropic-ai/claude-code || { sleep 15; npm i -g @anthropic-ai/claude-code; }
+          npm i -g @anthropic-ai/claude-code@2.1.337 || { sleep 15; npm i -g @anthropic-ai/claude-code@2.1.337; }
           claude --version
 
       - name: claude plugin validate . --strict

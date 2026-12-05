@@ -1,0 +1,5 @@
+# gitleaks configuration for .github/workflows/secret-scan.yml: the default rules, nothing allowlisted.
+title = "shopify-app-kit"
+
+[extend]
+useDefault = true

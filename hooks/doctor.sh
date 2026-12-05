@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shopify-app-kit v0.23.0
+# shopify-app-kit v0.23.1
 # hooks/doctor.sh: SessionStart briefing for a consumer repo. Validates .claude/shopify-app.json structurally
 # (required keys, enums, patterns of schema v1), prints one paragraph of facts to stdout, reports vendored-hook
 # drift and a kit.routines entry that is not a consumer routine this kit ships, checks the Shopify companion plugin, and, when gh is on PATH, prints the last successful run of every
