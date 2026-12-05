@@ -8,8 +8,8 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash(git rev-parse *), Bash(jq *),
 # shopify-app-kit sync
 
 Guards are vendored so they fire even when the plugin has not loaded (a fresh clone, a session without the
-marketplace); the plugin itself registers only the SessionStart doctor. This skill copies the hooks, never edits
-their logic, and touches nothing outside `.claude/` but the review gate's two files under `.github/`.
+marketplace); the plugin registers only the SessionStart doctor and preflight. This skill copies the hooks, never
+edits their logic, and touches nothing outside `.claude/` but the review gate's two files and preflight in `.github/`.
 
 ## Steps
 
@@ -22,22 +22,22 @@ their logic, and touches nothing outside `.claude/` but the review gate's two fi
    design: the kit is the source of truth; repo-specific behaviour belongs in the manifest). Then delete every
    `.claude/hooks/kit/guard-*.sh` with no counterpart under `${CLAUDE_PLUGIN_ROOT}/hooks/` (a guard the kit
    removed) together with its `settings.json` entry, and say which; the doctor reports such a copy as stale. Then the
-   review gate (`mkdir -p` both): `hooks/review-gate.mjs` to `<root>/.github/kit/`, `hooks/kit-review-gate.yml` to `<root>/.github/workflows/`.
+   review gate and preflight (`mkdir -p` both): `hooks/review-gate.mjs` and `hooks/preflight.mjs` to `<root>/.github/kit/`, `hooks/kit-review-gate.yml` to `<root>/.github/workflows/`.
 3. **Stamp the headers.** Line 2 of every copied file is `# shopify-app-kit v<version>`. The kit ships them
    stamped; verify with `awk 'FNR==2 {print FILENAME ": " $0}' "<root>"/.claude/hooks/kit/*.sh`
-   and `awk 'FNR==2' "<root>"/.github/kit/review-gate.mjs "<root>"/.github/workflows/kit-review-gate.yml`; fix any that differ.
+   and `awk 'FNR==2' "<root>"/.github/kit/*.mjs "<root>"/.github/workflows/kit-review-gate.yml`; fix any that differ.
    Consumers' tripwire tests compare this line with the manifest's `kit.version`.
 4. **Record the version.** Edit the manifest in place (the Edit tool, never a `jq` rewrite, which reformats the
    file): set `kit.version` to the plugin version and, when `$schema` is present, point its ref at the tag
    (`…/shopify-app-kit/v<version>/schemas/shopify-app.v1.schema.json`). The doctor reports either one stale.
 5. **Print the registration snippet** and ask the user to merge it into `<root>/.claude/settings.json`
    when `hooks.PreToolUse` does not already register the guards (the doctor reports this): one entry per
-   `guard-*.sh` copied under `Bash`, plus the GitHub MCP entry; none for `lib.sh` (it is sourced). A consumer
+   `guard-*.sh` copied under `Bash`, the GitHub MCP entry and preflight under `SessionStart`; none for `lib.sh`. A consumer
    upgrading adds a new entry, and `"onFailure": "block"` to each existing one (Claude Code 2.1.295+), by hand; the
    doctor reports a vendored guard neither settings file registers, a missing MCP entry, and one without `onFailure`.
 
    ```json
-   { "hooks": { "PreToolUse": [
+   { "hooks": { "SessionStart": [ { "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.github/kit/preflight.mjs\" --hook" } ] } ], "PreToolUse": [
      { "matcher": "Bash", "hooks": [
          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/kit/guard-shopify-cli.sh\"", "onFailure": "block" },
          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/kit/guard-protected-branch.sh\"", "onFailure": "block" },
@@ -55,6 +55,6 @@ their logic, and touches nothing outside `.claude/` but the review gate's two fi
    install; `npx prisma migrate reset`, `npx prisma migrate status`. MCP: `{"tool_name":"mcp__github__merge_pull_request",
    "tool_input":{"owner":"o","repo":"r","pullNumber":1},"cwd":"<root>"}` through `guard-protected-branch.sh` exits 2. Then run the
    `doctor` skill and confirm it reports no drift.
-7. **Commit** `.claude/hooks/kit/`, the gate's two files, the manifest and settings together on a branch (`chore:
+7. **Commit** `.claude/hooks/kit/`, `.github/kit/`, the gate's workflow, the manifest and settings on a branch (`chore:
    sync shopify-app-kit v<version> hooks`) and open a PR to `branches.default`, never a protected branch. That PR
    touches the gate, so it needs `/shopify-app-kit:independent-review` (`skills/review/references/receipt.md`).

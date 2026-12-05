@@ -30,7 +30,7 @@ Checks the consumer repo you are in, never the kit itself. Report findings as a 
 
 4. **Check vendored hooks.** For every `<root>/.claude/hooks/kit/*.sh`, line 2 must read
    `# shopify-app-kit v<kit.version>` where `kit.version` comes from the manifest. Report each mismatch or missing
-   file (expected: `lib.sh` plus every `guard-*.sh` under `${CLAUDE_PLUGIN_ROOT}/hooks/`; the gate's two `.github/` files too). Compare `kit.version` with the
+   file (expected: `lib.sh` plus every `guard-*.sh` under `${CLAUDE_PLUGIN_ROOT}/hooks/`; the gate's two `.github/` files and `.github/kit/preflight.mjs` too). Compare `kit.version` with the
    plugin's version in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`; a lower `kit.version` means a sync is due.
 
 5. **Check settings registration.** `.claude/settings.json` or `settings.local.json` must register each vendored

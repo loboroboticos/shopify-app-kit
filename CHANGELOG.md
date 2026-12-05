@@ -5,6 +5,37 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.22.0
+
+Preflight: one probe of what a surface can actually run. Evidence: in a consumer's cloud sessions nearly every session
+hit a blocker it found only mid-task: the kit plugin not installed in a fresh container; no project settings, so no
+guard hooks, when a session with several repositories started in their parent directory; a missing store token; an
+unauthenticated Shopify CLI; a host that could not be reached; a test tier that could not run. The doctor validates the
+manifest; nothing probed the surface.
+
+- `hooks/preflight.mjs` (node 20+, zero dependencies): reads the manifest's new optional `preflight` section
+  (`capabilities`, each one of seven probes, `tool`, `env`, `file`, `plugin`, `guards`, `host`, `command`, with `tier`,
+  `required`, `surfaces`, `fix`, `owner`; and `lanes`), prints pass / fail / n/a / not run per capability with the fix
+  and owner of each failure, a summary and one line per lane. `--full` runs the full tier (hosts and commands by
+  default), `--json`, `--can <lane>` (exit 0 / 1 / 2), `--only`, `--root`. Exit 1 when a required capability fails.
+  `--hook` runs the fast tier, prints at most 1,500 characters and always exits 0. An env probe prints names only,
+  never a value. From a parent directory with no manifest above it, every child consumer runs, labelled.
+- Registered at SessionStart twice without printing twice: the consumer's `.claude/settings.json` runs the vendored
+  `.github/kit/preflight.mjs --hook`, the plugin's `hooks/hooks.json` runs its own copy with `--parent-only`, which
+  speaks only when the session started outside every consumer (the case where the consumer's settings never load).
+- `sync` and `new-app` vendor it to `.github/kit/`; the doctor's header drift check covers it. CI adds one step:
+  `node .github/kit/preflight.mjs --full`.
+- `templates/CLAUDE.md` gains three rules: run preflight when no summary is in context; on a new blocker, stop and
+  add a capability with a probe and a fix; never report work verified when a required tier did not run.
+- Schema: the optional top-level `preflight` section, additively; `schemaVersion` stays 1.
+
+### Budget
+
+- `hooks/` 2350 -> 2575 (the probe script, its two registrations, the doctor's drift line), `test/` 4075 -> 4298
+  (`test/preflight.test.mjs`), `schemas/` 280 -> 309 (the `preflight` section), `templates/` 1285 -> 1288 (the three
+  rules and the settings entry): the consumer's mid-task blockers above. `skills/` and `README.md` stay at their
+  ceilings by tightening other lines.
+
 ## 0.21.1
 
 `independent-review` can be started by the model. Evidence: a consumer's issue: with `disable-model-invocation: true`
