@@ -5,6 +5,20 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.0
+
+A consumer session runs the kit release its manifest names. Evidence: the template bootstrap ran `marketplace update`
+and `plugin update -y` in every remote session, so an unreviewed merge to the kit's main branch ran in a session with
+push access, and a consumer audit found 0 of 6 replay runs that could open the graph did so. The bootstrap now
+installs `v<kit.version>` from `.claude/shopify-app.json` and never updates; it is registered for the `startup`
+source only and no longer installs graphify.
+
+### Deprecated
+
+- `routines/graphify-refresh.md`, the doctor's graphify companion check (`hooks/doctor.sh`, `skills/doctor`
+  `references/companion.md`), and the graphify lines in `templates/.claudeignore` and `README.md`. The doctor no
+  longer warns when graphify is absent; the next minor deletes the files.
+
 ## 0.22.1
 
 Sessions reach GitHub over REST only, and the release skill leaves production steps to the maintainer. Evidence: in a

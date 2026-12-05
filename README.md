@@ -38,7 +38,7 @@ The repo root is the plugin root and its own marketplace.
 | `hooks/guard-package-manager.sh` | PreToolUse guard that keeps `pnpm` and `npm` in the directories `packageManagers` maps them to (exact entry; effective directory after `cd`, `pnpm -C`, `npm --prefix`). Fails closed when the manifest or `jq` is missing. |
 | `hooks/guard-migrations.sh` | PreToolUse guard that keeps destructive Prisma commands out of a session: `prisma migrate reset` (under any prefix: `npx`, `pnpm exec`, `pnpm dlx`, `npm exec`, `yarn`, `bunx`, a path, bare), `prisma db push --force-reset` / `--accept-data-loss`, and `prisma db execute` whose command text carries `DROP DATABASE`, `DROP SCHEMA` or `TRUNCATE`. Everything else Prisma passes; `prisma migrate deploy` prints one reminder line when `deploy.scaleToZeroBeforeMigrate` is true. The block message names `database.provider`, `database.sharedDevDbWithBeta` and `paths.prisma`. Prose (a `cat` heredoc, an echo, a commit message) never blocks. Fails closed when the manifest or `jq` is missing, for the guarded forms only. |
 | `hooks/lib.sh` | Shared bash the guards source: manifest resolution, block messages, path normalisation, and a command lexer (an awk program) that reads a command as bash and zsh would, quotes, substitutions, heredocs and `cd` included. Without `awk` every command a guard reads fails closed. |
-| `hooks/doctor.sh` | SessionStart briefing: validates the manifest structurally, prints the app facts, reports vendored-hook drift, warns when `awk` is missing, checks the two companions (one warning with the install command when `claude plugin list` does not list `shopify-ai-toolkit`, one info line while its telemetry opt-out file is absent, one warning with the pinned `pip install graphifyy==<pin> && graphify install` when graphify is absent; silent without the `claude` binary, never blocks), and, when `gh` is on PATH, prints one `Schedule:` line per scheduled workflow with the age of its last successful run (a warning past twice the cadence read from its cron; silent without `gh`). Silent in repos without a manifest. |
+| `hooks/doctor.sh` | SessionStart briefing: validates the manifest structurally, prints the app facts, reports vendored-hook drift, warns when `awk` is missing, checks the companion (one warning with the install command when `claude plugin list` does not list `shopify-ai-toolkit`, one info line while its telemetry opt-out file is absent, silent without the `claude` binary, never blocks), and, when `gh` is on PATH, prints one `Schedule:` line per scheduled workflow with the age of its last successful run (a warning past twice the cadence read from its cron; silent without `gh`). Silent in repos without a manifest. |
 | `/shopify-app-kit:doctor` | Same checks, on demand, plus settings-registration drift; `references/companion.md` has the split between the two companions and the kit. |
 | `/shopify-app-kit:sync` | Vendors the guards into the consumer and records the kit version in the manifest. |
 | `/shopify-app-kit:new-app <app-name> [--server-dir <dir>] [--pm npm\|pnpm] [--default-branch <b>] [--protected-branch <b>] [--dry-run <dir>]` | Scaffolds a new app: `shopify app init` from the official React Router template (or a clone when init needs an account), the `templates/` shell applied by `skills/new-app/scripts/apply-overlay.mjs` with the placeholders substituted, the guards vendored, the manifest stamped, the expiring-token flag and session columns checked, the Prisma datasource pointed at Postgres, `docs/README.md` and the first ADR written; verified by the docs-consistency test, `scripts/validate-manifest.mjs` and `scripts/smoke-guards.sh`; one local commit and the maintainer's checklist (remote, registration, hosting, database roles, secrets). `references/carry-over.md` covers code from an earlier attempt. See [Scaffolding](#scaffolding). |
@@ -121,16 +121,13 @@ manifest's optional `$schema` at the newest tag
 The kit has two companions and never overlaps them. Shopify's official `shopify-ai-toolkit` plugin answers what
 the platform does (Admin API docs and schema search, the CLI reference, the pre-submission compliance check);
 the kit answers what this repo's manifest requires, and a kit skill calls the companion for platform facts and
-says "unverified" without it. [graphify](https://github.com/Graphify-Labs/graphify) (MIT) is a pip package and
-skill that turns the checkout into a queryable graph; the `graphify-refresh` routine keeps it current on the
-`graph` branch.
+says "unverified" without it. The graphify companion and its `graphify-refresh` routine are deprecated in 0.23.0.
 
 ```bash
 claude plugin install shopify-ai-toolkit@claude-plugins-official
-pip install graphifyy==0.9.65 && graphify install     # or: uv tool install graphifyy==0.9.65 / pipx install graphifyy==0.9.65
 ```
 
-In a consumer scaffolded from `templates/`, `.claude/hooks/kit-bootstrap.sh` installs both in a remote session
+In a consumer scaffolded from `templates/`, `.claude/hooks/kit-bootstrap.sh` installs the kit release `kit.version` names and the Shopify companion in a remote session
 and writes the Shopify companion's telemetry opt-out; the doctor notes a missing companion and never blocks. The
 split, where the kit's skills call each companion, the `graph` branch convention and the opt-out are in
 `skills/doctor/references/companion.md`.
@@ -353,8 +350,7 @@ body says what closing it needs. Scheduled Claude Code Routines are the workforc
   scheduled workflows, re-score, rewrite the queue issue), `nuclear-review` (weekly: the `review` skill over
   the week's merged diff, findings filed as issues, never a PR), `pr-steward` (daily: agent-owned PRs driven to
   green, never merged), `kit-health` (monthly: the doctor, the kit version against the latest tag, the API
-  version's support window, library majors across the portfolio), `graphify-refresh` (weekly: `graphify-out/`
-  on the `graph` branch), `dependency-wave` (weekly: High/Critical advisories and deferred majors in one
+  version's support window, library majors across the portfolio), `graphify-refresh` (deprecated in 0.23.0), `dependency-wave` (weekly: High/Critical advisories and deferred majors in one
   issue), `dev-parity` (weekly, only where the manifest has a beta target and a dev config: the paired configs,
   the beta deploys, each host's readiness, the monthly human checklist), `kit-tidy` (weekly, on the kit itself:
   duplicated prose, things nothing reads, the size trend, docs that restate a test, the portfolio's kit

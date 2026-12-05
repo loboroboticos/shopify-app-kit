@@ -906,7 +906,6 @@ function sandboxPath(fakes) {
 
 // graphify is a user-level skill (~/.claude/skills/graphify/SKILL.md) installed by pip, so the fake HOME carries it by default.
 const graphifySkill = path.join(fakeHome, '.claude', 'skills', 'graphify', 'SKILL.md');
-const GRAPHIFY_VERSION = fs.readFileSync(path.join(hooksDir, 'doctor.sh'), 'utf8').match(/^GRAPHIFY_VERSION="([^"]+)"$/m)[1];
 
 function runDoctor({ plugins = BOTH_PLUGINS, optedOut = true, claude = true, graphify = true, gh = true, runs = {}, extraEnv = {}, ...opts } = {}) {
   fs.mkdirSync(path.dirname(optOut), { recursive: true });
@@ -1120,26 +1119,10 @@ describe('doctor.sh', () => {
     });
   });
 
-  describe('graphify companion', () => {
-    test('prints one line naming the pinned pip install when neither the CLI nor the skill file exists', () => {
-      const r = runDoctor({ manifest: npmRoot, graphify: false });
-      assert.equal(r.status, 0, r.stderr);
-      const lines = r.stdout.split('\n').filter((l) => l.startsWith('Companion:'));
-      assert.equal(lines.length, 1, r.stdout);
-      assert.equal(lines[0], `Companion: graphify is not installed; run: pip install graphifyy==${GRAPHIFY_VERSION} && graphify install (the graphify-refresh routine builds graphify-out/ on the graph branch with it).`);
-      assert.match(GRAPHIFY_VERSION, /^\d+\.\d+\.\d+$/);
-    });
-
-    test('says nothing when the skill file is under the Claude config dir, CLAUDE_CONFIG_DIR, or the repo', () => {
-      assert.doesNotMatch(runDoctor({ manifest: npmRoot }).stdout, /graphify/);
-      const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'shopify-app-kit-cfg-'));
-      fs.mkdirSync(path.join(cfg, 'skills', 'graphify'), { recursive: true });
-      fs.writeFileSync(path.join(cfg, 'skills', 'graphify', 'SKILL.md'), '');
-      assert.doesNotMatch(runDoctor({ manifest: npmRoot, graphify: false, extraEnv: { CLAUDE_CONFIG_DIR: cfg } }).stdout, /graphify/);
-      const dir = checkout(npmRoot, '.claude/skills/graphify');
-      fs.writeFileSync(path.join(dir, '.claude', 'skills', 'graphify', 'SKILL.md'), '');
-      assert.doesNotMatch(runDoctor({ manifest: undefined, graphify: false, cwd: dir, extraEnv: { CLAUDE_PROJECT_DIR: dir } }).stdout, /graphify/);
-    });
+  test('does not warn about graphify when it is absent (deprecated in 0.23.0)', () => {
+    const r = runDoctor({ manifest: npmRoot, graphify: false });
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /graphify/);
   });
 
   test('is silent about both companions when the claude binary is absent', () => {

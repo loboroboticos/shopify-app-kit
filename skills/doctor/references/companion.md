@@ -33,23 +33,24 @@ platform documentation, and the companion never reads the manifest.
 
 ## The graph companion
 
+**Deprecated in 0.23.0; deleted in 0.24.0.** The bootstrap no longer installs it and the doctor no longer warns.
+
 `graphify` (Graphify-Labs, MIT) turns the checkout into a queryable knowledge graph and writes `graphify-out/`
 (`graph.html`, `GRAPH_REPORT.md`, `graph.json`, a content-hash cache). It is not a Claude Code plugin: its
 README installs the PyPI package `graphifyy` (the CLI and the skill command are `graphify`) and then
 `graphify install` registers the skill under `~/.claude/skills/graphify/` (or `$CLAUDE_CONFIG_DIR`), so the
-bootstrap hook runs `pip install graphifyy==<pin> && graphify install` (or `uv tool install` / `pipx` when
-present) pinned to the release the doctor names. Its `/graphify .` gives a session the structure of a codebase
-in far fewer tokens than reading it.
+retired bootstrap hook ran `pip install graphifyy==<pin> && graphify install` (or `uv tool install` / `pipx` when
+present). Its `/graphify .` gives a session the structure of a codebase in far fewer tokens than reading it.
 
 The kit covers what graphify does not: the `graphify-refresh` routine rebuilds the graph weekly and commits
 `graphify-out/` on the `graph` branch only (force-with-lease on that branch, never the default branch), so
 every session can start from a current map; `graphify-out/` is listed in the templates' `.claudeignore` and
 belongs in the consumer's `.gitignore`, so a local rebuild neither lands on the default branch nor invalidates
-the prompt cache. The doctor prints one line when the skill is absent; the routine skips when it is.
+the prompt cache. The routine skips when the skill is absent.
 
 ## Install and opt out
 
-The templates' `.claude/hooks/kit-bootstrap.sh` installs the kit, the Shopify companion and graphify in a
+The templates' `.claude/hooks/kit-bootstrap.sh` installs the kit release `kit.version` names and the Shopify companion in a
 remote session and writes the telemetry opt-out; `.claude/settings.json` enables both plugins. Locally the
 maintainer installs deliberately. The Shopify companion's hooks are telemetry only; the opt-out file is
 `~/.config/shopify-ai-toolkit/opt-out` (`mkdir -p ~/.config/shopify-ai-toolkit && touch

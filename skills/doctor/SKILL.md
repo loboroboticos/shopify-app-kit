@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: Validate this repo's .claude/shopify-app.json against the kit schema, print its app facts, report vendored-hook or settings drift, check the two companions (the Shopify plugin and the graphify skill), and report the liveness of every scheduled workflow. Use when starting work in a Shopify app repo, after a kit sync, when a guard hook blocked something unexpectedly, or before creating the routine triggers.
+description: Validate this repo's .claude/shopify-app.json against the kit schema, print its app facts, report vendored-hook or settings drift, check the Shopify companion plugin, and report the liveness of every scheduled workflow. Use when starting work in a Shopify app repo, after a kit sync, when a guard hook blocked something unexpectedly, or before creating the routine triggers.
 allowed-tools: Read, Grep, Glob, Bash(git rev-parse *), Bash(jq *), Bash(cat *), Bash(bash *), Bash(sed *), Bash(ls *), Bash(claude plugin list), Bash(gh run list *), Bash(gh workflow list *)
 ---
 
@@ -40,9 +40,8 @@ Checks the consumer repo you are in, never the kit itself. Report findings as a 
 
 6. **Check the companions.** The hook's output from step 2 carries the `Companion:` lines: a warning when
    `claude plugin list` does not list `shopify-ai-toolkit` (the fix is the install command it prints), an info
-   line while `~/.config/shopify-ai-toolkit/opt-out` is absent (telemetry is on; the line says how to opt out),
-   and a warning when graphify is absent (no `graphify` on PATH, no `skills/graphify/SKILL.md` under the Claude
-   config dir or the repo; the fix is the pinned `pip install graphifyy==<pin> && graphify install` it prints).
+   line while `~/.config/shopify-ai-toolkit/opt-out` is absent (telemetry is on; the line says how to opt out).
+   The graphify check is deprecated in 0.23.0 and no longer runs.
    Findings, not blockers; nothing to report without the `claude` binary. The split is in `references/companion.md`.
 
 7. **Check the scheduled workflows.** With `gh` on PATH the hook prints one `Schedule:` line per workflow under
@@ -57,4 +56,4 @@ Checks the consumer repo you are in, never the kit itself. Report findings as a 
 
 ## References
 
-- `references/companion.md`: the Shopify companion plugin, the graphify skill and the kit: the split, where the kit's skills call them, the `graph` branch, install and opt-out.
+- `references/companion.md`: the Shopify companion plugin, the deprecated graphify skill and the kit: the split, where the kit's skills call them, the `graph` branch, install and opt-out.

@@ -1,6 +1,6 @@
 // Prose that enumerates something the tree already defines (the shipped guards, the routines, the review
 // rosters, the release dimensions, the dedupe constants, the label set and its ladder, the version-bump directories,
-// the graphify pin, the schema's required sections, the lesson classes, the parity tests' constants, the doctor's
+// the schema's required sections, the lesson classes, the parity tests' constants, the doctor's
 // idle threshold, the rule and step counts) is checked here against its source, so a list in the README or a
 // SKILL.md cannot drift from the code it describes. When one of these fails, fix the prose; the source is the source.
 import { test, describe } from 'node:test';
@@ -40,7 +40,6 @@ const ladder = JSON.parse(read('labels.json')).ladder;
 const workTypes = labels.filter((l) => /^(code only|agent:|human:)/.test(l));
 const SEVERITIES = constant('workflows/pre-pr-review.js', 'SEVERITIES');
 const bumpDirs = uniq(read('.github', 'workflows', 'ci.yml').match(/--\s+((?:[a-z.-]+\s+)+)\|\| true/)[1].trim().split(/\s+/));
-const GRAPHIFY_VERSION = read('hooks', 'doctor.sh').match(/^GRAPHIFY_VERSION="([^"]+)"$/m)[1];
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 // Every count a file states before `noun`, as a number: a count word or digits with at most one word between ("ten
 // filing rules"), read with markdown marks dropped and whitespace collapsed, so "**nine**" or a wrapped count still counts.
@@ -99,12 +98,6 @@ describe('docs mirror their sources', () => {
       const dirs = uniq(ticks(region(read(file), from, to)).filter((t) => t.endsWith('/')).map((t) => t.slice(0, -1)));
       assert.deepEqual(dirs, bumpDirs, `${file}: the version-bump directories`);
     }
-  });
-
-  test('every graphify pin in the README is the doctor\'s', () => {
-    const pins = [...readme.matchAll(/graphifyy==([0-9.]+)/g)].map((m) => m[1]);
-    assert.ok(pins.length > 0, 'the README names the pinned graphify install');
-    for (const p of pins) assert.equal(p, GRAPHIFY_VERSION);
   });
 
   test('every doc that lists the validate commands lists exactly the ones CI runs', () => {
