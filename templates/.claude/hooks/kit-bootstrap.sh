@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 # .claude/hooks/kit-bootstrap.sh (shopify-app-kit template)
-# SessionStart hook (source "startup" only), registered by .claude/settings.json. In a remote session the project's
-# marketplace pin registers the kit but nothing installs it until `claude plugin install` has run once. This hook
-# installs the release tagged v<kit.version>, the version .claude/shopify-app.json names, so an unreviewed merge to
-# the kit's main branch never runs in a session that holds push access; it never updates to a newer release (the
-# maintainer bumps kit.version by a sync). It also installs the official Shopify companion plugin when absent and
-# writes its telemetry opt-out. A kit already at the pinned version is left alone. The installed plugin's hooks and
-# skills load from the next session. It never fails the session: every network step is best-effort and the exit
-# code is always 0. Local sessions are left alone (the maintainer installs plugins deliberately).
+# SessionStart hook (source "startup" only), registered by .claude/settings.json. In a remote session this installs
+# the kit release tagged v<kit.version> (named by .claude/shopify-app.json), so an unreviewed merge to the kit's main
+# branch never runs in a session that holds push access; it never updates (a sync bumps kit.version). It also
+# installs the Shopify companion plugin when absent and writes its telemetry opt-out. A kit already at the pinned
+# version is left alone; plugin hooks and skills load from the next session. It never fails the session: every
+# network step is best-effort and the exit code is always 0. Local sessions are left alone.
 set -uo pipefail
 
 [ "${CLAUDE_CODE_REMOTE:-}" = "" ] && exit 0
@@ -37,13 +35,25 @@ if [ -z "$pinned" ]; then
 elif grep -q 'shopify-app-kit@shopify-app-kit' <<<"$installed" && [ "$(kit_version)" = "$pinned" ]; then
   echo "kit-bootstrap: shopify-app-kit $pinned already installed"
 else
+  # A marketplace name holds one source, so the old install goes first; a failed pinned add restores it.
+  before="$(kit_version)"
+  had_kit=0; grep -q 'shopify-app-kit@shopify-app-kit' <<<"$installed" && had_kit=1
   claude plugin uninstall shopify-app-kit@shopify-app-kit >/dev/null 2>&1 || true
   claude plugin marketplace remove shopify-app-kit >/dev/null 2>&1 || true
   if claude plugin marketplace add "loboroboticos/shopify-app-kit#v$pinned" >/dev/null 2>&1 \
     && claude plugin install -y shopify-app-kit@shopify-app-kit >/dev/null 2>&1; then
     echo "kit-bootstrap: shopify-app-kit v$pinned installed; its doctor and skills load from the next session (the vendored guards already fire)"
   else
-    echo "kit-bootstrap: shopify-app-kit v$pinned install failed (tag or marketplace unreachable, or the CLI refused); the vendored guards still fire"
+    echo "kit-bootstrap: shopify-app-kit v$pinned install failed (tag or marketplace unreachable, or the CLI refused)"
+    if [ "$had_kit" = 1 ] && [ "$before" != unknown ]; then
+      claude plugin marketplace remove shopify-app-kit >/dev/null 2>&1 || true
+      if claude plugin marketplace add "loboroboticos/shopify-app-kit#v$before" >/dev/null 2>&1 \
+        && claude plugin install -y shopify-app-kit@shopify-app-kit >/dev/null 2>&1; then
+        echo "kit-bootstrap: shopify-app-kit v$before restored"
+      else
+        echo "kit-bootstrap: shopify-app-kit v$before could not be restored; the vendored guards still fire"
+      fi
+    fi
   fi
 fi
 

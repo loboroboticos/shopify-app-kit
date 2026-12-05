@@ -282,8 +282,8 @@ describe('templates/', () => {
     fs.mkdirSync(path.join(proj, '.claude'), { recursive: true });
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
     fs.writeFileSync(path.join(proj, '.claude', 'shopify-app.json'), JSON.stringify({ kit: { schemaVersion: 1, version: '0.18.0' } }));
-    // A fake claude: every call logged; INSTALLED lists the kit; FAIL_ADD makes the marketplace add fail.
-    fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env bash\necho "$*" >> "${home}/calls"\ncase " $* " in\n  *' plugin list '*) printf 'shopify-ai-toolkit@claude-plugins-official\\n'; [ -z "\${INSTALLED:-}" ] || echo shopify-app-kit@shopify-app-kit ;;\n  *' marketplace add '*) [ -z "\${FAIL_ADD:-}" ] || exit 1 ;;\nesac\n`, { mode: 0o755 });
+    // A fake claude: every call logged; INSTALLED lists the kit; FAIL_ADD names a marketplace add ref that fails.
+    fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env bash\necho "$*" >> "${home}/calls"\ncase " $* " in\n  *' plugin list '*) printf 'shopify-ai-toolkit@claude-plugins-official\\n'; [ -z "\${INSTALLED:-}" ] || echo shopify-app-kit@shopify-app-kit ;;\n  *' marketplace add '*) case "$*" in *"\${FAIL_ADD:-@@}"*) exit 1 ;; esac ;;\nesac\n`, { mode: 0o755 });
     const run = (env = {}) => {
       fs.rmSync(path.join(home, 'calls'), { force: true });
       return spawnSync('bash', [path.join(templatesDir, '.claude/hooks/kit-bootstrap.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: home, CLAUDE_CONFIG_DIR: '', CLAUDE_PROJECT_DIR: proj, CLAUDE_CODE_REMOTE: '1', ...env } });
@@ -294,9 +294,21 @@ describe('templates/', () => {
     assert.match(ok.stdout, /^kit-bootstrap: shopify-app-kit v0\.18\.0 installed;/m);
     assert.match(calls(), /^plugin marketplace add loboroboticos\/shopify-app-kit#v0\.18\.0\nplugin install -y shopify-app-kit@shopify-app-kit$/m);
     assert.doesNotMatch(calls(), /marketplace update|plugin update/);
-    const failed = run({ FAIL_ADD: '1' });
+    const failed = run({ FAIL_ADD: '#v0.18.0' });
     assert.equal(failed.status, 0);
     assert.match(failed.stdout, /^kit-bootstrap: shopify-app-kit v0\.18\.0 install failed/m);
+    // A failed pinned add with a kit already installed puts the installed version back.
+    const cache = path.join(home, 'cache');
+    fs.mkdirSync(path.join(cache, '.claude-plugin'), { recursive: true });
+    fs.writeFileSync(path.join(cache, '.claude-plugin', 'plugin.json'), '{"version":"0.17.0"}');
+    fs.mkdirSync(path.join(home, '.claude', 'plugins'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'shopify-app-kit@shopify-app-kit': [{ scope: 'user', installPath: cache }] } }));
+    const restored = run({ FAIL_ADD: '#v0.18.0', INSTALLED: '1' });
+    assert.equal(restored.status, 0);
+    assert.match(restored.stdout, /^kit-bootstrap: shopify-app-kit v0\.18\.0 install failed/m);
+    assert.match(restored.stdout, /^kit-bootstrap: shopify-app-kit v0\.17\.0 restored$/m);
+    assert.match(calls(), /marketplace add loboroboticos\/shopify-app-kit#v0\.18\.0\n(?:.*\n)*?plugin marketplace add loboroboticos\/shopify-app-kit#v0\.17\.0\nplugin install -y shopify-app-kit@shopify-app-kit/);
+    fs.rmSync(path.join(home, '.claude', 'plugins'), { recursive: true });
     fs.writeFileSync(path.join(proj, '.claude', 'shopify-app.json'), JSON.stringify({ kit: { schemaVersion: 1, version: null } }));
     const unpinned = run();
     assert.equal(unpinned.status, 0);
