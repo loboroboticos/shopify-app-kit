@@ -34,6 +34,9 @@ const FORBIDDEN_HASHED = [
   [11, '09049c4615162561'],
   // The separator-free form of a hyphenated or dotted term above (a spelling without separators).
   [12, '90306b3689eb481b'],
+  // Two app client ids (32 characters).
+  [32, 'd8b2bfdaf32cc312'],
+  [32, 'c8466ff7a81f90c4'],
 ];
 // An app client id is 32 characters; that length is windowed whether or not an entry has it, so a hashed id
 // added later is found inside a longer run.
@@ -94,6 +97,7 @@ test('no private term in the commit messages of the PR range', (t) => {
     const base = process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main';
     log = git('log', '--format=%B', `${base}..HEAD`);
   } catch {
+    // Relies on CI checking out full history (fetch-depth: 0) so origin/<base> exists; locally it skips.
     return t.skip('no origin/main to take the range from');
   }
   const hits = [...privateTermHits(log), ...FORBIDDEN.filter((f) => log.toLowerCase().includes(f))];
@@ -104,6 +108,9 @@ test('windows: 32-character and separator-free spellings are found (invented ter
   const entry = (term) => [term.length, digest(term)];
   const id = 'q7x2k9m4v8c1b5n3z6p0l2d9f4h8j1a7';
   assert.equal(privateTermHits(`client_id: zz${id}zz`, [entry(id)]).length, 1);
+  const hexId = '0123456789abcdef0123456789abcdef'; // invented; flagged when its hash is in a copy of the list
+  assert.equal(privateTermHits(`id=${hexId}`, [...FORBIDDEN_HASHED, entry(hexId)]).length, 1);
+  assert.equal(privateTermHits(`id=${hexId}`).length, 0);
   const table = [entry('acme-widget'), entry('acmewidget')];
   assert.equal(privateTermHits('see Acme-Widget and ACMEWIDGET', table).length, 2);
   assert.equal(privateTermHits('see acme widget here', table).length, 0);

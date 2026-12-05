@@ -15,7 +15,7 @@ windows 32 characters, carries the separator-free form of a hyphenated term, and
 
 ### Budget
 
-- `test/` 4318 -> 4339 lines: the tripwire's windowing function, its commit-message test and its fixture test.
+- `test/` 4318 -> 4346 lines: the tripwire's windowing function, its commit-message test and its fixture test.
 
 ## 0.23.0
 
