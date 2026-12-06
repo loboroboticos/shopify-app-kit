@@ -25,7 +25,7 @@ and `.github/commit-template.txt`. Fill them in; never restate them. `pr-check` 
 9. **One current place per fact.** Update the doc that owns it; do not add a second copy or a dated note.
 10. **Mark a relayed decision** ("relayed from <full link>, not decided here") so nobody reads it as first-hand.
 11. **Closing keywords** (`Closes #n`) only when merging closes the issue, which means "merged to beta" as its
-    done-when; otherwise `Part of #n` or `Refs #n`.
+    done-when. A PR carries exactly one `Closes #n` or `Part of #n`; `Refs #n` is for commit messages only.
 12. **Caps:** PR body 200 words, release PR body 500 words, every title 70 characters, stating the outcome.
 13. **Reference docs carry no dates, incidents or "now"**; history belongs in `CHANGELOG.md` and `git log`.
 
@@ -34,7 +34,8 @@ and `.github/commit-template.txt`. Fill them in; never restate them. `pr-check` 
 Every pull request, issue, commit or workflow run you name in a message, comment or description for the maintainer
 is a full link (`https://github.com/<owner>/<repo>/pull/12`), never a bare `#12` or run number: he reads on a
 phone and must reach any PR he is asked to act on in one tap. The one exception is the issue line the templates
-define (`Closes #n`, `Refs #n`), which GitHub and `pr-check` need in that form; link the issue again in the text.
+define (`Closes #n`, `Part of #n`, `Refs #n`): the `#n` form is allowed there (`pr-check` also accepts a full
+issue link); link the issue again in the text.
 
 ## Before you post
 
