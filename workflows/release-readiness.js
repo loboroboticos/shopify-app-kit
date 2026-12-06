@@ -1,6 +1,6 @@
 export const meta = {
   name: 'release-readiness',
-  description: 'Check a promotion range against the manifest before the promotion PR and return go, go-with-notes or no-go with a checklist',
+  description: 'Deprecated (deleted in 0.24.0; review.js replaces it): Check a promotion range against the manifest before the promotion PR and return go, go-with-notes or no-go with a checklist',
   whenToUse: 'Use when the release skill is about to open the promotion PR (branches.promotion.from -> .to), or the operator asks whether a range is ready to ship: every release dimension the manifest enables (API version pins, webhook parity, migrations, the branch model, live billing, extensions, the App Store review) runs once, the findings are verified and ranked, and the result is a verdict plus a pasteable checklist for the PR body. Not a code review: run pre-pr-review for that.',
   phases: [
     { title: 'Scope', detail: 'manifest, promotion range, changed files, migrations, pins, tomls, extensions, workflows' },

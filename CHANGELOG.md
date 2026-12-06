@@ -5,6 +5,30 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.6
+
+`workflows/review.js` reviews a PR with only what its lane needs and returns one comment for the caller to post,
+first line the `pr-check` marker at the head. Trivial runs nothing; standard one plain-prompt review; complex and ui
+add `qa` and the specialists the changed paths call for (ui adds `ux-reviewer` on screenshots); guarded runs the plain
+prompt, `security-reviewer`, the database or storefront specialist and an independent pass. A finding counts only with
+a rule and evidence; one fix round and one verify pass, then "stop: escalate". New agents `security-reviewer`,
+`ux-reviewer` and `qa`; `prisma-migration-reviewer` and `storefront-extension-reviewer` rewritten to the same finding
+rules. Evidence: a consumer audit found 7 to 24 agents per review and a skeptic that confirmed nothing in 88 of 96
+receipts; the reviewer-precision eval (0.23.5) found a plain prompt equal or better than a general reviewer agent.
+
+### Deprecated
+
+- `pre-pr-review`, `plan-review` and `release-readiness` workflows; deprecated in 0.23.6 (deleted in 0.24.0).
+- `review` and `independent-review` skills; deprecated in 0.23.6 (deleted in 0.24.0).
+- `review-correctness`, `review-quality`, `classifier-reviewer` and the five `qa-review-*` agents; deprecated in
+  0.23.6 (deleted in 0.24.0).
+- The four `design-review-*` agents, whose only launcher is `plan-review`; deprecated in 0.23.6 (deleted in 0.24.0).
+
+### Budget
+
+- `agents/` 760 -> 800 and `workflows/` 1090 -> 1310: the new workflow and agents sit beside what they replace until
+  0.24.0 deletes it (1987 lines). `test/` 4710 -> 4810: the lane fixtures. `CHANGELOG.md` stays at 943: 0.11.0 compacted.
+
 ## 0.23.5
 
 `evals/reviewer-precision/` measures the reviewer for a standard change: the kit's `review-correctness` agent, the
@@ -849,33 +873,9 @@ Phase 0 of the self-maintenance plan (#30): the defects the survey found, and th
 
 ## 0.11.0
 
-Cheap, high-speed classification (Jev / TypeSafe) as a first-class kit capability: the generic transport contract,
-the manifest governance and one worked exemplar, no opinionated vertical handlers.
-
-- `skills/classify` (`/shopify-app-kit:classify`, model-invocable): the classification primitive as a contract the
-  consumer app implements, the way `mcp-connector` ships an MCP server the kit never runs. One transport calling
-  `provider: jev` through a single module that reads `TYPESAFE_API_KEY` in one place and returns
-  `{ choice, confidence, probabilities }`; every call names a `labelSets` id declared in the manifest; the call is
-  billed against a per-tenant budget decremented in the same transaction and, under `database.rls`, inside
-  `withTenant`; a call auto-acts only when `confidence >=` its threshold and otherwise escalates to a cheap,
-  reversible path. Five references: `jev-transport.md` (one transport, the three typed primitives Choice/Score/
-  boolean, text-only, rules stay rules), `label-registry.md` (the manifest as the label source of truth and the
-  parity tripwire), `budget.md` (the per-tenant budget), `thresholds-and-escalation.md` (never auto-act below the
-  floor, cheap reversible escalation), `operator-mcp-tool.md` (the billed, budgeted, role-scoped operator MCP
-  classify tool — the cheapest first call, near-zero new plumbing on the existing MCP surface). Lessons `cls-1`..
-  `cls-5` in `lessons/INDEX.md`.
-- `schemas/shopify-app.v1.schema.json`: an additive `classify` section — `provider` (`jev`),
-  `defaultEscalateThreshold`, `budget.monthlyCap`, and a `labelSets` registry mapping a job id to its `labels`
-  (2..255) and an optional `escalateThreshold`. Top level stays closed; the section grows additively. Exercised by
-  a new `classify` block in `test/schema.test.mjs` (a valid section validates; unknown provider, a labelSet under
-  two labels and a missing `labels` array fail; older fixtures still validate without it).
-- `agents/classifier-reviewer.md` (read-only, manifest-aware): checks a diff's classification against the
-  `classify` section — every call names a declared label set, is budgeted, never auto-acts below its threshold,
-  passes no image to the text-only classifier, and keeps deterministic signals as rules. The `review` skill
-  launches it alongside `review-correctness` and `review-quality` when the manifest declares `classify`. Lens
-  `cls-6`.
-- `templates/.env.example`: `TYPESAFE_API_KEY` (SECRET), present only when the app uses the classify skill.
-- README "What you get" and the manifest contract document the new skill, agent and `classify` keys.
+Cheap, high-speed classification (Jev / TypeSafe) as a kit capability: the `classify` skill and its five references,
+an additive `classify` manifest section, the read-only `classifier-reviewer` agent, and `TYPESAFE_API_KEY` in
+`templates/.env.example`; lessons `cls-1`..`cls-6`.
 
 ## 0.10.0
 

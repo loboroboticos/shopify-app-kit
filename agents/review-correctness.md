@@ -1,6 +1,6 @@
 ---
 name: review-correctness
-description: Diff-scoped correctness and security audit of a Shopify app branch, checked against the repo's .claude/shopify-app.json (auth boundaries, API version pins, webhook coverage, scopes, billing, database, deploy and devex). Use when the review skill launches it, or when asked for a deep, harsh, or pre-merge audit of a Shopify app change.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. Diff-scoped correctness and security audit of a Shopify app branch, checked against the repo's .claude/shopify-app.json (auth boundaries, API version pins, webhook coverage, scopes, billing, database, deploy and devex). Use when the review skill launches it, or when asked for a deep, harsh, or pre-merge audit of a Shopify app change.
 tools: Read, Grep, Glob, Bash
 ---
 

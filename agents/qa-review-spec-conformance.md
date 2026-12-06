@@ -1,6 +1,6 @@
 ---
 name: qa-review-spec-conformance
-description: After a change is built, checks it systematically against what was actually asked for — requirement by requirement, does the diff against the manifest's default branch meet it, diverge from it (including a partial or deferred build), or meet it untested; does it cover the edge cases, get the data right, and not break what worked before. Reports what it verified and what it could not; the operator decides. Use when a branch or PR is about to be opened or merged and you want every obligation in the plan or PR description accounted for rather than assumed from a green test run.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. After a change is built, checks it systematically against what was actually asked for — requirement by requirement, does the diff against the manifest's default branch meet it, diverge from it (including a partial or deferred build), or meet it untested; does it cover the edge cases, get the data right, and not break what worked before. Reports what it verified and what it could not; the operator decides. Use when a branch or PR is about to be opened or merged and you want every obligation in the plan or PR description accounted for rather than assumed from a green test run.
 effort: high
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit

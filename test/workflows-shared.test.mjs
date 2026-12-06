@@ -10,7 +10,8 @@ import path from 'node:path';
 import { kitRoot } from './lib/fs.mjs';
 
 const workflowsDir = path.join(kitRoot, 'workflows');
-const files = fs.readdirSync(workflowsDir).filter((n) => n.endsWith('.js')).sort();
+// review.js shares no block: it replaces the three that do (deprecated in 0.23.6).
+const files = fs.readdirSync(workflowsDir).filter((n) => n.endsWith('.js') && fs.readFileSync(path.join(workflowsDir, n), 'utf8').includes('\n// @shared ')).sort();
 
 // Every workflow carries each of these once.
 const EXPECTED = ['constants', 'models', 'findings-schema', 'verdict-schema', 'dedupe', 'skeptic-apply', 'verdict-counts'];

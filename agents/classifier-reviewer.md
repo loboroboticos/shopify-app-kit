@@ -1,6 +1,6 @@
 ---
 name: classifier-reviewer
-description: Diff-scoped review of a Shopify app's use of cheap/fast classification (Jev), checked against the repo's .claude/shopify-app.json `classify` section: declared label sets, per-call budgets, confidence-gated auto-action, text-only input, and deterministic signals kept as rules. Use when the review skill launches it on a diff that touches classification, or when asked to audit a classify change.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. Diff-scoped review of a Shopify app's use of cheap/fast classification (Jev), checked against the repo's .claude/shopify-app.json `classify` section: declared label sets, per-call budgets, confidence-gated auto-action, text-only input, and deterministic signals kept as rules. Use when the review skill launches it on a diff that touches classification, or when asked to audit a classify change.
 tools: Read, Grep, Glob, Bash
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: qa-review-technical-integrity
-description: After a change is built, checks whether the software underneath is healthy — well-built, in keeping with the app's canonical layers from .claude/shopify-app.json, performant, observable, reliable when things fail, testable, free of dead or orphaned code, with comments that describe the code rather than its build status — on the diff against the manifest's default branch. Reports findings; the operator decides. Use when a branch or PR is about to be opened or merged and you want the result that passes its tests but is brittle, opaque or expensive to keep running caught before it lands.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. After a change is built, checks whether the software underneath is healthy — well-built, in keeping with the app's canonical layers from .claude/shopify-app.json, performant, observable, reliable when things fail, testable, free of dead or orphaned code, with comments that describe the code rather than its build status — on the diff against the manifest's default branch. Reports findings; the operator decides. Use when a branch or PR is about to be opened or merged and you want the result that passes its tests but is brittle, opaque or expensive to keep running caught before it lands.
 effort: high
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit

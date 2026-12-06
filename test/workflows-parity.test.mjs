@@ -70,6 +70,7 @@ describe('workflows parity', () => {
       // Every plugin agent it launches exists.
       const agents = new Set([...body.matchAll(/shopify-app-kit:\$\{[^}]*\}|shopify-app-kit:([a-z0-9-]+)/g)].map((m) => m[1]).filter(Boolean));
       const roster = [...body.matchAll(/\{\s*name:\s*'([a-z0-9-]+)'/g)].map((m) => m[1]);
+      roster.push(...JSON.parse((body.match(/^const SPECIALISTS = (\[.*\])$/m)?.[1] ?? '[]').replace(/'/g, '"')));
       for (const a of [...agents, ...roster]) {
         assert.ok(fs.existsSync(path.join(agentsDir, `${a}.md`)), `launches shopify-app-kit:${a}, but agents/${a}.md does not exist`);
       }
