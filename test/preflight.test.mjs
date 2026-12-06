@@ -12,7 +12,7 @@ import { schema, validate } from './lib/schema-validate.mjs';
 
 const script = path.join(kitRoot, 'hooks', 'preflight.mjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-preflight-'));
-const base = JSON.parse(read('test', 'fixtures', 'manifests', 'npm-root-app.json'));
+const base = { ...JSON.parse(read('test', 'fixtures', 'manifests', 'npm-root-app.json')), kit: { schemaVersion: 1, version: KIT_VERSION } };
 const MARKER = 'pf-secret-value-7f3a9c';
 let n = 0;
 
@@ -27,12 +27,12 @@ function consumer(preflight, { parent = tmp, name = `c${n++}`, raw } = {}) {
 const bin = path.join(tmp, 'bin');
 fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'curl'), '#!/bin/sh\nfor a; do u="$a"; done\ncase "$u" in *slow*) sleep 1; printf 200;; *ok*) printf 200;; *down*) printf 503;; *teapot*) printf 418;; *) printf 000; exit 7;; esac\n', { mode: 0o755 });
-fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho \'[{"id":"shopify-app-kit@shopify-app-kit","version":"9.9.9","enabled":true},{"id":"other@m","enabled":false}]\'\n', { mode: 0o755 });
+fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\n[ -n "$FAKE_CLAUDE_FAIL" ] && { echo "boom: no session" >&2; exit 3; }\necho \'[{"id":"shopify-app-kit@shopify-app-kit","version":"9.9.9","enabled":true},{"id":"other@m","enabled":false}]\'\n', { mode: 0o755 });
 const empty = fs.mkdtempSync(path.join(tmp, 'empty-'));
 
 function pf(args, { cwd = tmp, env = {}, input } = {}) {
   const e = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...env };
-  for (const k of ['SHOPIFY_APP_KIT_MANIFEST', 'SHOPIFY_APP_KIT_ROOT', 'CLAUDE_PROJECT_DIR', 'GITHUB_ACTIONS']) if (!(k in env)) delete e[k];
+  for (const k of ['SHOPIFY_APP_KIT_MANIFEST', 'SHOPIFY_APP_KIT_ROOT', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'GITHUB_ACTIONS']) if (!(k in env)) delete e[k];
   return run(process.execPath, [script, ...args], { cwd, env: e, input: input === undefined ? '' : JSON.stringify(input) });
 }
 const json = (r) => JSON.parse(r.stdout);
@@ -79,7 +79,7 @@ describe('preflight probes', () => {
   test('guards from the hook cwd: inside passes, the parent fails', () => {
     const root = consumer({ capabilities: { g: { probe: 'guards' } } });
     const at = (cwd) => pf(['--hook', '--root', root], { input: { cwd } }).stdout;
-    assert.match(at(path.join(root, '.claude')), /: 1 pass, 0 fail/);
+    assert.match(at(path.join(root, '.claude')), /: 3 pass, 0 fail/);
     assert.match(at(tmp), new RegExp(`session started in ${tmp}, so ${root}/\\.claude/settings\\.json did not load`));
   });
 
@@ -91,20 +91,118 @@ describe('preflight probes', () => {
   });
 });
 
+describe('preflight in the SessionStart hook: concurrency and time limits', () => {
+  const sleeper = (n, run, extra = {}) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`s${i}`, { probe: 'command', tier: 'fast', run, ...extra }]));
+  test('10 probes that each sleep 2 s finish together, well inside the hook limit', () => {
+    const cwd = consumer({ capabilities: sleeper(10, 'sleep 2; echo woke') });
+    const t = Date.now();
+    const r = pf(['--hook'], { cwd, input: { cwd } });
+    assert.equal(r.status, 0);
+    assert.ok(Date.now() - t < 4500, `ten two-second probes took ${Date.now() - t} ms`);
+    assert.match(r.stdout, /: 12 pass, 0 fail/, 'the 10 sleepers and the two built-in probes');
+  });
+
+  test('a probe that hangs is killed at 5 s and reported, and the others still report', () => {
+    const cwd = consumer({ capabilities: { hung: { probe: 'command', tier: 'fast', run: 'sleep 60', timeout: 600 }, quick: { probe: 'file', path: '.claude' } } });
+    const t = Date.now();
+    const r = pf(['--hook'], { cwd, input: { cwd } });
+    assert.equal(r.status, 0);
+    assert.ok(Date.now() - t < 9000, `took ${Date.now() - t} ms`);
+    assert.match(r.stdout, /3 pass, 1 fail/);
+    assert.match(r.stdout, /- hung: timed out after 5s/);
+  });
+
+  test('outside --hook the declared timeout stands', () => assert.match(one({ probe: 'command', run: 'sleep 5', timeout: 1 }).evidence, /timed out after 1s/));
+});
+
+describe('the kit-version and single-repo probes', () => {
+  test('the plugin registers only preflight at SessionStart, with a timeout above its 20 s run limit', () => {
+    const hooks = JSON.parse(read('hooks', 'hooks.json')).hooks.SessionStart.flatMap((g) => g.hooks);
+    assert.deepEqual(hooks.map((h) => h.command), ['node "${CLAUDE_PLUGIN_ROOT}/hooks/preflight.mjs" --hook --parent-only']);
+    assert.ok(hooks[0].timeout > 20);
+  });
+
+  const stamp = (v, dir = '.github/kit/x.mjs', root) => { fs.mkdirSync(path.dirname(path.join(root, dir)), { recursive: true }); fs.writeFileSync(path.join(root, dir), `#!/usr/bin/env node\n// shopify-app-kit v${v}\n`); };
+  const withKit = (kit, extra = {}) => consumer(undefined, { raw: JSON.stringify({ ...base, kit, ...extra }) });
+  const plugin = (version) => { const d = fs.mkdtempSync(path.join(tmp, 'plugin-')); fs.mkdirSync(path.join(d, '.claude-plugin')); fs.writeFileSync(path.join(d, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'shopify-app-kit', version })); fs.cpSync(path.join(kitRoot, 'schemas'), path.join(d, 'schemas'), { recursive: true }); return d; };
+  const kv = (root, version = KIT_VERSION) => { const r = pf(['--json', '--root', root], { env: { CLAUDE_PLUGIN_ROOT: plugin(version) } }); return cap(r, 'kit-version'); };
+
+  test('passes when the manifest, the plugin and every vendored header agree', () => {
+    const root = withKit({ schemaVersion: 1, version: KIT_VERSION });
+    stamp(KIT_VERSION, '.github/kit/x.mjs', root); stamp(KIT_VERSION, '.claude/hooks/kit/guard-a.sh', root);
+    const c = kv(root);
+    assert.equal(c.status, 'pass', c.evidence); assert.match(c.evidence, /2 vendored files, manifest valid/);
+  });
+
+  test('fails on a plugin older or newer than the manifest, naming the fix', () => {
+    const root = withKit({ schemaVersion: 1, version: '0.23.7' });
+    assert.match(kv(root, '0.23.6').evidence, /plugin is v0\.23\.6, older than the manifest's kit\.version 0\.23\.7; update the plugin/);
+    assert.match(kv(root, '0.24.1').evidence, /newer than the manifest's kit\.version 0\.23\.7; run \/shopify-app-kit:sync/);
+    assert.equal(kv(root, '0.23.7').status, 'pass');
+  });
+
+  test('fails on a vendored file whose header is stale or missing', () => {
+    const root = withKit({ schemaVersion: 1, version: '0.23.7' });
+    stamp('0.23.5', '.claude/hooks/kit/guard-a.sh', root);
+    fs.mkdirSync(path.join(root, '.github', 'kit'), { recursive: true }); fs.writeFileSync(path.join(root, '.github', 'kit', 'bare.mjs'), 'no header\n');
+    const c = kv(root, '0.23.7');
+    assert.equal(c.status, 'fail');
+    assert.match(c.evidence, /\.claude\/hooks\/kit\/guard-a\.sh is v0\.23\.5, not 0\.23\.7/);
+    assert.match(c.evidence, /\.github\/kit\/bare\.mjs has no version header/);
+  });
+
+  test('fails when the manifest does not satisfy the schema', () => {
+    const c = kv(withKit({ schemaVersion: 1, version: KIT_VERSION }, { apiVersion: { expected: 'soon' } }));
+    assert.equal(c.status, 'fail'); assert.match(c.evidence, /manifest \$\.apiVersion\.expected: must match/);
+  });
+
+  test('the plugin comes from `claude plugin list` when no plugin root is beside the script', () => {
+    const vendoredCopy = path.join(fs.mkdtempSync(path.join(tmp, 'vendored-')), 'preflight.mjs');
+    fs.copyFileSync(script, vendoredCopy);
+    const root = withKit({ schemaVersion: 1, version: '10.0.0' }); // the stub claude lists shopify-app-kit 9.9.9
+    const r = run(process.execPath, [vendoredCopy, '--json', '--root', root], { env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PLUGIN_ROOT: '', GITHUB_ACTIONS: '' } });
+    assert.match(cap(r, 'kit-version').evidence, /plugin is v9\.9\.9, older than the manifest's kit\.version 10\.0\.0/);
+  });
+
+  test('a vendored copy says when it could not read the plugin or check the schema, never passing silently', () => {
+    const vendoredCopy = path.join(fs.mkdtempSync(path.join(tmp, 'vendored-')), 'preflight.mjs');
+    fs.copyFileSync(script, vendoredCopy);
+    const at = (kit, env) => cap(run(process.execPath, [vendoredCopy, '--json', '--root', withKit({ schemaVersion: 1, version: kit })], { env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PLUGIN_ROOT: '', GITHUB_ACTIONS: '', ...env } }), 'kit-version');
+    const ok = at('9.9.9', {});
+    assert.equal(ok.status, 'pass'); assert.match(ok.evidence, /schema not checked/);
+    const dead = at('9.9.9', { FAKE_CLAUDE_FAIL: '1' });
+    assert.equal(dead.status, 'fail'); assert.match(dead.evidence, /plugin version could not be read: claude plugin list failed: boom: no session/);
+    assert.match(at('9.9.9', { GITHUB_ACTIONS: 'true' }).evidence, /plugin not checked \(no plugins in CI\)/);
+  });
+
+  test('single-repo fails with two consumer checkouts in the session directory, passes with one', () => {
+    const parent = fs.mkdtempSync(path.join(tmp, 'two-'));
+    const a = consumer(undefined, { parent, name: 'alpha-app' });
+    const one = pf(['--hook', '--parent-only'], { cwd: parent, input: { cwd: parent } }).stdout;
+    assert.match(one, /: 2 pass, 0 fail/);
+    consumer(undefined, { parent, name: 'beta-app' });
+    const r = pf(['--hook', '--parent-only'], { cwd: parent, input: { cwd: parent } });
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /- single-repo: 2 consumer checkouts under .* \(alpha-app, beta-app\): guards and permission rules are not loaded; start a session with one repository/);
+    assert.equal(pf(['--root', a, '--json'], { env: { CLAUDE_PROJECT_DIR: parent } }).status, 1, 'required: preflight exits 1');
+    assert.equal(cap(pf(['--root', a, '--json'], { env: { CLAUDE_PROJECT_DIR: a } }), 'single-repo').status, 'pass');
+  });
+});
+
 describe('preflight tiers, surfaces and exit codes', () => {
   const caps = { fast: { probe: 'file', path: 'nope', fix: 'create it', owner: 'human' }, slow: { probe: 'command', run: 'true' }, forced: { probe: 'command', run: 'true', tier: 'fast' }, opt: { probe: 'file', path: 'nope', required: false } };
   test('fast mode runs the fast tier and reports the full tier as not run; --full runs everything', () => {
     const root = consumer({ capabilities: caps });
     const fast = json(pf(['--json', '--root', root])).consumers[0].capabilities;
-    assert.deepEqual(fast.map((c) => c.status), ['fail', 'not run', 'pass', 'fail']);
-    assert.deepEqual(json(pf(['--json', '--full', '--root', root])).consumers[0].capabilities.map((c) => c.status), ['fail', 'pass', 'pass', 'fail']);
+    assert.deepEqual(fast.map((c) => c.status), ['fail', 'not run', 'pass', 'fail', 'pass', 'n/a']);
+    assert.deepEqual(json(pf(['--json', '--full', '--root', root])).consumers[0].capabilities.map((c) => c.status), ['fail', 'pass', 'pass', 'fail', 'pass', 'n/a']);
   });
 
   test('a capability outside the current surface is n/a', () => {
     const root = consumer({ capabilities: { s: { probe: 'file', path: 'nope', surfaces: ['session'] }, c: { probe: 'file', path: 'nope', surfaces: ['ci'] } } });
     const statuses = (env) => json(pf(['--json', '--root', root], { env })).consumers[0].capabilities.map((c) => c.status);
-    assert.deepEqual(statuses({ GITHUB_ACTIONS: 'true' }), ['n/a', 'fail']);
-    assert.deepEqual(statuses({}), ['fail', 'n/a']);
+    assert.deepEqual(statuses({ GITHUB_ACTIONS: 'true' }), ['n/a', 'fail', 'pass', 'n/a']);
+    assert.deepEqual(statuses({}), ['fail', 'n/a', 'pass', 'n/a']);
   });
 
   test('exit 1 on a failed required capability, 0 when only an optional one failed, 2 on usage or an unreadable manifest', () => {
@@ -144,7 +242,7 @@ describe('preflight --hook and secrets', () => {
     const r = pf(['--hook'], { input: { cwd } });
     assert.equal(r.status, 0);
     assert.ok(r.stdout.length <= 1500, `${r.stdout.length} characters`);
-    assert.match(r.stdout, /^preflight c\d+ \(session, fast tier\): 1 pass, 60 fail/);
+    assert.match(r.stdout, /^preflight c\d+ \(session, fast tier\): 3 pass, 60 fail/);
     assert.match(r.stdout, /more lines cut/);
     assert.doesNotMatch(r.stdout, /\bgood\b/);
     assert.equal(pf(['--hook', '--root', consumer(undefined, { raw: '{' })]).status, 0);
@@ -170,11 +268,11 @@ describe('preflight manifest resolution', () => {
     assert.deepEqual([h.status, h.stdout], [0, '']);
   });
 
-  test('a manifest without a preflight section: --hook prints nothing, otherwise one line; exit 0', () => {
+  test('a manifest without a preflight section still gets the built-in probes, in --hook and otherwise', () => {
     const root = consumer(undefined);
-    const r = pf([], { cwd: root });
-    assert.equal(r.status, 0); assert.match(r.stdout, /^preflight c\d+: the manifest has no preflight section; nothing to probe\.\n$/);
-    assert.deepEqual(pf(['--hook'], { cwd: root, input: { cwd: root } }).stdout, '');
+    const hook = pf(['--hook'], { cwd: root, input: { cwd: root } });
+    assert.equal(hook.status, 0); assert.match(hook.stdout, /^preflight c\d+ \(session, fast tier\): 2 pass, 0 fail/);
+    assert.match(pf([], { cwd: root, env: { CLAUDE_PROJECT_DIR: root } }).stdout, /kit-version +pass[^\n]*\nsingle-repo +pass/);
   });
 
   test('from a parent directory each child consumer runs, labelled; --parent-only acts only there', () => {
@@ -183,14 +281,15 @@ describe('preflight manifest resolution', () => {
     consumer(undefined, { parent, name: 'beta-app' });
     const r = pf(['--hook', '--parent-only'], { cwd: parent, input: { cwd: parent } });
     assert.equal(r.status, 0);
-    assert.match(r.stdout, /^preflight alpha-app \(session, fast tier\): 0 pass, 1 fail/);
+    assert.match(r.stdout, /^preflight alpha-app \(session, fast tier\): 1 pass, 2 fail/);
     assert.match(r.stdout, /guard hooks are inactive; fix \(agent\): start the session in the repository/);
-    assert.ok(!r.stdout.includes('beta-app'), 'a child without the section prints nothing in --hook mode');
+    assert.equal(r.stdout.split('single-repo: 2 consumer checkouts').length, 2, 'the shared failure prints once, not once per checkout');
+    assert.match(r.stdout, /preflight beta-app \(session, fast tier\): 1 pass, 1 fail/, 'a child without the section gets the built-in probes');
     const plain = pf([], { cwd: parent, env: { CLAUDE_PROJECT_DIR: parent } });
     assert.equal(plain.status, 1);
-    assert.match(plain.stdout, /preflight beta-app: the manifest has no preflight section/);
+    assert.match(plain.stdout, /preflight beta-app \(session, fast tier\): 1 pass, 1 fail/);
     assert.equal(pf(['--hook', '--parent-only'], { cwd: a, input: { cwd: a } }).stdout, '', 'inside a consumer the vendored copy speaks, not the plugin');
-    assert.match(pf(['--hook'], { cwd: a, input: { cwd: a } }).stdout, /1 pass, 0 fail/);
+    assert.match(pf(['--hook'], { cwd: a, input: { cwd: a } }).stdout, /3 pass, 0 fail/);
   });
 
   test('SHOPIFY_APP_KIT_MANIFEST names the manifest', () => {

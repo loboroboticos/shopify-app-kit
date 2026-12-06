@@ -5,6 +5,25 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.7
+
+`preflight.mjs` is the only SessionStart hook. Every probe is async: `--hook` runs them at once, kills one at 5 s and
+stops the run at 20 s, so a hung probe cannot hold the session. Two probes are built in and run on every manifest: `kit-version` compares the manifest's `kit.version` with the loaded plugin (`plugin.json`, or
+`claude plugin list` from a vendored copy) and every vendored file's header, validates the manifest against the
+schema, and fails on any mismatch, including a plugin older than the manifest; `single-repo` fails when the session
+directory holds two or more consumer checkouts, because guards and permission rules load from one. A manifest with no
+`preflight` section gets both. Evidence: a consumer session attached to two
+repositories loaded no settings, hooks or rules and said nothing, while the doctor and preflight repeated each other.
+
+### Deprecated
+
+- `hooks/doctor.sh` (no longer registered) and the `doctor` skill; deprecated in 0.23.7 (deleted in 0.24.0).
+
+### Budget
+
+- `hooks/` 2811 -> 2870 and `test/` 4810 -> 4910: the doctor sits beside its replacement until 0.24.0 deletes it.
+  `CHANGELOG.md` stays at 943: the 0.11.1 section is compacted.
+
 ## 0.23.6
 
 `workflows/review.js` reviews a PR with only what its lane needs and returns one comment for the caller to post,
@@ -848,28 +867,9 @@ procedure. No behaviour a consumer relies on changes except the two no-jq fallba
 
 ## 0.11.1
 
-Phase 0 of the self-maintenance plan (#30): the defects the survey found, and the drifted docs.
-
-- `hooks/doctor.sh` derives the manifest's known top-level keys from `schemas/shopify-app.v1.schema.json` instead of
-  a hand-kept list that had already fallen behind (`classify` was reported as an unknown key). Without the schema
-  next to the hook the unknown-key check is skipped. `test/hooks.test.mjs` runs the doctor over a manifest that
-  declares every schema section. (#15)
-- `workflows/pre-pr-review.js`: a reviewer that returned nothing keeps the verdict off `approve`
-  (`changes-needed`, the uncovered lens named in the log), matching `plan-review` and `release-readiness`.
-  `test/workflows-run.test.mjs` covers a dead reviewer with no other findings. (#16)
-- Docs: the README's routine lists include `dev-parity`; `kit-dev` gives `npm test` (the bare `node --test test/`
-  form fails on Node 22); the phantom `.mcp.json` is gone from the version-bump directories in CI, the README and
-  `kit-dev`. (#17)
-
-- `routines/dev-parity.md` (weekly, `43 6 * * 4`): keeps a consumer's dev registration and hosted beta at parity
-  with its prod app while they sit dormant before launch. It diffs the paired app tomls, Fly tomls and deploy
-  workflows down to by-design keys after the repo's own tripwires, checks that the beta deploys are green on
-  the newest touching commit, reads each host's health endpoint for ok, the deployed commit and the billing mode,
-  and once a month comments the unticked human checklist on the parity issue the trigger's preamble names. Each
-  drift is one `dev-parity:` issue (R9); it never fixes, dispatches, pushes or runs a Shopify or Fly CLI. It has a
-  row in `routines/REGISTRY.md`, runs only where the manifest has a beta target and a dev config, and stays off
-  the placeholder roster in `portfolio.json`; `test/routines.test.mjs` covers it. `routines/` is not
-  plugin-visible, so no version bump.
+The doctor derives the manifest's known top-level keys from the schema instead of a hand-kept list; a reviewer that
+returned nothing keeps `pre-pr-review` off `approve`; the README, `kit-dev` and CI drop the phantom `.mcp.json`; the
+`dev-parity` routine (weekly) keeps a consumer's dev registration and beta at parity with prod.
 
 ## 0.11.0
 

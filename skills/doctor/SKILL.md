@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: Validate this repo's .claude/shopify-app.json against the kit schema, print its app facts, report vendored-hook or settings drift, check the Shopify companion plugin, and report the liveness of every scheduled workflow. Use when starting work in a Shopify app repo, after a kit sync, when a guard hook blocked something unexpectedly, or before creating the routine triggers.
+description: Deprecated: replaced by the preflight kit-version and single-repo probes (hooks/preflight.mjs); deleted in 0.24.0. Validate this repo's .claude/shopify-app.json against the kit schema, print its app facts, report vendored-hook or settings drift, check the Shopify companion plugin, and report the liveness of every scheduled workflow. Use when starting work in a Shopify app repo, after a kit sync, when a guard hook blocked something unexpectedly, or before creating the routine triggers.
 allowed-tools: Read, Grep, Glob, Bash(git rev-parse *), Bash(jq *), Bash(cat *), Bash(bash *), Bash(sed *), Bash(ls *), Bash(claude plugin list), Bash(gh run list *), Bash(gh workflow list *)
 ---
 

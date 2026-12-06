@@ -283,7 +283,7 @@
       }
     },
     "preflight": {
-      "description": "What a session or CI must be able to do, probed by hooks/preflight.mjs (vendored to .github/kit/preflight.mjs) at SessionStart, in CI and on demand. Additive: absent means preflight prints one line and exits 0.",
+      "description": "What a session or CI must be able to do, probed by hooks/preflight.mjs (vendored to .github/kit/preflight.mjs) at SessionStart, in CI and on demand. Additive: absent means only the built-in kit-version and single-repo probes run.",
       "type": "object",
       "properties": {
         "capabilities": {
