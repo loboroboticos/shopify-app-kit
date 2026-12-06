@@ -9,14 +9,14 @@ hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CH
 
 `pr-check` closes four ways past the maintainer's signal: an `ok` needs 12 to 40 hex of the head, and the failure
 prints the 12 to paste; a Dependabot PR gets the bot rules only when GitHub verifies every commit; a PR into
-`promotion.to` from any branch takes the release rules, and a PR into any other base gets no status at all; and
-`Fixes owner/repo#N`, or an `http://` or `www.` issue URL, naming this repository counts as a link. `next.mjs --owner`
-shows the 12-hex `ok`. Evidence: a bypass hunt on `main` reproduced each gap before a consumer makes the check required
-(https://github.com/loboroboticos/shopify-app-kit/issues/224).
+`promotion.to` (when it is not `branches.default`) from any branch takes the release rules, and a PR into any other
+base gets no status; and `Fixes owner/repo#N`, or an `http://` or `www.` issue URL, naming this repository counts
+as a link. `next.mjs --owner` uses the same release rule and shows the 12-hex `ok`. Evidence: a bypass hunt on `main`
+reproduced each gap before a consumer makes the check required (https://github.com/loboroboticos/shopify-app-kit/issues/224).
 
 ### Budget
 
-- `dir/test` 5929 to 5987 holds a fixture per row of the issue's table, and this file 1033 to 1047 this entry;
+- `dir/test` 5929 to 5998 holds a fixture per row of the issue's table, and this file 1033 to 1047 this entry;
   `file/hooks/pr-check.mjs` holds at 226.
 
 ## 0.23.13

@@ -103,6 +103,11 @@ describe('pr-check: release PR', () => {
     passes(release({ head: { ref: 'claude/12-widgets', sha: HEAD } }));
     fails(release({ head: { ref: 'claude/12-widgets', sha: HEAD } }, []), /the release has no `ok abcdef100000`/, /a push needs a new one/);
   });
+  test('a promotion.to that is branches.default makes no PR a release', () => {
+    const same = { ...manifest(), branches: { default: 'main', promotion: { from: 'dev', to: 'main' } } };
+    assert.equal(p.kind(same, pull(), commits), 'work'); passes(check({ manifest: same }));
+    fails(check({ manifest: same, issue: lane('standard') }), /lane:standard has no kit-review marker/, /review workflow/);
+  });
   test('a PR into any other base is not checked', () => {
     const res = check({ pull: pull({ base: { ref: 'feature/x' } }) });
     assert.equal(res.state, 'success'); assert.ok(res.skip); assert.equal(p.kind(manifest(), pull({ base: { ref: 'feature/x' } }), commits), null);

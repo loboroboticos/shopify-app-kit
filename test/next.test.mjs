@@ -194,6 +194,12 @@ describe('next: the CLI', () => {
     assert.match(r.stdout, /pull\/10: its comments cannot be read/); assert.match(r.stdout, /pull\/11: guarded PR awaiting/);
     assert.doesNotMatch(r.stdout, /nothing waits/);
   });
+  test('--owner takes pr-check\'s release rule: any branch into promotion.to awaits the ok', () => {
+    const rec = { ...page('/issues?state=open', []), ...page('/pulls?state=open', [pr(20, { base: { ref: 'prod' } })]), ...page('/pulls/20/files', []), ...page('/issues/20/comments', []) };
+    const files = { '.claude/shopify-app.json': JSON.stringify({ review: { approvers: ['maint'] }, branches: { default: 'main', promotion: { from: 'main', to: 'prod' } } }) };
+    const r = cli(rec, [...R, '--owner'], { files });
+    assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /pull\/20: release PR awaiting `ok abcdef100000`$/m);
+  });
   test('rework pages the compare, accepts dotted refs, counts reopens inside the range, and runs without a baseline file', () => {
     const c = (k) => ({ sha: `${k}`.padStart(40, '0'), commit: { committer: { date: k === 1 ? '2026-02-01T00:00:00Z' : '2026-02-09T00:00:00Z' } } });
     const hundred = Array.from({ length: 100 }, () => c(1));

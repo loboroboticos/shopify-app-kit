@@ -63,9 +63,9 @@ export const issueLinks = (body, repo, kind = `${CLOSE}|part of`) => [...prose(b
 export const links = (body, repo) => [...new Set(issueLinks(body, repo))];
 export const maxLane = (ls) => (ls.length && ls.every(Boolean) ? ls.reduce((a, b) => (LANES.indexOf(a) < LANES.indexOf(b) ? b : a)) : null);
 
-// The rules: 'release' (into promotion.to), 'bot' (Dependabot authored it and every verified commit), 'work', or null.
+// The rules: 'release' (into a promotion.to other than default), 'bot' (Dependabot authored it and every verified commit), 'work', or null.
 export const kind = (manifest, pull, commits) => { const to = manifest?.branches?.promotion?.to;
-  if (to && pull.base?.ref === to) return 'release';
+  if (to && to !== manifest?.branches?.default && pull.base?.ref === to) return 'release';
   if (pull.base?.ref !== manifest?.branches?.default) return null;
   return pull.user?.login === BOT && commits.length > 0 && commits.every((c) => c.author?.login === BOT && c.commit?.verification?.verified === true) ? 'bot' : 'work'; };
 
