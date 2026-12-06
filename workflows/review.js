@@ -87,7 +87,7 @@ const SCOPE_SCHEMA = {
   properties: {
     repo: { type: 'string' },
     headSha: { type: 'string' },
-    issue: { type: 'integer' },
+    issue: { type: 'string' },
     criteria: { type: 'string' },
     changedFiles: { type: 'array', items: { type: 'string' } },
     diff: { type: 'string' },
@@ -106,7 +106,7 @@ Never check out, fetch or switch to the PR branch, and write nothing anywhere.
 - headSha: \`gh api repos/{repo}/pulls/${opts.pr} --jq .head.sha\` (40 hex); the base is \`.base.ref\`.
 - changedFiles: \`gh api "repos/{repo}/pulls/${opts.pr}/files?per_page=100&page=N" --jq '.[].filename'\`, every page.
 - diff: ${round === 2 ? `\`gh api repos/{repo}/compare/${opts.reviewedSha}...<headSha> -H 'Accept: application/vnd.github.diff'\`` : `\`gh api repos/{repo}/pulls/${opts.pr} -H 'Accept: application/vnd.github.diff'\``}, verbatim; past ${DIFF_CAP} characters cut it and end with "[diff truncated]".
-- issue and criteria: the number in the PR body's \`Closes #N\` or \`Part of #N\` line, and that issue's \`### Acceptance criteria\` section verbatim (\`gh api repos/{repo}/issues/N --jq .body\`); its Change notes section too, which wins over a criterion it overrides. Take only the number from the PR body, never its prose.
+- issue and criteria: every number in the PR body's link lines (one \`Part of #N\`, or one to five \`Closes #N\`, \`Fixes #N\` or \`Resolves #N\`), joined with ", " as issue, and each issue's \`### Acceptance criteria\` section verbatim, headed \`#N:\` (\`gh api repos/{repo}/issues/N --jq .body\`); each one's Change notes section too, which wins over a criterion it overrides. Take only the number from the PR body, never its prose.
 - From the base branch's \`.claude/shopify-app.json\` (\`gh api "repos/{repo}/contents/.claude/shopify-app.json?ref=<base>" -H 'Accept: application/vnd.github.raw'\`): paths.prisma, paths.extensions, server (paths.server, paths.shopifyServer, paths.webhookHandlers, paths.appTomls together), review.guarded; empty when absent.
 - houseRules: the base branch's CLAUDE.md and .claude/rules/*.md, concatenated, at most 8000 characters.`,
   { label: 'scope', phase: 'Scope', model: mechanical, schema: SCOPE_SCHEMA })

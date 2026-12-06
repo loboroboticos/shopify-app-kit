@@ -295,7 +295,7 @@ ok is true when step 1 succeeded or had nothing to close, and the session is arc
   if (known && !shut) log(`cleanup could not show PR ${known} closed; close it by hand`)
   record('cleanup', known && !shut ? { ...(cleaned || {}), ok: false, evidence: `PR ${known} is not shown closed (its read: ${after ? lower(after.state) || 'no state' : 'not found or not the canary branch'}); close it by hand. ${cleaned?.evidence || ''}` } : cleaned)
 } catch (e) {
-  if (pr) log(`cleanup threw; close PR ${pr} by hand`)
+  if (pr || session) log(`cleanup threw;${pr ? ` close PR ${pr}` : ''}${pr && session ? ' and' : ''}${session ? ` archive session ${session}` : ''} by hand`)
   record('cleanup', { ok: false, evidence: `the cleanup stage threw: ${String((e && e.message) || e)}${pr ? `; PR ${pr} is not shown closed, close it by hand` : ''}` })
 }
 

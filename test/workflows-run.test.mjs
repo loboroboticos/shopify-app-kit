@@ -743,7 +743,7 @@ describe('canary under a stub runtime', () => {
   test('a throw in cleanup itself is reported with the PR to close', async () => {
     const { out, logs } = await go({ outs: { 'pr-state:cleanup': new Error('boom') } });
     assert.deepEqual([out.stages.at(-1).ok, out.stages.at(-1).evidence], [false, 'the cleanup stage threw: boom; PR <n> is not shown closed, close it by hand']);
-    assert.ok(logs.includes('cleanup threw; close PR 41 by hand'));
+    assert.ok(logs.includes('cleanup threw; close PR 41 and archive session session_x by hand'));
   });
   test('a throw reading the issue stops before any session starts', async () => {
     const { out, labels } = await go({ outs: { issue: new Error('HTTP 502') } });
