@@ -1,6 +1,6 @@
 ---
 name: docs-owner
-description: Put a fact, rule or decision in the one document that owns it in a Shopify app repo, keep reference docs free of dates and incidents, replace warnings with the check that enforces them, and keep the always-loaded instructions file small. Use when editing CLAUDE.md, .claude/rules, an architecture or ops doc, an ADR, or when a review found the same fact stated in two places.
+description: Deprecated in 0.23.4, deleted in 0.24.0: use /shopify-app-kit:writing instead. Use when a consumer still invokes it by name.
 allowed-tools: Read, Grep, Glob, Write, Edit, Bash(ls *), Bash(cat *), Bash(wc *), Bash(node *)
 ---
 

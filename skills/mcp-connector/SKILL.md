@@ -1,6 +1,7 @@
 ---
 name: mcp-connector
 description: Build or change a Shopify app's own operator-facing MCP server (a product feature of the app, never part of this kit): per-grant bearer tokens hashed at rest, OAuth with dynamic client registration and PKCE, a strict redirect-URI policy, a tool manifest with a build-time parity check, per-token rate limits with a budget on anything billed, and operator skills shipped from the app. Use when adding or changing an MCP tool, token, consent page, OAuth endpoint, redirect-URI rule, rate limit, or a downloadable operator skill, or when a review asks how an agent authenticates to the app.
+disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash(jq *), Bash(cat *), Bash(grep *), Bash(node *), Bash(npm test*), Bash(pnpm test*)
 ---
 
@@ -9,9 +10,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash(jq *), Bash(cat *), Bash(grep
 An MCP server turns the app into something an agent can drive at machine speed with a credential the operator
 minted once. Every step below bounds what that credential can do, where it can be sent, and what it can spend.
 Detail and rationale live in `references/`; the steps are the contract.
-
 ## Steps
-
 1. **Read the manifest.** From the repo's `.claude/shopify-app.json` take `database.rls`,
    `paths.server` and `checks.tripwireDir`. With `database.rls` true, every token carries the tenant id as a
    routing prefix and the grant is read within ordinary RLS under that tenant; with it false, the grant lookup

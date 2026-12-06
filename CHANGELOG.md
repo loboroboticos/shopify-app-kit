@@ -5,6 +5,22 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.4
+
+New `writing` skill: text a maintainer reads on a phone, shapes pointed to the templates, every PR, issue or run named
+as a full link. Evidence: a consumer's writing rule never loaded in measured sessions; docs-owner never fired in the
+kit's evals. `classify`, `mcp-connector` and `tenancy` are invoked by name only; `kit-dev` moves to `.claude/skills/`.
+
+### Deprecated
+
+- `docs-owner`, replaced by `writing`; deprecated in 0.23.4 (deleted in 0.24.0).
+- `issue-filing`, replaced by `writing` and the work-item issue template; deprecated in 0.23.4 (deleted in 0.24.0).
+- `admin-api`, replaced by the companion's `shopify-admin` skill; deprecated in 0.23.4 (deleted in 0.24.0).
+
+### Budget
+
+- `CHANGELOG.md` 976 -> 992: this section. `skills/` 3460 -> 3300: kit-dev leaves, writing arrives.
+
 ## 0.23.3
 
 One small required check, `pr-check`, blocks a merge while a PR's text, lane, review, hold or the maintainer's typed

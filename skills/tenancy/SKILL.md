@@ -1,6 +1,7 @@
 ---
 name: tenancy
 description: Build or change tenant isolation in a multi-tenant Shopify app the way this repo's .claude/shopify-app.json declares it: fail-closed row-level security with two database roles, the isolation probe suite, server-side tenant bootstrap, principal and append-only audit identity, one refresh chokepoint for expiring offline tokens, and the webhook intake seam. Use when adding a table or Prisma model, a query path, a cron or background worker, a webhook handler, a session or token change, or when a review asks whether data is shop-scoped.
+disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash(jq *), Bash(cat *), Bash(grep *), Bash(node *), Bash(npm test*), Bash(pnpm test*), Bash(npx prisma *), Bash(pnpm prisma *)
 ---
 
@@ -10,7 +11,6 @@ One tenant's data must never be readable or writable from another tenant's reque
 database must enforce that even when the application code is wrong. Every step below exists because a rebuild
 found a path that trusted the client, bypassed the policy or stranded a shop. Detail and rationale live in
 `references/`; the steps are the contract.
-
 ## Steps
 
 1. **Read the manifest.** From the repo's `.claude/shopify-app.json` take `database.provider`,

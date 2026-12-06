@@ -3,7 +3,7 @@ name: release-tag
 # Tags a release on merge. When main moves, read the plugin version; if refs/tags/v<version> does not exist,
 # create an annotated tag on the pushed commit, push it, and publish a GitHub Release whose notes are that
 # version's CHANGELOG section. An existing tag is a no-op, so running on every push to main is cheap and
-# never misses a bump. Nobody pushes a kit tag by hand (skills/kit-dev).
+# never misses a bump. Nobody pushes a kit tag by hand (.claude/skills/kit-dev).
 
 on:
   push:

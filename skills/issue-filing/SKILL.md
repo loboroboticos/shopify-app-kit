@@ -1,6 +1,6 @@
 ---
 name: issue-filing
-description: File, triage or relabel a GitHub issue in a Shopify app repo that runs on the kit's operating model: one work-type label from the executor ladder, one priority, one ROI bucket, a "Close condition needs" block, bootstraps that name where a value goes and what they unlock, decisions with options, irreversible work routed to a human. Use when filing, triaging or relabelling a GitHub issue, splitting an issue whose close condition spans executors, writing a Bootstrap or decision issue, or when a CI workflow or routine opens issues.
+description: Deprecated in 0.23.4, deleted in 0.24.0: use /shopify-app-kit:writing and the work-item issue template instead. Use when a consumer still invokes it by name.
 allowed-tools: Read, Grep, Glob, Bash(gh label *), Bash(gh api *), Bash(jq *), Bash(cat *), Bash(git remote *)
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: admin-api
-description: Change Admin API GraphQL calls, webhook handlers or app toml declarations in a Shopify app without breaking the API-version pins, webhook parity or error-handling contracts declared in this repo's .claude/shopify-app.json. Use when adding or editing a GraphQL query or mutation, a webhook topic or handler, a metaobject or metafield definition, or when a mutation returned userErrors or THROTTLED.
+description: Deprecated in 0.23.4, deleted in 0.24.0: use the shopify-plugin:shopify-admin skill instead. Use when a consumer still invokes it by name.
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash(jq *), Bash(cat *), Bash(grep *), Bash(node *), Bash(npm test*), Bash(pnpm test*)
 ---
 

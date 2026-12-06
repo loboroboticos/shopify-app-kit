@@ -19,9 +19,6 @@ const ALLOWED_ENTRIES = new Set(['SKILL.md', 'references', 'scripts']);
 // The allowed source labels are the first column of lessons/README.md's Sources table (portfolio ids and the
 // founding app-N labels), so a new product's id is added there and nowhere else.
 const SOURCE_LABELS = new Set([...fs.readFileSync(path.join(kitRoot, 'lessons', 'README.md'), 'utf8').matchAll(/^\| `([a-z0-9][a-z0-9-]*)` \|/gm)].map((m) => m[1]));
-// Maintainer skills document the kit itself: their references are procedures, not lessons, so they carry no
-// Sources: line.
-const MAINTAINER_SKILLS = new Set(['kit-dev']);
 
 describe('skills parity', () => {
   const dirs = fs.readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
@@ -73,7 +70,6 @@ describe('skills parity', () => {
         const text = fs.readFileSync(refPath, 'utf8');
         assert.ok(!text.startsWith('---'), `references/${ref} has no frontmatter`);
         assert.match(text, /^# /m, `references/${ref} has a title`);
-        if (MAINTAINER_SKILLS.has(dir)) continue;
         const last = text.trimEnd().split(/\r?\n/).pop();
         assert.match(last, /^Sources: /, `references/${ref} ends with a "Sources:" line`);
         // Labels are the words left after the parenthesised descriptions go: `app-1 (…); p-7 (…).` or `app-2, app-3.`
