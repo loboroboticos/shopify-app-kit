@@ -11,14 +11,65 @@ hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CH
 prints the 12 to paste; a Dependabot PR gets the bot rules only when GitHub verifies every commit; a PR into
 `promotion.to` (when it is not `branches.default`) from any branch takes the release rules, and a PR into any other
 base gets no status; and `Fixes owner/repo#N`, or an `http://` or `www.` issue URL, naming this repository counts
-as a link. `next.mjs --owner` uses the same release rule and shows the 12-hex `ok`. Evidence: a bypass hunt on `main`
+as a link. `next.mjs --owner` (same release rule) and the lane skill show the 12-hex `ok`. Evidence: a bypass hunt on `main`
 reproduced each gap before a consumer makes the check required (https://github.com/loboroboticos/shopify-app-kit/issues/224).
 
 ### Budget
 
-- `dir/test` 5929 to 5998 holds a fixture per row of the issue's table, and this file 1033 to 1047 this entry;
+- `dir/test` 6126 to 6195 holds a fixture per row of the issue's table, and this file 1084 to 1098 this entry;
   `file/hooks/pr-check.mjs` holds at 226.
 
+## 0.23.16
+
+`workflows/canary.js` proves, after a sync or an environment change, that a child session on the consumer repository can
+run `preflight.mjs --full`, open a draft PR from an empty commit on `claude/canary-<yyyymmdd>[-<run>]`, get its required checks
+green, pass the review workflow (run nested) and `pr-check`, and clean up: the PR closed, the branch deleted once (a
+refusal is named, not retried) and the child session archived whatever failed. Each stage returns `{stage, ok, seconds,
+evidence}` with the repository and every issue or PR number scrubbed; a failed stage stops the run and names the
+`preflight.capabilities` entry to add. It first checks the issue the consumer keeps for the canary (this repository,
+lane standard, criteria an empty commit meets) and stops before any session starts otherwise; it marks ready or closes a
+PR only after a read shows the canary branch as its head. Every stage, and the review, runs on `models.mechanical`. Evidence: a consumer recorded one proving
+run by hand and nothing repeated it.
+
+### Budget
+
+- `dir/workflows`, `dir/test` and `file/CHANGELOG.md` hold the canary, its stub-stage tests and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/198).
+
+
+## 0.23.15
+
+A consumer runs no kit-defined scheduled agent: README and the new-app skill no longer tell a consumer to create a
+scheduled task, and `routines/` stays only until 0.24.0 deletes it. Evidence: a consumer audit counted 6 kit-defined
+tasks and about 48 cloud sessions a month, 30 of them pr-steward runs that mostly found an empty list, and kit-tidy read
+public issue text while holding push access.
+
+### Deprecated
+
+- `routines/pr-steward.md`, replaced by the lane skill's child sessions and `scripts/next.mjs`; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/nuclear-review.md`, replaced by per-PR review; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/dev-parity.md`, replaced by failure-issue steps on the deploy workflows; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/kit-health.md`, replaced by the `kit-version` preflight probe and the changelog watch
+  (https://github.com/loboroboticos/shopify-app-kit/pull/219); deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/kit-tidy.md`, replaced by the ratchet and kit CI; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/dependency-wave.md`, replaced by Dependabot; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/triage.md` and `routines/REGISTRY.md`, replaced by `scripts/next.mjs`; deprecated in 0.23.15 (deleted in 0.24.0).
+
+
+## 0.23.14
+
+`skills/lane/SKILL.md` is the dispatcher's procedure from a ready issue to a reviewed pull request: `next.mjs` first,
+one `create_session` child per issue on the consumer repository with a named model and a plain-words end condition,
+two lane floors (a test deleted or weakened is at least standard; code deciding from issue, PR or comment text is at
+least complex) beside pr-check's path floor, batches of two to five trivial or standard issues, the review and its
+one verify pass run by the dispatcher, a merged-heads check before reporting PRs together, and a short report read at
+the head. `references/lanes.md` holds the child's prompt, each lane's legs and the guarded lane's cold session.
+Evidence: a consumer audit found 67 PRs reworked after decisions changed, a trivial change deleted 73 tests with no
+review, and two green PRs went red together.
+
+### Budget
+
+- `dir/skills` 3476 to 3640, `always-loaded` 17451 to 17695, `dir/test` 5929 to 5943 and `file/CHANGELOG.md` 1033 to
+  1048 hold the lane skill, its reference, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
 ## 0.23.13
 
 `pr-check` takes a batch: two to five `Closes #n` lines whose issues are all trivial or standard, each with acceptance

@@ -1,4 +1,4 @@
-// routines/ holds the committed prompt texts of the scheduled Routines. Every routine file has the five header
+// routines/ holds the committed prompt texts of the scheduled Routines, all deprecated (deleted in 0.24.0). Every routine file has the five header
 // fields (Cadence, Environment, Tools, May touch, Never), a `## Prompt` section pasted whole into a routine
 // made on the claude.ai routines page (a fresh session per run), a row in routines/REGISTRY.md, no repository
 // literal (the prompt derives the repo from the git remote), and the phrase "never closes a `human:*` issue" in
@@ -43,7 +43,7 @@ describe('routines/', () => {
     test(`routines/${f}`, () => {
       const text = read(f);
       const name = path.basename(f, '.md');
-      assert.ok(text.startsWith(`# ${name}\n`), `starts with "# ${name}"`);
+      assert.ok(text.startsWith(`# ${name}\n`), `starts with "# ${name}"`); for (const s of [text, registry.split(`\`${f}\``)[1].split('\n')[0]]) assert.match(s, /deprecated in 0\.\d+\.\d+[;,] deleted in 0\.24\.0/i, 'it and its registry row say it is deprecated and when it is deleted');
       const promptAt = text.indexOf('\n## Prompt\n');
       assert.ok(promptAt > 0, 'has a ## Prompt section');
       const header = text.slice(0, promptAt);

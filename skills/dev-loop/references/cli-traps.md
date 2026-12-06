@@ -1,6 +1,6 @@
 # Shopify CLI traps around `app dev`
 
-Four ways a routine dev session damages a registration that is shared with a hosted environment, and the rule
+Four ways an ordinary dev session damages a registration that is shared with a hosted environment, and the rule
 that closes each one. All four come from the same root: the CLI mutates the registration it is pointed at, and
 which registration that is depends on state the command line does not show.
 

@@ -8,18 +8,18 @@
     "dir/routines": { "metric": "lines", "glob": "routines/**", "max": 714 },
     "dir/schemas": { "metric": "lines", "glob": "schemas/**", "max": 329, "reason": "the batch, guardedExcept and ui-yes rules of pr-check and their review round (https://github.com/loboroboticos/shopify-app-kit/pull/221), https://github.com/loboroboticos/shopify-app-kit/issues/208 https://github.com/loboroboticos/shopify-app-kit/issues/213 https://github.com/loboroboticos/shopify-app-kit/issues/218" },
     "dir/scripts": { "metric": "lines", "glob": "scripts/**", "max": 664, "reason": "issue 196: the changelog watch script (https://github.com/loboroboticos/shopify-app-kit/issues/196)" },
-    "dir/skills": { "metric": "lines", "glob": "skills/**", "max": 3476, "reason": "the batch, guardedExcept and ui-yes rules of pr-check and their review round (https://github.com/loboroboticos/shopify-app-kit/pull/221), https://github.com/loboroboticos/shopify-app-kit/issues/208 https://github.com/loboroboticos/shopify-app-kit/issues/213 https://github.com/loboroboticos/shopify-app-kit/issues/218" },
+    "dir/skills": { "metric": "lines", "glob": "skills/**", "max": 3638, "reason": "the lane skill, its reference, its parity test and the 0.23.14 entry, https://github.com/loboroboticos/shopify-app-kit/issues/194" },
     "dir/templates": { "metric": "lines", "glob": "templates/**", "max": 1581, "reason": "issue 192: the deny rules, setup-script.sh and their README rows (https://github.com/loboroboticos/shopify-app-kit/issues/192)" },
-    "dir/test": { "metric": "lines", "glob": "test/**", "max": 5998, "reason": "the four pr-check gaps: a fixture per row and this CHANGELOG entry, https://github.com/loboroboticos/shopify-app-kit/issues/224" },
-    "dir/workflows": { "metric": "lines", "glob": "workflows/**", "max": 1304 },
-    "file/README.md": { "metric": "lines", "glob": "README.md", "max": 403 },
+    "dir/test": { "metric": "lines", "glob": "test/**", "max": 6195, "reason": "the four pr-check gaps: a fixture per row and this CHANGELOG entry, https://github.com/loboroboticos/shopify-app-kit/issues/224" },
+    "dir/workflows": { "metric": "lines", "glob": "workflows/**", "max": 1608, "reason": "the canary workflow with its issue and PR reads, its stub-stage tests and its 0.23.16 entry, https://github.com/loboroboticos/shopify-app-kit/issues/198" },
+    "file/README.md": { "metric": "lines", "glob": "README.md", "max": 394 },
     "file/hooks/pr-check.mjs": { "metric": "lines", "glob": "hooks/pr-check.mjs", "max": 226, "reason": "the batch, guardedExcept and ui-yes rules of pr-check and their review round (https://github.com/loboroboticos/shopify-app-kit/pull/221), https://github.com/loboroboticos/shopify-app-kit/issues/208 https://github.com/loboroboticos/shopify-app-kit/issues/213 https://github.com/loboroboticos/shopify-app-kit/issues/218" },
-    "file/CHANGELOG.md": { "metric": "lines", "glob": "CHANGELOG.md", "max": 1047, "reason": "the four pr-check gaps: a fixture per row and this CHANGELOG entry, https://github.com/loboroboticos/shopify-app-kit/issues/224" },
+    "file/CHANGELOG.md": { "metric": "lines", "glob": "CHANGELOG.md", "max": 1098, "reason": "the four pr-check gaps: a fixture per row and this CHANGELOG entry, https://github.com/loboroboticos/shopify-app-kit/issues/224" },
     "file/.claude/rules/kit.md": { "metric": "lines", "glob": ".claude/rules/kit.md", "max": 38 },
     "class/skill": { "metric": "lines", "glob": "skills/*/SKILL.md", "per": "file", "max": 60 },
     "class/reference": { "metric": "lines", "glob": "skills/*/references/*", "per": "file", "max": 149 },
     "class/agent": { "metric": "lines", "glob": "agents/*", "per": "file", "max": 138 },
     "class/routine": { "metric": "lines", "glob": ["routines/*", "!routines/REGISTRY.md"], "per": "file", "max": 106 },
-    "always-loaded": { "metric": "always-loaded", "max": 17451, "reason": "skills/admin-ux holds the Built for Shopify 4.1 to 4.3 checks, https://github.com/loboroboticos/shopify-app-kit/issues/195" }
+    "always-loaded": { "metric": "always-loaded", "max": 17695, "reason": "the lane skill, its reference, its parity test and the 0.23.14 entry, https://github.com/loboroboticos/shopify-app-kit/issues/194" }
   }
 }

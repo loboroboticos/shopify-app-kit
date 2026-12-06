@@ -17,7 +17,7 @@ maintainability against the app's canonical layers. Both are diff-scoped and evi
    review runs in generic mode and continue. Choose the base:
    - the argument, if it names a branch or a PR number (`gh api repos/{owner}/{repo}/pulls/<n> --jq '{baseRefName: .base.ref, headRefName: .head.ref, number, title, body}'`);
    - the argument, if it is a commit or the empty tree (`git rev-parse --verify '<arg>^{tree}'` succeeds): a
-     routine's range. Diff it two-dot, `git diff <base> HEAD`, in place of every `<base>...HEAD` below;
+     earlier run's range. Diff it two-dot, `git diff <base> HEAD`, in place of every `<base>...HEAD` below;
    - else `branches.promotion.to` when the current branch is `branches.promotion.from`;
    - else `branches.default`; else `main`.
 
