@@ -50,19 +50,23 @@ const match = (glob) => {
   return files.filter((f) => yes.some((r) => r.test(f)) && !no.some((r) => r.test(f)));
 };
 const text = (f) => fs.readFileSync(path.join(opt.root, f), 'utf8');
-const description = (t) => t.match(/^---\n([\s\S]*?)\n---/)?.[1].match(/^description:[ \t]*(.*)$/m)?.[1] ?? '';
-const hasPaths = (t) => /^paths:/m.test(t.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '');
+const front = (t) => t.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+const description = (t) => {
+  const m = front(t).match(/^description:[ \t]*(.*)((?:\n[ \t]+.*|\n(?=\n))*)/m);
+  const more = m ? m[2].split('\n').map((l) => l.trim()).filter(Boolean) : [];
+  return !m ? '' : (/^[>|][+-]?$/.test(m[1].trim()) ? more : [m[1], ...more]).join('\n');
+};
+const hasPaths = (t) => /^paths:/m.test(front(t));
 
 function measure(r) {
   if (r.metric === 'always-loaded') {
     const loaded = match(['CLAUDE.md', '.claude/CLAUDE.md', '.claude/rules/**/*.md']).filter((f) => !f.includes('/rules/') || !hasPaths(text(f)));
     const bytes = loaded.reduce((n, f) => n + Buffer.byteLength(text(f)), 0);
-    return bytes + match(['skills/*/SKILL.md', 'agents/*.md']).reduce((n, f) => n + Buffer.byteLength(description(text(f))), 0);
+    return bytes + match(r.glob ?? ['skills/*/SKILL.md', 'agents/*.md']).reduce((n, f) => n + Buffer.byteLength(description(text(f))), 0);
   }
   const hits = match(r.glob);
   if (r.metric === 'files') return hits.length;
   const one = { lines: (f) => (text(f).match(/\n/g) ?? []).length, words: (f) => text(f).split(/\s+/).filter(Boolean).length, bytes: (f) => fs.statSync(path.join(opt.root, f)).size }[r.metric];
-  if (!one) die(`${r.id}: unknown metric ${r.metric}`);
   const sizes = hits.map(one);
   return r.per === 'file' ? Math.max(0, ...sizes) : sizes.reduce((a, b) => a + b, 0);
 }
@@ -71,6 +75,12 @@ const load = (src) => Object.entries(JSON.parse(src).ratchets ?? {}).map(([id, r
 let doc;
 try { doc = JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch (e) { die(`cannot read ${configFile}: ${e.message}`); }
 const ratchets = load(JSON.stringify(doc));
+if (!ratchets.length) die('ratchets is empty');
+for (const r of ratchets) {
+  if (!['lines', 'words', 'bytes', 'files', 'always-loaded'].includes(r.metric)) die(`${r.id}: unknown metric ${r.metric}`);
+  if (r.per !== undefined && !['total', 'file'].includes(r.per)) die(`${r.id}: per is "total" or "file", not ${JSON.stringify(r.per)}`);
+  if (r.metric !== 'always-loaded' && !r.glob?.length) die(`${r.id}: ${r.metric} needs a glob`);
+}
 for (const r of ratchets) { if (!Number.isInteger(r.max) || r.max < 0) die(`${r.id}: max must be a non-negative integer`); r.now = measure(r); }
 const unit = (r) => (r.metric === 'files' ? 'files' : r.metric === 'always-loaded' ? 'bytes' : r.metric);
 const what = (r) => `${r.id} (${r.per === 'file' ? 'largest file, ' : ''}${r.metric}${r.glob ? ` of ${[].concat(r.glob).join(', ')}` : ''})`;
@@ -81,7 +91,8 @@ const cmd = `node scripts/ratchet.mjs --write${opt.config ? ` --config ${rel}` :
 if (opt.mode === 'write') {
   for (const r of ratchets.filter((x) => x.now < x.max)) { console.log(`lowered ${r.id}: ${r.max} -> ${r.now} ${unit(r)}`); doc.ratchets[r.id].max = r.now; }
   for (const r of over) console.error(`not raised: ${what(r)} is ${r.now} ${unit(r)}, over its ceiling of ${r.max}`);
-  const inline = (o) => `{ ${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ')} }`;
+  const val = (v) => (Array.isArray(v) ? `[${v.map(val).join(', ')}]` : JSON.stringify(v));
+  const inline = (o) => `{ ${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}: ${val(v)}`).join(', ')} }`;
   const body = Object.entries(doc.ratchets).map(([id, r]) => `    ${JSON.stringify(id)}: ${inline(r)}`);
   const head = Object.entries(doc).filter(([k]) => k !== 'ratchets').map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},\n`).join('');
   fs.writeFileSync(configFile, `{\n${head}  "ratchets": {\n${body.join(',\n')}\n  }\n}\n`);
@@ -100,11 +111,17 @@ if (opt.base) {
   if (!src) console.log(`${rel} is not at ${opt.base}; no raise to compare`);
   else {
     const was = Object.fromEntries(load(src).map((r) => [r.id, r]));
-    for (const r of ratchets.filter((x) => was[x.id] && x.max > was[x.id].max)) {
-      const ok = typeof r.reason === 'string' && r.reason.trim() && r.reason !== was[r.id].reason;
-      if (!ok) failed = true;
-      console.log(`${ok ? 'raise' : 'raise without a new reason'}: ${r.id} ${was[r.id].max} -> ${r.max} ${unit(r)}${ok ? `: ${r.reason}` : `; set \`reason\` on it in ${rel}`}`);
+    const shape = (r) => JSON.stringify([r.metric, r.per ?? 'total', r.glob ?? null]);
+    const out = (ok, tag, r, text) => { if (!ok) failed = true; console.log(`${ok ? '' : 'FAIL '}${tag}: ${r.id} ${text}`); };
+    for (const r of ratchets) {
+      const w = was[r.id];
+      if (!w) { console.log(`new: ${r.id} ${r.max} ${unit(r)}`); continue; }
+      const changed = shape(r) !== shape(w);
+      if (r.max <= w.max && !changed) continue;
+      const ok = typeof r.reason === 'string' && r.reason.trim() && r.reason !== w.reason;
+      out(ok, changed ? 'changed' : 'raise', r, `${changed ? 'definition changed, ' : ''}${w.max} -> ${r.max} ${unit(r)}${ok ? `: ${r.reason}` : `; set a new \`reason\` on it in ${rel}`}`);
     }
+    for (const w of Object.values(was).filter((x) => !ratchets.some((r) => r.id === x.id))) out(w.metric !== 'always-loaded' && !match(w.glob).length, 'removed', w, `${w.max} ${unit(w)}${match(w.glob ?? []).length ? ' (its glob still matches files)' : ''}`);
   }
 }
 if (!failed) console.log(`ratchet: ${ratchets.length} ceilings held`);

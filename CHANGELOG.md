@@ -17,7 +17,7 @@ fresh containers.
 
 ### Budget
 
-- `templates/` +54 lines, `test/` +46 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
+- `templates/` +64 lines, `test/` +57 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
 
 ## 0.23.8
 
@@ -30,8 +30,9 @@ grew from 1,070 to 2,575 lines over nine raises and nine kit issues only said a 
 
 ### Budget
 
-- Every ceiling now equals its measured use (`ratchets.json`); `CHANGELOG.md` and `.claude/rules/kit.md` carry the
-  lines this section and the rule add.
+- Every ceiling now equals its measured use (`ratchets.json`), so `scripts/` 70 -> 193 and `test/` 4910 -> 4998
+  carry the script and its tests, and `CHANGELOG.md` and `.claude/rules/kit.md` the lines this section and
+  the rule add.
 
 ## 0.23.7
 

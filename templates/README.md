@@ -32,6 +32,9 @@ the guards and stamping the manifest. The same script works by hand:
 | `{{GITLEAKS_VERSION}}` | The gitleaks release to pin, without the `v`. Read it once from the release page. | `8.24.3` |
 | `{{GITLEAKS_SHA256}}` | The SHA-256 of that release's `linux_x64` tarball, from its `checksums.txt`. | 64 hex characters |
 
+The `permissions.deny` rules refuse any command whose text holds a denied phrase (a `grep`, an `echo`, a commit
+message), which is the price of catching every runner form; search with the Grep tool and commit with a message file.
+
 ## Files
 
 | Template | Purpose | Reads / guarded by |

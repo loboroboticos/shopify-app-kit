@@ -155,7 +155,12 @@ describe('templates/', () => {
     assert.match(read('.claude/settings.json'), /deploy\.protectedWorkflows/, 'the header says sync fills the workflow rules');
     const sync = fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8');
     assert.match(sync, /gh workflow run\*<w>\*/);
-    assert.match(sync, /actions\/workflows\/<w>\/dispatches/);
+    assert.match(sync, /actions\/workflows\/<base>\/dispatches/, 'the REST rule uses the base file name');
+    assert.match(sync, /not already there \(keep every existing entry\)/);
+    // The deny rules also refuse a command that only mentions a phrase, so no code span of the sync skill may hold one.
+    const spans = [...sync.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
+    for (const w of wanted) assert.deepEqual(spans.filter((s) => s.includes(w)), [], `sync skill step 6 must build "${w}" from parts`);
+    assert.match(read('README.md'), /refuse any command whose text holds a denied phrase/);
     assert.match(sync, /setup-script\.sh/);
   });
 
@@ -187,6 +192,12 @@ describe('templates/', () => {
       'claude /repo plugin install -y shopify-app-kit@shopify-app-kit',
     ]);
     assert.match(r.stdout, /setup: gone is absent, skipped/);
+    // No checkout: one line, no stack trace, exit 0.
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-empty-'));
+    const n = spawnSync('bash', [path.join(templatesDir, 'setup-script.sh')], { cwd: empty, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(n.status, 0);
+    assert.equal(n.stdout.trim(), 'setup: no checkout with .claude/shopify-app.json found; nothing installed');
+    assert.equal(n.stderr, '');
   });
 
   test('YAML templates pass the structural check before and after substitution', () => {
