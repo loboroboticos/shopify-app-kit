@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.13
+// shopify-app-kit v0.23.17
 // next.mjs: what a dispatcher session can start, what waits on the maintainer, and a release range's rework. Reads
 // GitHub through REST only (`gh api`), writes nothing. Zero dependencies; node 20+. Vendored by /shopify-app-kit:sync
 // to .github/kit/next.mjs, beside pr-check.mjs and preflight.mjs, whose issue-section, lane and approval parsing it imports.
@@ -81,7 +81,7 @@ export function owner(data, repo, review, comments) {
   for (const { pull, lane, problem } of data.pulls) {
     if (!pull.draft && problem) out.push({ kind: 'PR', number: pull.number, why: problem });
     else if (!pull.draft && ['guarded', 'release'].includes(lane) && !(comments[pull.number] ?? []).some((c) => okAt(review, pull.head.sha, c))) {
-      out.push({ kind: 'PR', number: pull.number, why: `${lane} PR awaiting \`ok ${pull.head.sha.slice(0, 7)}\`` });
+      out.push({ kind: 'PR', number: pull.number, why: `${lane} PR awaiting \`ok ${pull.head.sha.slice(0, 12)}\`` });
     }
   }
   return out;

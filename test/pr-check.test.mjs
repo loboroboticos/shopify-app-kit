@@ -10,7 +10,7 @@ import { kitRoot } from './lib/fs.mjs';
 import { run } from './lib/kit.mjs';
 import * as p from '../hooks/pr-check.mjs';
 
-const HEAD = 'abcdef1'.padEnd(40, '0'); const OLD = '1234567'.padEnd(40, '0');
+const HEAD = 'abcdef1'.padEnd(40, '0'); const OLD = '1234567'.padEnd(40, '0'); const OK = `ok ${HEAD.slice(0, 12)}`;
 const REPO = 'acme/widgets'; const T = '2026-01-01T00:00:00Z';
 const manifest = (review = {}) => ({ branches: { default: 'main', protected: ['main', 'prod'], promotion: { from: 'main', to: 'prod' } },
   review: { approvers: ['maint'], guarded: ['app/billing/**'], ui: ['app/routes/app.*'], ...review } });
@@ -57,6 +57,15 @@ describe('pr-check: work PR text', () => {
     passes(check({ pull: pull({ body: workBody.replace('Closes #12', `Closes https://github.com/${REPO}/issues/12`) }) }));
     assert.deepEqual(p.issueLinks(`Closes https://github.com/other/repo/issues/4\nFixes #5\n<!-- Closes #6 -->`, REPO), [5]);
   });
+  test('`owner/repo#N` and http or www issue URLs naming this repository count as links; another repository does not', () => {
+    const forms = ['acme/widgets#13', 'ACME/Widgets#13', `http://github.com/${REPO}/issues/13`, `https://www.github.com/${REPO}/issues/13`, `http://www.github.com/${REPO}/issues/13`, `www.github.com/${REPO}/issues/13`];
+    for (const f of forms) assert.deepEqual(p.issueLinks(`Closes #12\nFixes ${f}`, REPO), [12, 13], f);
+    for (const f of ['other/widgets#13', 'acme/widgets2#13', 'xacme/widgets#13', `http://github.com/other/repo/issues/13`, `www.github.com/${REPO}x/issues/13`]) assert.deepEqual(p.issueLinks(`Closes #12\nFixes ${f}`, REPO), [12], f);
+    const it = (n, o = {}) => lane('trivial', { number: n, ...o });
+    passes(check({ pull: pull({ body: workBody.replace('Closes #12', 'Closes #12\nFixes acme/widgets#13') }), issues: [it(12), it(13)] }));
+    fails(check({ pull: pull({ body: workBody.replace('Closes #12', 'Closes #12\nFixes acme/widgets#13') }), issues: [it(12), it(13, { labels: [{ name: 'lane:trivial' }, { name: 'hold' }] })] }), /issue #13 is labelled hold/, /removes the label/);
+    fails(check({ pull: pull({ body: workBody.replace('Closes #12', `Part of #12\nCloses www.github.com/${REPO}/issues/13`) }) }), /has 2 issue links/, /exactly one/);
+  });
   test('every keyword GitHub closes on counts as a link, with an optional colon', () => {
     const ks = ['close', 'closes', 'closed', 'fix', 'fixes', 'fixed', 'resolve', 'resolves', 'resolved', 'Closes:', 'FIXES:'];
     for (const k of ks) assert.deepEqual(p.issueLinks(`${k} #12`, REPO), [12], k);
@@ -67,7 +76,7 @@ describe('pr-check: work PR text', () => {
 
 describe('pr-check: release PR', () => {
   const rel = `Verdict: go at ${HEAD.slice(0, 7)}: the range passed release-readiness.\n\nNot run: nothing owed.\n\nRoll back: revert the merge on prod.\n\nCannot be undone: nothing.\n\n## Range\n\n- https://github.com/acme/widgets/pull/7`;
-  const okHead = [by('maint', `ok ${HEAD.slice(0, 7)}`)];
+  const okHead = [by('maint', OK)];
   const release = (o = {}, comments = okHead, extra = {}) => check({ pull: pull({ base: { ref: 'prod', sha: OLD }, head: { ref: 'main', sha: HEAD }, title: 'Release', body: rel, ...o }), issue: null, comments, rangeTotal: 3, ...extra });
   test('passes a release that keeps every rule, with no issue or review marker', () => passes(release()));
   test('over 500 words', () => fails(release({ body: `${rel}\n${'w '.repeat(500)}` }), /is \d+ words/, /cut it to 500/));
@@ -85,12 +94,18 @@ describe('pr-check: release PR', () => {
     fails(release({ body: rel.replace(` at ${HEAD.slice(0, 7)}`, '') }), /verdict names no commit/, /name it in the Verdict line/);
   });
   test('no ok for the head', () => {
-    fails(release({}, []), /the release has no `ok abcdef1`/, /first line is `ok abcdef1`/);
-    fails(release({}, [by('maint', `ok ${OLD.slice(0, 7)}`)]), /no `ok abcdef1`/, /a push needs a new one/);
+    fails(release({}, []), /the release has no `ok abcdef100000`/, /first line is `ok abcdef100000`/);
+    fails(release({}, [by('maint', `ok ${OLD.slice(0, 12)}`)]), /no `ok abcdef100000`/, /a push needs a new one/);
   });
-  test('a PR into prod from another branch is not checked', () => {
-    const res = check({ pull: pull({ base: { ref: 'prod' } }) });
-    assert.equal(res.state, 'success'); assert.match(p.description(res), /^not checked/);
+  test('a PR into the promotion target from another branch takes the release rules', () => {
+    const res = check({ pull: pull({ base: { ref: 'prod', sha: OLD } }) });
+    assert.equal(res.lane, 'release'); assert.ok(res.errors.some((e) => /the release has no `ok abcdef100000`/.test(e)), res.errors.join(' | '));
+    passes(release({ head: { ref: 'claude/12-widgets', sha: HEAD } }));
+    fails(release({ head: { ref: 'claude/12-widgets', sha: HEAD } }, []), /the release has no `ok abcdef100000`/, /a push needs a new one/);
+  });
+  test('a PR into any other base is not checked', () => {
+    const res = check({ pull: pull({ base: { ref: 'feature/x' } }) });
+    assert.equal(res.state, 'success'); assert.ok(res.skip); assert.equal(p.kind(manifest(), pull({ base: { ref: 'feature/x' } }), commits), null);
   });
 });
 
@@ -194,6 +209,13 @@ describe('pr-check: long bodies', () => {
     assert.ok(Date.now() - t < 400, `${Date.now() - t} ms`); assert.match(r.errors.join(), /body is \d+ words/);
     passes(check({ pull: pull({ body: `${workBody}\n<!-- a -->\n<!-- b\n-->` }) }));
   });
+  test('the link and ok patterns are linear on 60,000-character inputs', () => {
+    const N = 60000; const url = `https://www.github.com/${REPO}/issues/`;
+    const bodies = ['Closes '.repeat(N / 7), `Closes${' '.repeat(N)}x`, `Fixes #${'1'.repeat(N)}x`, `Fixes acme/widgets#${'1'.repeat(N)}x`, `Closes ${url}`.repeat(N / 45),
+      `Closes http://${'www.'.repeat(N / 4)}`, `${'acme/widgets#'.repeat(N / 13)}`, `Part of${' \t'.repeat(N / 2)}#1`];
+    for (const b of bodies) { const t = Date.now(); p.issueLinks(b, REPO); assert.ok(Date.now() - t < 100, `${b.slice(0, 20)}: ${Date.now() - t} ms`); }
+    for (const b of [`ok ${'a'.repeat(N)}`, `ok ${'0'.repeat(N)}x`]) { const t = Date.now(); p.okAt({ approvers: ['maint'] }, HEAD, by('maint', b)); assert.ok(Date.now() - t < 100); }
+  });
 });
 
 describe('pr-check: the review marker', () => {
@@ -236,34 +258,51 @@ describe('pr-check: the maintainer\'s yes and ok', () => {
       fails(ui(seenBy('maint', b)), /lane:ui has no yes/, /whose first line is `yes`/);
     }
   });
-  test('lane:guarded needs a first-line `ok <7+ hex of head>` from an approver, unedited, by hand', () => {
-    const g = (comments) => check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker(), ...comments] });
-    fails(g([]), /lane:guarded has no `ok abcdef1`/, /first line is `ok abcdef1`/);
-    fails(g([by('maint', `ok ${OLD.slice(0, 7)}`)]), /no `ok abcdef1`/, /a push needs a new one/);
-    fails(g([by('maint', 'ok abcdef')]), /no `ok abcdef1`/, /first line/);
-    fails(g([by('maint', `ok ${HEAD.slice(0, 7)}9`)]), /no `ok abcdef1`/, /first line/);
-    fails(g([by('maint', 'Read it.\nok abcdef1')]), /no `ok abcdef1`/, /first line/);
-    fails(g([by('maint', fence('ok abcdef1'))]), /no `ok abcdef1`/, /first line/);
-    fails(g([by('maint', 'ok abcdef1', { updated_at: '2026-01-02T00:00:00Z' })]), /no `ok abcdef1`/, /unedited/);
-    fails(g([by('maint', 'ok abcdef1', { performed_via_github_app: { slug: 'claude' } })]), /no `ok abcdef1`/, /first line/);
-    fails(g([by('maint', 'ok abcdef1\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_')]), /no `ok abcdef1`/, /first line/);
-    fails(g([by('dev', 'ok abcdef1')]), /no `ok abcdef1`/, /review.approvers/);
-    passes(g([by('maint', 'ok abcdef1')]));
-    passes(g([by('maint', `ok ${HEAD.slice(0, 12)}\nRead the billing path.`)]));
+  const g = (comments, head = HEAD) => check({ pull: pull({ head: { ref: 'claude/12-widgets', sha: head } }), files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker('pass', head), ...comments] });
+  test('lane:guarded needs a first-line `ok <12+ hex of head>` from an approver, unedited, by hand', () => {
+    const no = /no `ok abcdef100000`/;
+    fails(g([]), /lane:guarded has no `ok abcdef100000`/, /first line is `ok abcdef100000`/);
+    fails(g([by('maint', `ok ${OLD.slice(0, 12)}`)]), no, /a push needs a new one/);
+    fails(g([by('maint', 'ok abcdef10000')]), no, /first line/);
+    fails(g([by('maint', `ok ${HEAD.slice(0, 12)}9`)]), no, /first line/);
+    fails(g([by('maint', `Read it.\n${OK}`)]), no, /first line/);
+    fails(g([by('maint', fence(OK))]), no, /first line/);
+    fails(g([by('maint', OK, { updated_at: '2026-01-02T00:00:00Z' })]), no, /unedited/);
+    fails(g([by('maint', OK, { performed_via_github_app: { slug: 'claude' } })]), no, /first line/);
+    fails(g([by('maint', `${OK}\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_`)]), no, /first line/);
+    fails(g([by('dev', OK)]), no, /review.approvers/);
+    passes(g([by('maint', OK)]));
+    passes(g([by('maint', `${OK}\nRead the billing path.`)]));
+  });
+  test('an `ok` needs 12 to 40 hex of the head: a 7-hex `ok` no longer fits a second commit made to share them', () => {
+    const twin = 'abcdef1'.padEnd(40, 'f');
+    for (const head of [HEAD, twin]) fails(g([by('maint', 'ok abcdef1')], head), new RegExp(`no \`ok ${head.slice(0, 12)}\``), new RegExp(`first line is \`ok ${head.slice(0, 12)}\``));
+    fails(g([by('maint', OK)], twin), /no `ok abcdef1fffff`/, /a push needs a new one/);
+    for (const n of [12, 20, 40]) passes(g([by('maint', `ok ${HEAD.slice(0, n)}`)]));
+    passes(g([by('maint', `ok ${twin.slice(0, 12)}`)], twin));
   });
   test('a review body or an approval is never read: check takes conversation comments only', () => {
-    const g = check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker()], reviews: [by('maint', 'ok abcdef1', { state: 'APPROVED' })] });
-    fails(g, /no `ok abcdef1`/, /comments/);
+    const g = check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker()], reviews: [by('maint', OK, { state: 'APPROVED' })] });
+    fails(g, /no `ok abcdef100000`/, /comments/);
     assert.doesNotMatch(fs.readFileSync(path.join(kitRoot, 'hooks', 'pr-check.mjs'), 'utf8'), /\/reviews/, 'the script never fetches reviews');
   });
 });
 
 describe('pr-check: Dependabot', () => {
   const bot = (o = {}) => pull({ user: { login: 'dependabot[bot]' }, title: 'x'.repeat(90), body: 'Bumps a thing.', ...o });
-  const botCommits = [{ author: { login: 'dependabot[bot]' } }];
+  const signed = (verified) => ({ author: { login: 'dependabot[bot]' }, commit: { verification: { verified } } });
+  const botCommits = [signed(true)];
   test('skips the text, issue and lane rules when it authored the PR and every commit; hold still applies', () => {
     passes(check({ pull: bot(), commits: botCommits, issue: null, files: ['app/billing/plan.ts'] }));
     fails(check({ pull: bot({ labels: [{ name: 'hold' }] }), commits: botCommits, issue: null }), /labelled hold/, /removes the label/);
+  });
+  test('a Dependabot commit GitHub does not verify brings the rules back', () => {
+    for (const c of [signed(false), { author: { login: 'dependabot[bot]' } }, { author: { login: 'dependabot[bot]' }, commit: { verification: { verified: 'true' } } }]) {
+      const cs = [signed(true), c]; assert.equal(p.kind(manifest(), bot(), cs), 'work');
+      const res = check({ pull: bot(), commits: cs, issue: null });
+      assert.ok(res.errors.some((e) => /title is 90 characters/.test(e)) && res.errors.some((e) => /0 issue links/.test(e)), res.errors.join(' | '));
+    }
+    assert.equal(p.kind(manifest(), bot(), [signed(true), signed(true)]), 'bot');
   });
   test('a commit by another author on a Dependabot PR brings the rules back', () => {
     const res = check({ pull: bot(), commits: [...botCommits, { author: { login: 'dev' } }], issue: null });
@@ -284,10 +323,10 @@ describe('pr-check CLI', () => {
   test('dry run on a recorded payload: reads the recorded API, prints and would POST the status on the head', () => {
     const r = cli(path.join(fixtures, 'issue-comment-event.json'), path.join(fixtures, 'recorded-api.json'));
     assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stdout, /::error::lane:guarded has no `ok abcdef1`; /);
+    assert.match(r.stdout, /::error::lane:guarded has no `ok abcdef100000`; /);
     const s = posted(r.stdout);
     assert.deepEqual([s.path, s.state, s.context], [`/statuses/${HEAD}`, 'failure', p.CONTEXT]);
-    assert.match(s.description, /^1 to fix: lane:guarded has no `ok abcdef1`/);
+    assert.match(s.description, /^1 to fix: lane:guarded has no `ok abcdef100000`/);
   });
 
   test('a batch reads every linked issue; an unreadable one posts a failure', () => {
@@ -304,13 +343,32 @@ describe('pr-check CLI', () => {
   test('a Dependabot or release PR never reads the issues its body names', () => {
     const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
     Object.assign(rec['/pulls/7'], { user: { login: 'dependabot[bot]' }, body: 'Bumps x.\n\nCloses #901\nCloses #902' });
-    rec['/pulls/7/commits?per_page=100&page=1'] = [{ author: { login: 'dependabot[bot]' } }];
+    rec['/pulls/7/commits?per_page=100&page=1'] = [{ author: { login: 'dependabot[bot]' }, commit: { verification: { verified: true } } }];
     const file = path.join(dir, 'bot.json'); fs.writeFileSync(file, JSON.stringify(rec));
     const r = cli(path.join(fixtures, 'issue-comment-event.json'), file);
     assert.equal(r.status, 0, r.stdout); assert.equal(posted(r.stdout).state, 'success');
-    assert.deepEqual(['release', 'bot', 'work', null].map((x) => x), [
-      p.kind(manifest(), pull({ base: { ref: 'prod' }, head: { ref: 'main' } }), []), p.kind(manifest(), pull({ user: { login: 'dependabot[bot]' } }), [{ author: { login: 'dependabot[bot]' } }]),
-      p.kind(manifest(), pull(), commits), p.kind(manifest(), pull({ base: { ref: 'prod' } }), [])]);
+    assert.deepEqual(['release', 'bot', 'work', 'release', null], [
+      p.kind(manifest(), pull({ base: { ref: 'prod' }, head: { ref: 'main' } }), []), p.kind(manifest(), pull({ user: { login: 'dependabot[bot]' } }), [{ author: { login: 'dependabot[bot]' }, commit: { verification: { verified: true } } }]),
+      p.kind(manifest(), pull(), commits), p.kind(manifest(), pull({ base: { ref: 'prod' } }), []), p.kind(manifest(), pull({ base: { ref: 'feature/x' } }), [])]);
+  });
+
+  test('a PR into neither branches.default nor the promotion target posts no status', () => {
+    const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
+    rec['/pulls/7'].base.ref = 'feature/x';
+    const file = path.join(dir, 'other.json'); fs.writeFileSync(file, JSON.stringify(rec));
+    const r = cli(path.join(fixtures, 'issue-comment-event.json'), file);
+    assert.equal(r.status, 0, r.stdout + r.stderr); assert.doesNotMatch(r.stdout, /^POST /m);
+  });
+
+  test('a release PR from another branch reads the range and needs the ok', () => {
+    const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
+    rec['/pulls/7'].base.ref = 'prod';
+    rec[`/compare/${OLD}...${HEAD}`] = { total_commits: 1, commits: [{ sha: HEAD }] };
+    rec['/issues?labels=live-run-owed&state=all&per_page=100&page=1'] = [];
+    const file = path.join(dir, 'release.json'); fs.writeFileSync(file, JSON.stringify(rec));
+    const r = cli(path.join(fixtures, 'issue-comment-event.json'), file);
+    assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stdout, /::error::the release has no `ok abcdef100000`/);
+    assert.equal(posted(r.stdout).state, 'failure');
   });
 
   test('a failing API call posts a failure with the reason, never leaves the old status', () => {
