@@ -5,6 +5,23 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.13
+
+`pr-check` takes a batch: two to five `Closes #n` lines whose issues are all trivial or standard, each with acceptance
+criteria and no `hold`; the lane is the highest of them, and a complex, ui or guarded issue or a changed file at the
+guarded or ui floor fails with "split it out". `review.guardedExcept` (globs, read from the default branch) names
+files under `review.guarded` that do not raise the guarded floor; a change to `.claude/shopify-app.json` is at the
+guarded floor always. The lane:ui yes counts only on the UI issue or the PR, by where the fetched comment sits, and
+only when `yes` is its first word. Evidence: a consumer's maintainer pressed merge about 50 times in two days, a
+consumer's test-only PR waited for a typed `ok`, and any old comment of the maintainer's passed the ui rule.
+
+### Budget
+
+- `file/hooks/pr-check.mjs` 198 to 218 and `dir/hooks` 2873 to 2893 hold the three rules; `dir/test` 5274 to 5348,
+  `dir/schemas` 324 to 329, `dir/skills` 3294 to 3295 and this file 988 to 1005 hold their tests, the schema key, the
+  batch line and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/208,
+  https://github.com/loboroboticos/shopify-app-kit/issues/213, https://github.com/loboroboticos/shopify-app-kit/issues/218).
+
 ## 0.23.10
 
 `scripts/next.mjs` tells a dispatcher session which open issues it can start (one `lane:*` label, acceptance criteria,

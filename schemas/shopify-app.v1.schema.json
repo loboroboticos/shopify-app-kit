@@ -197,6 +197,11 @@
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
         },
+        "guardedExcept": {
+          "description": "Globs for files under review.guarded that do not raise the lane:guarded floor, such as tests beside guarded code. Absent means none; .claude/shopify-app.json is guarded whatever this says. pr-check reads it from the default branch.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "ui": {
           "description": "Repo-relative globs for the merchant-facing screens and copy. A change here is lane:ui.",
           "type": "array",
