@@ -149,6 +149,15 @@ describe('pr-check: issue, lane and hold', () => {
     passes(c(['.github/workflows/ci.yml', '.github/kitchen.md'], ['**']));
     assert.doesNotMatch(src, /\/contents\//, 'the manifest is the checkout of the default branch, never read from the PR');
   });
+  test('review.uiExcept leaves the ui floor only; guarded and the file cap ignore it', () => {
+    const c = (files, uiExcept) => check({ manifest: manifest({ uiExcept, guarded: ['app/billing/**', 'app/routes/app.billing*'] }), files, issue: lane('complex'), comments: [marker()] });
+    const ui = [/lane:complex is below the lane:ui floor of the review\.ui paths \(less review\.uiExcept\)/, /relabel the issue lane:ui/];
+    for (const ex of [undefined, []]) fails(c(['app/routes/app.stock.test.tsx'], ex), ...ui);
+    passes(c(['app/routes/app.stock.test.tsx'], ['**/*.test.tsx']));
+    fails(c(['app/routes/app.stock.test.tsx', 'app/routes/app.stock.tsx'], ['**/*.test.tsx']), ...ui);
+    fails(c(['app/routes/app.billing.test.tsx'], ['**/*.test.tsx']), /below the lane:guarded floor/, /relabel the issue lane:guarded/);
+    fails(c(null, ['**']), /below the lane:guarded floor/, /relabel the issue lane:guarded/);
+  });
   test('hold on the PR or on its issue', () => {
     fails(check({ pull: pull({ labels: [{ name: 'hold' }] }) }), /PR is labelled hold/, /removes the label/);
     fails(check({ issue: issue({ labels: [{ name: 'lane:trivial' }, { name: 'hold' }] }) }), /#12 is labelled hold/, /removes the label/);

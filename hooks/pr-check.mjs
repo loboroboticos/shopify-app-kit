@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.18
+// shopify-app-kit v0.23.19
 // pr-check.mjs: the required check. Vendored by /shopify-app-kit:sync to .github/kit/pr-check.mjs and run by
 // .github/workflows/kit-pr-check.yml from the default branch; it reads the PR, its linked issue, labels, commits and
 // conversation comments over REST as data only, never runs PR code, and posts the commit status
@@ -7,8 +7,8 @@
 //   Work PR (into branches.default): title <= 70 characters, body <= 200 words, `Verified:` and `Not run:` lines and
 //   one `Closes #N` (or any keyword GitHub closes on) or `Part of #N`, or a batch of two to five closing links, each
 //   outside a code fence; each issue has Acceptance criteria and a lane (one lane:* label, else its `### Lane` field).
-//   The lane, a batch's highest, is at or above the floor of the review.ui paths and the guarded ones (review.guarded
-//   less review.guardedExcept, and always ALWAYS); a batch takes only trivial and standard issues and no floor path.
+//   The lane, a batch's highest, is at or above the floor of the review.ui and review.guarded paths, each less its
+//   *Except globs (and always ALWAYS); a batch takes only trivial and standard issues and no floor path.
 //   Release PR (any branch into promotion.to): <= 500 words, an opening `Verdict:` line naming the head commit,
 //   `Not run:`, `Roll back:` and `Cannot be undone:`, no live-run-owed PR in the range, a range small enough to read.
 //   Any PR: no `hold` label on it or its issue; a lane other than trivial needs the latest MARKER comment at the head
@@ -138,9 +138,9 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
     }
     const match = (key, f) => (review[key] ?? []).some((g) => globToRegExp(g).test(f));
     const always = files === null || files.some((f) => ALWAYS.some((g) => new RegExp(globToRegExp(g).source, 'i').test(f)));
-    const hit = (key) => files === null || files.some((f) => match(key, f) && !(key === 'guarded' && match('guardedExcept', f)));
+    const hit = (key) => files === null || files.some((f) => match(key, f) && !match(`${key}Except`, f)); // over CAP, no exception
     const floor = always || hit('guarded') ? 'guarded' : hit('ui') ? 'ui' : null;
-    const what = floor === 'guarded' ? `the review.guarded paths (less review.guardedExcept) or the always-guarded ${ALWAYS.join(', ')}` : 'the review.ui paths';
+    const what = floor === 'guarded' ? `the review.guarded paths (less review.guardedExcept) or the always-guarded ${ALWAYS.join(', ')}` : 'the review.ui paths (less review.uiExcept)';
     if (many && floor) fail(`the batch changes files at the lane:${floor} floor, ${what}`, 'split those files and their issue into their own PR');
     else if (lane && floor && LANES.indexOf(lane) < LANES.indexOf(floor)) fail(`lane:${lane} is below the lane:${floor} floor of ${what} it changes`, `relabel the issue lane:${floor} and follow that lane`);
   }

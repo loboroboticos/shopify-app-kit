@@ -207,6 +207,11 @@
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
         },
+        "uiExcept": {
+          "description": "Globs for files under review.ui that do not raise the lane:ui floor, such as tests beside a route. Absent means none; it never touches the guarded floor. pr-check reads it from the default branch.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "approvers": {
           "description": "GitHub logins whose typed comments count as the maintainer's.",
           "type": "array",
