@@ -18,6 +18,19 @@ to an issue, and a missed deadline.
 
 - `scripts/`, `test/` and this file grow by the script, its tests and saved feed, and this section (issue 196).
 
+## 0.23.11
+
+`skills/admin-ux` holds 23 yes/no checks for Built for Shopify 4.1 to 4.3, each answerable from a 390 px and a
+desktop screenshot and carrying its quote, URL, date read and `Reopen if:` line; `ux-reviewer` preloads the skill instead of
+restating UX rules, and `storefront-extension-reviewer` points to them. `test/skills-parity.test.mjs` fails a check
+missing any of the four source parts. Evidence: a consumer audit of 85 screen states found states with no main
+button and pages that scroll sideways on a phone.
+
+### Budget
+
+- Raised `dir/skills`, `dir/test`, `file/CHANGELOG.md` and `always-loaded` to the new measure for the admin-ux skill
+  (https://github.com/loboroboticos/shopify-app-kit/issues/195).
+
 ## 0.23.10
 
 `scripts/next.mjs` tells a dispatcher session which open issues it can start (one `lane:*` label, acceptance criteria,

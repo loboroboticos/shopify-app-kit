@@ -18,6 +18,8 @@ Read the base branch's `.claude/shopify-app.json` first; with `paths.extensions`
 6. **Round-trips.** Data a block needs to render arrives with the page (metafields, block settings), not by a fetch to the app server.
 7. **Locales.** Every `t:` key exists in the default locale and in every locale file that exists.
 
+Admin screens are not yours: `skills/admin-ux/references/checks.md` holds the design checks and `ux-reviewer` runs them.
+
 Never run `shopify app deploy`, `shopify app dev` or anything that talks to a store.
 
 ## Finding rules
