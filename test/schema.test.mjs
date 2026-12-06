@@ -49,6 +49,8 @@ describe('schema v1', () => {
     ['review.ui not an array', (m) => { m.review = { ui: 'app/routes/**' }; }, /review\.ui: expected type array/],
     ['review.guardedExcept not an array', (m) => { m.review = { guardedExcept: '**/*.test.ts' }; }, /review\.guardedExcept: expected type array/],
     ['review.guardedExcept with an empty glob', (m) => { m.review = { guardedExcept: [''] }; }, /review\.guardedExcept\[0\]/],
+    ['review.uiExcept not an array', (m) => { m.review = { uiExcept: '**/*.test.tsx' }; }, /review\.uiExcept: expected type array/],
+    ['review.uiExcept with an empty glob', (m) => { m.review = { uiExcept: [''] }; }, /review\.uiExcept\[0\]/],
     ['review.approvers holds an empty login', (m) => { m.review = { approvers: [''] }; }, /review\.approvers\[0\]/],
     ['review.models value not a model name', (m) => { m.review = { models: { default: 'Sonnet 4!' } }; }, /review\.models\.default: must match/],
   ];
@@ -60,8 +62,8 @@ describe('schema v1', () => {
     });
   }
 
-  test('review.guarded, review.guardedExcept, review.ui and review.approvers validate beside the deprecated review.independentFor', () => {
-    const m = mutate('npm-root-app.json', (x) => { x.review = { guarded: ['app/billing/**'], guardedExcept: ['**/*.test.ts'], ui: ['app/routes/app.*'], approvers: ['example-owner'], independentFor: ['app/old/**'] }; });
+  test('review.guarded, review.guardedExcept, review.ui, review.uiExcept and review.approvers validate beside the deprecated review.independentFor', () => {
+    const m = mutate('npm-root-app.json', (x) => { x.review = { guarded: ['app/billing/**'], guardedExcept: ['**/*.test.ts'], ui: ['app/routes/app.*'], uiExcept: ['**/*.test.tsx'], approvers: ['example-owner'], independentFor: ['app/old/**'] }; });
     assert.deepEqual(validate(m, schema), []);
     assert.match(schema.properties.review.properties.independentFor.description, /^Deprecated: use guarded/);
   });

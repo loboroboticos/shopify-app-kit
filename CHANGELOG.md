@@ -5,6 +5,13 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.19
+
+`review.uiExcept` (globs, read from the default branch) names files under `review.ui` that do not raise pr-check's ui
+floor, so a test-only change beside a route no longer waits for a maintainer `yes`. It never touches the guarded floor,
+and a PR over the file cap keeps both floors. Evidence: a consumer's first `review.ui` list matched its route tests.
+https://github.com/loboroboticos/shopify-app-kit/issues/227
+
 ## 0.23.18
 
 The lane skill fits a consumer whose CI skips drafts and whose merge button is its own: the report names "the
