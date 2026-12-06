@@ -287,13 +287,13 @@
       "type": "object",
       "properties": {
         "capabilities": {
-          "description": "One entry per capability, keyed by its name. Each names one probe and that probe's fields: tool { bin, min }, env { names } (values never printed), file { path }, plugin { name }, guards {}, host { url, expect }, command { run, cwd, timeout }.",
+          "description": "One entry per capability, keyed by its name. Each names one probe and that probe's fields: tool { bin, min }, env { names } (values never printed), file { path }, plugin { name }, guards {}, single-repo {}, kit-version {}, host { url, expect }, command { run, cwd, timeout }.",
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "required": ["probe"],
             "properties": {
-              "probe": { "type": "string", "enum": ["tool", "env", "file", "plugin", "guards", "host", "command"] },
+              "probe": { "type": "string", "enum": ["tool", "env", "file", "plugin", "guards", "single-repo", "kit-version", "host", "command"] },
               "tier": { "description": "fast runs every time; full only with --full. Default: full for host and command, fast otherwise.", "type": "string", "enum": ["fast", "full"] },
               "required": { "description": "A failing required capability makes preflight exit 1. Default true.", "type": "boolean" },
               "surfaces": { "description": "Where the capability applies; elsewhere it is n/a. Default: both.", "type": "array", "items": { "type": "string", "enum": ["session", "ci"] } },

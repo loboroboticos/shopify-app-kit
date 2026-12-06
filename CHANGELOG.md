@@ -5,6 +5,21 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.7
+
+`preflight.mjs` is the only SessionStart hook. Every probe is async: `--hook` runs them at once, kills one at 5 s and
+stops the run at 20 s, so a hung probe never holds the session. New probe `kit-version` compares the manifest's
+`kit.version` with the loaded plugin (`plugin.json`, or `claude plugin list` from a vendored copy) and every vendored
+file's header, validates the manifest against the schema, and fails on any mismatch, including a plugin older than
+the manifest. New probe `single-repo` fails when the session directory holds two or more consumer checkouts, because
+guards and permission rules load from one. The starter manifest declares both. Evidence: a consumer session
+attached to two repositories loaded no settings, hooks or rules and said nothing, while the doctor and preflight
+repeated each other at start.
+
+### Deprecated
+
+- `hooks/doctor.sh` (no longer registered) and the `doctor` skill; deprecated in 0.23.7 (deleted in 0.24.0).
+
 ## 0.23.6
 
 `workflows/review.js` reviews a PR with only what its lane needs and returns one comment for the caller to post,

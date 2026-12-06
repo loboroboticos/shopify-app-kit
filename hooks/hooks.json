@@ -5,11 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/doctor.sh\""
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/preflight.mjs\" --hook --parent-only"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/preflight.mjs\" --hook --parent-only",
+            "timeout": 30
           }
         ]
       }

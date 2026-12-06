@@ -70,5 +70,11 @@
   },
   "checks": {
     "tripwireDir": "test"
+  },
+  "preflight": {
+    "capabilities": {
+      "kit-version": { "probe": "kit-version" },
+      "single-repo": { "probe": "single-repo" }
+    }
   }
 }
