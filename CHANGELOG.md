@@ -22,11 +22,12 @@ receipts; the reviewer-precision eval (0.23.5) found a plain prompt equal or bet
 - `review` and `independent-review` skills; deprecated in 0.23.6 (deleted in 0.24.0).
 - `review-correctness`, `review-quality`, `classifier-reviewer` and the five `qa-review-*` agents; deprecated in
   0.23.6 (deleted in 0.24.0).
+- The four `design-review-*` agents, whose only launcher is `plan-review`; deprecated in 0.23.6 (deleted in 0.24.0).
 
 ### Budget
 
 - `agents/` 760 -> 800 and `workflows/` 1090 -> 1310: the new workflow and agents sit beside what they replace until
-  0.24.0 deletes it (1839 lines). `test/` 4710 -> 4810: the lane fixtures. `CHANGELOG.md` stays at 943: 0.11.0 compacted.
+  0.24.0 deletes it (1987 lines). `test/` 4710 -> 4810: the lane fixtures. `CHANGELOG.md` stays at 943: 0.11.0 compacted.
 
 ## 0.23.5
 

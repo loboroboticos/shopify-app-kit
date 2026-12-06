@@ -4,7 +4,7 @@
 // section headings, the standing clause, an explicit disallowedTools, and none of the upstream Engine's machinery.
 // The three reviewers the review skill launches keep identical copies of their shared lines (#45, #69).
 // The five specialists workflows/review.js launches pin its default model and carry its finding rules verbatim; every
-// other agent is deprecated or a plan-stage design-review-*, so there is no general reviewer agent (#189).
+// other agent is deprecated, so there is no general reviewer agent (#189).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +28,8 @@ const SPECIALISTS = JSON.parse(review.match(/^const SPECIALISTS = (\[.*\])$/m)[1
 const DEFAULT_MODEL = review.match(/^const DEFAULT_MODEL = '([a-z0-9.-]+)'/m)[1];
 const RULES = review.match(/^const RULES = `([^`]+)`/m)[1].split('\n');
 const DEPRECATED = ['review-correctness', 'review-quality', 'classifier-reviewer', 'qa-review-divergence-hunter',
-  'qa-review-security-governance', 'qa-review-spec-conformance', 'qa-review-technical-integrity', 'qa-review-usability'];
+  'qa-review-security-governance', 'qa-review-spec-conformance', 'qa-review-technical-integrity', 'qa-review-usability',
+  'design-review-architecture', 'design-review-feasibility', 'design-review-product-intent', 'design-review-risk-governance'];
 const HEADINGS = ['## Mandate', '## How you work', '## What you produce', '## Boundaries'];
 // One stable sentence from the standing clause every roster persona keeps.
 const STANDING_CLAUSE = 'finds nothing because it did not look hard is a failure';
@@ -56,14 +57,14 @@ describe('agents parity', () => {
       'qa-review-technical-integrity', 'qa-review-usability',
     ]);
   });
-  test('the five specialists exist, and every other agent is deprecated or plan-stage: no general reviewer', () => {
+  test('the five specialists exist, and every other agent is deprecated: no general reviewer', () => {
     assert.deepEqual([...SPECIALISTS].sort(), ['prisma-migration-reviewer', 'qa', 'security-reviewer', 'storefront-extension-reviewer', 'ux-reviewer']);
     for (const f of files) {
       const name = path.basename(f, '.md');
       const { fm } = split(fs.readFileSync(path.join(agentsDir, f), 'utf8'));
       const deprecated = /^Deprecated: /.test(fm.description);
-      assert.equal(deprecated, DEPRECATED.includes(name), `${name}: description starts "Deprecated: " exactly when it is one of the eight replaced`);
-      assert.ok(SPECIALISTS.includes(name) || deprecated || name.startsWith('design-review-'), `${name} is neither a specialist, deprecated, nor plan-stage`);
+      assert.equal(deprecated, DEPRECATED.includes(name), `${name}: description starts "Deprecated: " exactly when it is one of the twelve replaced`);
+      assert.ok(SPECIALISTS.includes(name) || deprecated, `${name} is neither a specialist nor deprecated`);
     }
   });
   for (const f of files) {

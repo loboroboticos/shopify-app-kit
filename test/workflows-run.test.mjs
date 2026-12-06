@@ -539,7 +539,7 @@ describe('review under a stub runtime', async () => {
   };
   const lanes = {
     trivial: [['web/app/points.ts'], []],
-    standard: [['web/app/points.ts', 'web/prisma/schema.prisma'], ['general']],
+    standard: [['web/app/shopify.server.ts', 'web/prisma/schema.prisma', 'extensions/block/x.liquid'], ['general']],
     complex: [['web/app/points.ts', 'web/prisma/migrations/1_x/migration.sql'], ['general', 'prisma-migration-reviewer', 'qa']],
     ui: [['web/app/routes/app.points.tsx', 'extensions/block/x.liquid'], ['general', 'qa', 'storefront-extension-reviewer', 'ux-reviewer']],
     guarded: [['web/app/billing/charge.ts', 'web/app/routes/webhooks.orders.ts'], ['general', 'independent', 'security-reviewer']],

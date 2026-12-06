@@ -1,6 +1,6 @@
 ---
 name: design-review-risk-governance
-description: Before a change gets built, checks how the plan could fail, be abused, or break a rule it must keep — security, merchant and shopper privacy, Shopify compliance obligations, traceability, and resilience — thinking like someone trying to misuse it, with the trust boundaries and scopes from .claude/shopify-app.json in hand. Reports findings; the operator decides. Use when a plan file, ADR or PR description describes a change that has not been built yet and you want its abuse cases and governance gaps found before code exists.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. Before a change gets built, checks how the plan could fail, be abused, or break a rule it must keep — security, merchant and shopper privacy, Shopify compliance obligations, traceability, and resilience — thinking like someone trying to misuse it, with the trust boundaries and scopes from .claude/shopify-app.json in hand. Reports findings; the operator decides. Use when a plan file, ADR or PR description describes a change that has not been built yet and you want its abuse cases and governance gaps found before code exists.
 model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash

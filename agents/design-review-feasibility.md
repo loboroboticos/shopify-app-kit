@@ -1,6 +1,6 @@
 ---
 name: design-review-feasibility
-description: Before a change gets built, checks whether the plan can actually be built, shipped and run — a realistic implementation path, deployment and recovery, any data migration, cost, and outside dependencies — against the deploy, database and billing posture in .claude/shopify-app.json. Reports findings; the operator decides. Use when a plan file, ADR or PR description describes a change that has not been built yet and you want its path to production challenged before code exists.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. Before a change gets built, checks whether the plan can actually be built, shipped and run — a realistic implementation path, deployment and recovery, any data migration, cost, and outside dependencies — against the deploy, database and billing posture in .claude/shopify-app.json. Reports findings; the operator decides. Use when a plan file, ADR or PR description describes a change that has not been built yet and you want its path to production challenged before code exists.
 model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash

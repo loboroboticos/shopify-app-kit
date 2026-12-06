@@ -151,7 +151,7 @@ if (round === 1) {
   const jobs = [() => launch('general', `Review this pull request against its acceptance criteria and house rules. Work it out yourself; do not launch an agent or a skill.\n\n${context}`)]
   const specialist = (name, why) => jobs.push(() => launch(name, `${context}\n\nYou are launched because ${why}.`, true))
   if (lane === 'complex' || lane === 'ui') specialist('qa', `lane ${lane} owes a test for each acceptance criterion`)
-  if (lane === 'guarded' || serverFiles.length) specialist('security-reviewer', lane === 'guarded' ? `lane guarded; the guarded files changed: ${guardedFiles.join(', ') || 'none matched'}` : `these server, webhook or app toml files changed: ${serverFiles.join(', ')}`)
+  if (lane === 'guarded' || (lane !== 'standard' && serverFiles.length)) specialist('security-reviewer', lane === 'guarded' ? `lane guarded; the guarded files changed: ${guardedFiles.join(', ') || 'none matched'}` : `these server, webhook or app toml files changed: ${serverFiles.join(', ')}`)
   if (lane !== 'standard' && prismaFiles.length) specialist('prisma-migration-reviewer', `these database files changed: ${prismaFiles.join(', ')}`)
   if (lane !== 'standard' && extensionFiles.length) specialist('storefront-extension-reviewer', `these extension files changed: ${extensionFiles.join(', ')}`)
   const shots = Array.isArray(opts.screenshots) ? opts.screenshots.filter((s) => typeof s === 'string' && s) : []

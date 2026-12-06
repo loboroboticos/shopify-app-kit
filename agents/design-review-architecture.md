@@ -1,6 +1,6 @@
 ---
 name: design-review-architecture
-description: Before a change gets built, checks whether the plan is soundly designed — clean boundaries, a sensible data model, good seams, a safe build order, and something that stays maintainable rather than turning brittle — judged against the app as its .claude/shopify-app.json declares it. Reports findings; the operator decides. Use when a plan file, ADR or PR description describes a change that has not been built yet and you want the structure challenged before code exists.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. Before a change gets built, checks whether the plan is soundly designed — clean boundaries, a sensible data model, good seams, a safe build order, and something that stays maintainable rather than turning brittle — judged against the app as its .claude/shopify-app.json declares it. Reports findings; the operator decides. Use when a plan file, ADR or PR description describes a change that has not been built yet and you want the structure challenged before code exists.
 model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash
