@@ -2,7 +2,7 @@
 
 The weekly routine that runs on the kit itself: it reports what the tests cannot express (prose duplicated across
 files, things nothing reads, the size trend, docs that restate a test, the portfolio's kit versions) as issues, and
-opens one PR per run for the purely mechanical drift a test already defines as wrong.
+opens one PR per run for the purely mechanical drift a test already defines as wrong. **Deprecated in 0.23.15; deleted in 0.24.0.** Replaced by the ratchet and kit CI.
 
 - **Cadence:** weekly (`37 5 * * 5`, Friday 05:37 UTC), in the kit repository only.
 - **Environment:** a fresh cloud session in the kit's own environment with the checkout, `node`, the `claude` CLI

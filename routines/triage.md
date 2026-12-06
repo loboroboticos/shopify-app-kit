@@ -1,7 +1,7 @@
 # triage
 
 The weekly pass over the issue queue: lint every open issue, act on decisions and closed bootstraps, keep the
-scheduled workflows alive, re-score, and rewrite the maintainer's queue issue.
+scheduled workflows alive, re-score, and rewrite the maintainer's queue issue. **Deprecated in 0.23.15; deleted in 0.24.0.** Replaced by `scripts/next.mjs`.
 
 - **Cadence:** weekly (`33 6 * * 1`, Monday 06:33 UTC); every 13th run is the quarterly sweep.
 - **Environment:** a fresh cloud session in the consumer repo's environment with the GitHub MCP tools; the

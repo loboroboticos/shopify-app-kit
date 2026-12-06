@@ -3,7 +3,7 @@
 The weekly check that the dev registration and the hosted beta stay at parity with the prod app while they sit
 dormant before launch: the paired configs differ only by design, the beta deploys are green and current, the
 hosts report ready in the right billing mode, and once a month the human half of the parity checklist gets a
-nudge. Each drift becomes one small issue now instead of a pile at launch; the routine reports, it never fixes.
+nudge. Each drift becomes one small issue now instead of a pile at launch; the routine reports, it never fixes. **Deprecated in 0.23.15; deleted in 0.24.0.** Replaced by failure-issue steps on the deploy workflows.
 
 - **Cadence:** weekly (`43 6 * * 4`, Thursday 06:43 UTC), only in a repo whose manifest has a `beta` deploy
   target and a dev CLI config (`shopifyCli.configs.dev`).
