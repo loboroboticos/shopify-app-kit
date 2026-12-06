@@ -12,11 +12,14 @@ its requirement number, the quote, the URL, the date it was read and a `Reopen i
 
 ## Use
 
-1. Take the screen at 390 px wide and at desktop width, in every state it has: default, empty, loading, error,
-   and each modal or banner it can open. A state you did not capture is "not verified", never "passes".
-2. Read `references/checks.md` and answer every check that applies to that screen. Where a screenshot cannot show
-   it (a focus order, an auto-dismissing toast), read the DOM or the code and say which.
-3. Report each "no" as the requirement number, the check, and what the screenshot shows at that width.
+1. Capture the screen at 390 px wide and at desktop width, in every state it has: default, empty, loading, error,
+   each modal or banner it can open, and a form with unsaved changes. The desktop capture includes the admin frame
+   (menu, app name and icon), which 4.1.3, 4.1.4 and 4.3.5 read. A state you did not capture is "not verified".
+2. Read `${CLAUDE_SKILL_DIR}/references/checks.md` and answer every check per screen: yes, no or n/a (the screen has no
+   such element). Where a screenshot cannot show it, read the DOM or the code and say which. The list at the end
+   of that file holds what no still shows; report those parts as not verified.
+3. Report each "no" as the requirement number, the check, and the evidence at that width. A check that joins
+   several things is "no" when any part fails; name the failing part.
 4. The two checks that fail most often: no horizontal scroll at 390 px (4.1.2) and one visually dominant action
    per group of related actions (4.2.5). Check them first, on every state.
 
