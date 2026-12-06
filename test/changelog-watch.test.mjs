@@ -3,13 +3,13 @@
 // The saved feed is 16 real items read 2026-12-06 with their descriptions cut; the REST client is a stub.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { kitRoot } from './lib/fs.mjs';
 import { KIT_VERSION } from './lib/kit.mjs';
-import { main, parseFeed, select, cleanTitle, safeUrl, cites, citingFiles, WINDOW_MS, MAX_BYTES, MAX_LISTED } from '../scripts/changelog-watch.mjs';
+import { main, parseFeed, parseDate, select, cleanTitle, safeUrl, cites, citingFiles, fetchFeed, WINDOW_MS, MAX_BYTES, MAX_LISTED, MAX_SEARCHES } from '../scripts/changelog-watch.mjs';
 
 const saved = fs.readFileSync(path.join(kitRoot, 'test', 'fixtures', 'changelog', 'feed.xml'), 'utf8');
 const NOW = Date.parse('2026-12-06T07:00:00Z');
@@ -21,14 +21,16 @@ const feed = (...items) => `<?xml version="1.0"?><rss version="2.0"><channel><ti
 const picked = (...items) => select(parseFeed(feed(...items)).items, NOW).posts;
 
 // A stub REST client: `cited` maps a URL to the issue that cites it; `failSearch`/`failCreate` make a call fail.
-function stub({ cited = {}, failSearch = false, failCreate = false } = {}) {
+// `search` overrides the search answer's fields (incomplete_results, total_count).
+function stub({ cited = {}, failSearch = false, failCreate = false, search = {} } = {}) {
   const calls = [];
   const rest = async (method, route, body) => {
     calls.push({ method, route, body });
     if (method === 'GET') {
       if (failSearch === true || (typeof failSearch === 'number' && calls.length === failSearch)) return { status: 403, json: { message: 'rate limited' } };
       const q = decodeURIComponent(route.slice(route.indexOf('q=') + 2));
-      return { status: 200, json: { items: Object.entries(cited).filter(([u]) => q.includes(u.slice(0, 40))).map(([, i]) => i) } };
+      const items = Object.entries(cited).filter(([u]) => q.includes(u.slice(0, 40))).map(([, i]) => i);
+      return { status: 200, json: { total_count: items.length, incomplete_results: false, items, ...search } };
     }
     if (failCreate) throw new Error('socket hang up');
     return { status: 201, json: { html_url: 'https://github.com/o/r/issues/9' } };
@@ -36,7 +38,7 @@ function stub({ cited = {}, failSearch = false, failCreate = false } = {}) {
   return { rest, calls, created: () => calls.filter((c) => c.method === 'POST').map((c) => c.body) };
 }
 const quiet = { log: () => {}, error: () => {} };
-const run = (text, s = stub(), extra = {}) => main({ repo: 'o/r', rest: s.rest, now: NOW, pause: 0, fetchFeed: async () => text, citing: (urls) => new Map(urls.map((u) => [u, []])), ...quiet, ...extra });
+const run = (text, s = stub(), extra = {}) => main({ repo: 'o/r', rest: s.rest, now: NOW, pause: 0, fetchFeed: async () => text, citing: (urls) => ({ files: new Map(urls.map((u) => [u, []])), skipped: 0 }), ...quiet, ...extra });
 
 describe('the saved feed', () => {
   test('parses every item and selects the four Action Required posts of the 8 days', () => {
@@ -53,6 +55,7 @@ describe('the saved feed', () => {
     assert.deepEqual(issue.labels, ['platform']);
     assert.match(issue.body, /^- 2026-12-03 `App security updates: New protections on the way` https:\/\/shopify\.dev\/changelog\/app-security-updates-new-protections-on-the-way$/m);
     assert.ok(!issue.body.includes('trimmed'), 'no post text is copied');
+    assert.ok(!issue.body.includes('feed.xml'), 'the intro cites no changelog URL, so a post slugged feed is not judged cited');
   });
 });
 
@@ -67,6 +70,15 @@ describe('the window', () => {
     const { items, skipped } = parseFeed(feed(atom, item({ date: 'never' })));
     assert.equal(items.length, 1);
     assert.equal(skipped, 1);
+  });
+  test('reads a date with no zone as UTC whatever the runner zone', () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      assert.equal(parseDate('Fri, 04 Dec 2026 20:00:00'), Date.UTC(2026, 11, 4, 20));
+      assert.equal(parseDate('2026-12-04T20:00:00'), Date.UTC(2026, 11, 4, 20));
+      assert.equal(parseDate('Fri, 04 Dec 2026 20:00:00 -0500'), Date.UTC(2026, 11, 5, 1));
+    } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
   });
 });
 
@@ -91,10 +103,11 @@ describe('the selection', () => {
 describe('a title from the feed', () => {
   test('loses markdown, HTML, mentions, references and control characters', () => {
     assert.equal(cleanTitle('`code` **bold** [a](https://x.y)'), 'code bold a (https://x.y)');
-    assert.equal(cleanTitle('&lt;b&gt;x&lt;/b&gt; &amp; y'), 'b x /b and y');
+    assert.equal(cleanTitle('&lt;b&gt;x&lt;/b&gt; &amp; y'), 'b x /b & y');
+    assert.equal(cleanTitle('A &amp; B'), 'A & B');
     assert.equal(cleanTitle('ping @someone about #123 and owner/repo#4'), 'ping someone about 123 and owner/repo 4');
     assert.equal(cleanTitle('one\ntwo\u0000three‮four'), 'one two three four');
-    assert.equal(cleanTitle('&amp;lt;script&amp;gt;'), 'and lt;script and gt;');
+    assert.equal(cleanTitle('&amp;lt;script&amp;gt;'), '&lt;script&gt;', 'decoded once; it sits in a code span, so it shows as typed');
   });
   test('is capped at 140 characters', () => {
     const t = cleanTitle('Must '.repeat(100));
@@ -107,9 +120,13 @@ describe('a title from the feed', () => {
 });
 
 describe('a link from the feed', () => {
-  test('is used only as https://shopify.dev/changelog/<slug>', () => {
-    assert.equal(safeUrl('https://shopify.dev/changelog/a-b-1'), 'https://shopify.dev/changelog/a-b-1');
-    for (const bad of ['http://shopify.dev/changelog/a', 'https://shopify.dev.evil.com/changelog/a', 'https://evil.com/changelog/a', 'https://shopify.dev/docs/a',
+  test('is used only as https://shopify.dev/changelog/<slug>, in every slug shape the feed uses', () => {
+    for (const slug of ['a-b-1', 'allowed_sources-now-supports-bucket-paths-for-shared-storage-hosts', 'a--b', '-a', 'a-', '_a_']) {
+      assert.equal(safeUrl(` https://shopify.dev/changelog/${slug}\n`), `https://shopify.dev/changelog/${slug}`, slug);
+    }
+    const underscore = parseFeed(saved).items.filter((i) => i.link.includes('_'));
+    assert.ok(underscore.length >= 2 && underscore.every((i) => safeUrl(i.link)), 'the saved feed\'s underscore slugs are used');
+    for (const bad of ['https://shopify.dev:443/changelog/a', 'https://@shopify.dev/changelog/a', 'https://Shopify.dev/changelog/a', 'https://shopify.dev/changelog/A', 'https://shopify.dev/changelog/', 'http://shopify.dev/changelog/a', 'https://shopify.dev.evil.com/changelog/a', 'https://evil.com/changelog/a', 'https://shopify.dev/docs/a',
       'https://shopify.dev/changelog/a?x=1', 'https://shopify.dev/changelog/a#x', 'https://shopify.dev:444/changelog/a', 'https://u@shopify.dev/changelog/a', 'javascript:alert(1)']) {
       assert.equal(safeUrl(bad), null, bad);
     }
@@ -132,7 +149,8 @@ describe('a post already cited', () => {
     const s = stub({ cited: { [url]: { title: 't', body: `${url}-two` } } });
     assert.equal(await run(feed(item({ title: 'Must act' })), s), 0);
     assert.equal(s.created().length, 1);
-    assert.ok(!cites(`${url}-two`, url) && cites(`(${url})`, url));
+    assert.ok(!cites(`${url}-two`, url) && !cites(`${url}_two`, url) && cites(`(${url})`, url) && cites(`See ${url}.`, url));
+    assert.ok(!cites('https://shopify.dev/changelog/feed.xml', 'https://shopify.dev/changelog/feed'));
   });
   test('by a repository file is named under its line', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
@@ -140,7 +158,13 @@ describe('a post already cited', () => {
     fs.writeFileSync(path.join(root, 'other.md'), `${url}-two\n`);
     execFileSync('git', ['init', '-q'], { cwd: root });
     execFileSync('git', ['add', '.'], { cwd: root });
-    assert.deepEqual(citingFiles(root, [url]).get(url), ['notes.md']);
+    fs.writeFileSync(path.join(root, 'odd@name.md'), `${url}\n`);
+    fs.symlinkSync('/dev/null', path.join(root, 'device'));
+    fs.symlinkSync('notes.md', path.join(root, 'link.md'));
+    execFileSync('git', ['add', '.'], { cwd: root });
+    const { files, skipped } = citingFiles(root, [url]);
+    assert.deepEqual(files.get(url), ['notes.md'], 'symlinks and the odd name are not read');
+    assert.equal(skipped, 1, 'the odd name is counted');
     const s = stub();
     await run(feed(item({ title: 'Must act' })), s, { citing: (urls) => citingFiles(root, urls) });
     assert.match(s.created()[0].body, /\n {2}- cited by `notes\.md`$/);
@@ -149,6 +173,8 @@ describe('a post already cited', () => {
 
 describe('a failed feed exits 1 and opens nothing', () => {
   for (const [name, text] of [['an empty body', ''], ['a feed with no item', feed()], ['malformed XML', feed(item()).slice(0, -20)],
+    ['a feed without </rss>', feed(item({ title: 'Must act' })).replace('</rss>', '')], ['text after </rss>', `${feed(item({ title: 'Must act' }))}<x/>`],
+    ['an unclosed <item> swallowing the next', feed(item({ title: 'Must act' }).replace('</item>', ''), item({ title: 'Must two' }))],
     ['an HTML page', '<!doctype html><html><body>Not found</body></html>']]) {
     test(name, async () => { const s = stub(); assert.equal(await run(text, s), 1); assert.equal(s.calls.length, 0); });
   }
@@ -157,11 +183,32 @@ describe('a failed feed exits 1 and opens nothing', () => {
     assert.equal(await main({ repo: 'o/r', rest: s.rest, now: NOW, fetchFeed: async () => { throw new Error('ECONNRESET'); }, ...quiet }), 1);
     assert.equal(s.calls.length, 0);
   });
-  test('a 10 MB feed parses and the byte cap is 16 MB', () => {
+  test('a 10 MB feed parses', () => {
     const filler = item({ title: 'Plain', at: NOW - 30 * DAY });
     const big = feed(item({ title: 'Must act' }), filler.replace('<p>Body', `<p>${'x'.repeat(10 * 1024 * 1024)}`));
     assert.ok(big.length > 10 * 1024 * 1024);
     assert.equal(select(parseFeed(big).items, NOW).posts.length, 1);
+  });
+  test('100,000 unclosed tags in one item are read in linear time', () => {
+    for (const t of ['<category>', '<title>', '<![CDATA[', '<link>', '<pubDate>']) {
+      const bad = feed(item({ title: 'Must act' }).replace('<link>', `${t.repeat(100000)}<link>`));
+      const start = performance.now();
+      try { parseFeed(bad); } catch { /* a refusal is fine; the time is the point */ }
+      assert.ok(performance.now() - start < 500, `${t} took ${Math.round(performance.now() - start)} ms`);
+    }
+  });
+});
+
+describe('fetching the feed', () => {
+  const stream = (chunks, size) => new ReadableStream({ pull(c) { if (chunks-- > 0) c.enqueue(new Uint8Array(size)); else c.close(); } });
+  const answer = (status, type, body = '<rss></rss>') => async () => new Response(body, { status, headers: { 'content-type': type } });
+  test('refuses a status other than 200 and an HTML page', async () => {
+    await assert.rejects(fetchFeed(answer(503, 'application/xml')), /answered 503/);
+    await assert.rejects(fetchFeed(answer(200, 'text/html; charset=utf-8')), /not XML/);
+  });
+  test('reads 10 MB and refuses more than 16 MB', async () => {
+    assert.equal((await fetchFeed(answer(200, 'application/xml', stream(10, 1024 * 1024)))).length, 10 * 1024 * 1024);
+    await assert.rejects(fetchFeed(answer(200, 'application/xml', stream(17, 1024 * 1024))), /over 16777216 bytes/);
     assert.equal(MAX_BYTES, 16 * 1024 * 1024);
   });
 });
@@ -172,6 +219,20 @@ describe('a failed REST call exits 1', () => {
     const s = stub({ failSearch: 2 });
     assert.equal(await run(three, s), 1);
     assert.equal(s.created().length, 0);
+  });
+  test('an incomplete search, or more matches than one page with none citing, opens nothing', async () => {
+    for (const search of [{ incomplete_results: true }, { total_count: 500 }]) {
+      const s = stub({ search });
+      assert.equal(await run(three, s), 1, JSON.stringify(search));
+      assert.equal(s.created().length, 0);
+    }
+  });
+  test('more than 200 searches in a run opens nothing', async () => {
+    const posts = Array.from({ length: MAX_SEARCHES + 1 }, (_, i) => item({ title: `Must ${i}`, at: NOW - i * 1000, link: `https://shopify.dev/changelog/p-${i}` }));
+    const cited = Object.fromEntries(posts.map((_, i) => [`https://shopify.dev/changelog/p-${i}`, { title: '', body: `https://shopify.dev/changelog/p-${i}` }]));
+    const s = stub({ cited });
+    assert.equal(await run(feed(...posts), s), 1);
+    assert.equal(s.calls.length, MAX_SEARCHES);
   });
   test('the create failing', async () => {
     assert.equal(await run(three, stub({ failCreate: true })), 1);
@@ -184,15 +245,18 @@ test('more than 50 posts lists 50 and says how many were left out', async () => 
   assert.equal(await run(feed(...many), s), 0);
   const [issue] = s.created();
   assert.equal(issue.title, 'Shopify changelog: 50 posts to check, 2026-12-06');
-  assert.match(issue.body, /3 more selected posts were left out/);
+  assert.match(issue.body, /3 more selected posts are not listed: the list stops at 50\.$/);
 });
 
 test('the script carries the kit version header and sync vendors it to .github/kit/', () => {
   assert.equal(fs.readFileSync(path.join(kitRoot, 'scripts', 'changelog-watch.mjs'), 'utf8').split('\n')[1], `// shopify-app-kit v${KIT_VERSION}`);
   assert.match(fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8'), /`scripts\/changelog-watch\.mjs` and `scripts\/ratchet\.mjs` \(as `ratchet\.mjs`\) to `<root>\/\.github\/kit\/`/);
+  assert.match(fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8'), /`changelog-watch\.mjs`[^\n]*`issues: write` and `contents: read`/);
 });
 
 test('a missing token or repository exits 2', async () => {
   assert.equal(await main({ repo: 'o/r', rest: null, ...quiet }), 2);
   assert.equal(await main({ repo: '', rest: stub().rest, ...quiet }), 2);
+  const r = spawnSync('node', [path.join(kitRoot, 'scripts', 'changelog-watch.mjs')], { encoding: 'utf8', env: { ...process.env, GITHUB_TOKEN: 'x', GITHUB_REPOSITORY: 'o/r', GITHUB_API_URL: 'http://api.example' } });
+  assert.equal(r.status, 2, 'an http API URL is refused before any request');
 });

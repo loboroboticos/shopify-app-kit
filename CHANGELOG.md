@@ -10,7 +10,7 @@ hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CH
 `scripts/changelog-watch.mjs` reads `https://shopify.dev/changelog/feed.xml` and opens one `platform` issue per run
 listing the posts of the last 8 days in "Action Required" or "Deprecation announcement", or whose title holds required,
 deprecat*, removed, removal, sunset or must, that no issue cites yet: one line per post with its date, cleaned title,
-URL and the files that cite it. Post text is never copied; a feed with no item exits 1. It needs only `issues: write`,
+URL and the files that cite it. Post text is never copied; a feed with no item exits 1. It needs `issues: write` and `contents: read`,
 and sync vendors it to `.github/kit/changelog-watch.mjs`. Evidence: a consumer audit found 16 days from a Shopify post
 to an issue, and a missed deadline.
 
