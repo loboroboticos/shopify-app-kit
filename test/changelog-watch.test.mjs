@@ -1,0 +1,198 @@
+// scripts/changelog-watch.mjs opens one issue per run for the Shopify changelog posts of the last 8 days that announce
+// a requirement or a deprecation and no issue cites yet. Feed text is untrusted: it is cleaned, capped and never copied.
+// The saved feed is 16 real items read 2026-12-06 with their descriptions cut; the REST client is a stub.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { kitRoot } from './lib/fs.mjs';
+import { KIT_VERSION } from './lib/kit.mjs';
+import { main, parseFeed, select, cleanTitle, safeUrl, cites, citingFiles, WINDOW_MS, MAX_BYTES, MAX_LISTED } from '../scripts/changelog-watch.mjs';
+
+const saved = fs.readFileSync(path.join(kitRoot, 'test', 'fixtures', 'changelog', 'feed.xml'), 'utf8');
+const NOW = Date.parse('2026-12-06T07:00:00Z');
+const DAY = 24 * 60 * 60 * 1000;
+const rfc = (ms) => new Date(ms).toUTCString().replace('GMT', '+0000');
+const item = ({ title = 'A post', at = NOW - DAY, cats = ['API'], link = 'https://shopify.dev/changelog/a-post', date } = {}) =>
+  `<item><title>${title}</title><description><![CDATA[ <p>Body text @someone #12</p> ]]></description><pubDate>${date ?? rfc(at)}</pubDate>${cats.map((c) => `<category>${c}</category>`).join('')}<link>${link}</link></item>`;
+const feed = (...items) => `<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>${items.join('\n')}</channel></rss>`;
+const picked = (...items) => select(parseFeed(feed(...items)).items, NOW).posts;
+
+// A stub REST client: `cited` maps a URL to the issue that cites it; `failSearch`/`failCreate` make a call fail.
+function stub({ cited = {}, failSearch = false, failCreate = false } = {}) {
+  const calls = [];
+  const rest = async (method, route, body) => {
+    calls.push({ method, route, body });
+    if (method === 'GET') {
+      if (failSearch === true || (typeof failSearch === 'number' && calls.length === failSearch)) return { status: 403, json: { message: 'rate limited' } };
+      const q = decodeURIComponent(route.slice(route.indexOf('q=') + 2));
+      return { status: 200, json: { items: Object.entries(cited).filter(([u]) => q.includes(u.slice(0, 40))).map(([, i]) => i) } };
+    }
+    if (failCreate) throw new Error('socket hang up');
+    return { status: 201, json: { html_url: 'https://github.com/o/r/issues/9' } };
+  };
+  return { rest, calls, created: () => calls.filter((c) => c.method === 'POST').map((c) => c.body) };
+}
+const quiet = { log: () => {}, error: () => {} };
+const run = (text, s = stub(), extra = {}) => main({ repo: 'o/r', rest: s.rest, now: NOW, pause: 0, fetchFeed: async () => text, citing: (urls) => new Map(urls.map((u) => [u, []])), ...quiet, ...extra });
+
+describe('the saved feed', () => {
+  test('parses every item and selects the four Action Required posts of the 8 days', () => {
+    const { items, skipped } = parseFeed(saved);
+    assert.equal(items.length, 16);
+    assert.equal(skipped, 0);
+    assert.deepEqual(select(items, NOW).posts.map((p) => p.date), ['2026-12-03', '2026-12-02', '2026-12-02', '2026-12-01']);
+  });
+  test('opens one issue labelled platform whose title holds no feed text', async () => {
+    const s = stub();
+    assert.equal(await run(saved, s), 0);
+    const [issue] = s.created();
+    assert.equal(issue.title, 'Shopify changelog: 4 posts to check, 2026-12-06');
+    assert.deepEqual(issue.labels, ['platform']);
+    assert.match(issue.body, /^- 2026-12-03 `App security updates: New protections on the way` https:\/\/shopify\.dev\/changelog\/app-security-updates-new-protections-on-the-way$/m);
+    assert.ok(!issue.body.includes('trimmed'), 'no post text is copied');
+  });
+});
+
+describe('the window', () => {
+  test('includes a post exactly 8 days old and excludes one 1 ms older or in the future', () => {
+    assert.equal(picked(item({ title: 'Must act', at: NOW - WINDOW_MS })).length, 1);
+    assert.equal(picked(item({ title: 'Must act', at: NOW - WINDOW_MS - 1 })).length, 0);
+    assert.equal(picked(item({ title: 'Must act', at: NOW + DAY })).length, 0);
+  });
+  test('falls back to atom:published and skips an item with no date', () => {
+    const atom = `<item><title>Must act</title><pubDate>soon</pubDate><atom:published>${new Date(NOW - DAY).toISOString()}</atom:published><link>https://shopify.dev/changelog/x</link></item>`;
+    const { items, skipped } = parseFeed(feed(atom, item({ date: 'never' })));
+    assert.equal(items.length, 1);
+    assert.equal(skipped, 1);
+  });
+});
+
+describe('the selection', () => {
+  test('selects Action Required and Deprecation announcement in every form, not Breaking API Change alone', () => {
+    for (const cats of [['Action Required'], ['action  required'], ['<![CDATA[Action Required]]>'], ['Deprecation announcement'], ['DEPRECATION ANNOUNCEMENT']]) {
+      assert.equal(picked(item({ title: 'Plain', cats })).length, 1, cats[0]);
+    }
+    assert.equal(picked(`<item><title>Plain</title><pubDate>${rfc(NOW - DAY)}</pubDate><category domain="x">Action Required</category><link>https://shopify.dev/changelog/a</link></item>`).length, 1);
+    assert.equal(picked(item({ title: 'Plain', cats: ['Breaking API Change'] })).length, 0);
+    assert.equal(picked(item({ title: 'Plain', cats: ['Action Required now'] })).length, 0, 'the category name is exact');
+  });
+  test('selects each whole title word and skips the near misses', () => {
+    for (const t of ['Field required', 'Deprecated field', 'Deprecation of X', 'X removed', 'Removal of X', 'Sunset of X', 'Apps must act']) assert.equal(picked(item({ title: t })).length, 1, t);
+    for (const t of ['Mustard support', 'Unremoved items', 'Requirements page', 'Sunsetting nothing']) assert.equal(picked(item({ title: t })).length, 0, t);
+  });
+  test('lists a URL the feed repeats once', () => {
+    assert.equal(picked(item({ title: 'Must act' }), item({ title: 'Must act again' })).length, 1);
+  });
+});
+
+describe('a title from the feed', () => {
+  test('loses markdown, HTML, mentions, references and control characters', () => {
+    assert.equal(cleanTitle('`code` **bold** [a](https://x.y)'), 'code bold a (https://x.y)');
+    assert.equal(cleanTitle('&lt;b&gt;x&lt;/b&gt; &amp; y'), 'b x /b and y');
+    assert.equal(cleanTitle('ping @someone about #123 and owner/repo#4'), 'ping someone about 123 and owner/repo 4');
+    assert.equal(cleanTitle('one\ntwo\u0000three‮four'), 'one two three four');
+    assert.equal(cleanTitle('&amp;lt;script&amp;gt;'), 'and lt;script and gt;');
+  });
+  test('is capped at 140 characters', () => {
+    const t = cleanTitle('Must '.repeat(100));
+    assert.equal(Array.from(t).length, 140);
+    assert.ok(t.endsWith('...'));
+  });
+  test('falls back to the slug when nothing printable is left', () => {
+    assert.equal(picked(item({ title: '@@@ ### ``', cats: ['Action Required'], link: 'https://shopify.dev/changelog/odd-one' }))[0].title, 'changelog odd-one');
+  });
+});
+
+describe('a link from the feed', () => {
+  test('is used only as https://shopify.dev/changelog/<slug>', () => {
+    assert.equal(safeUrl('https://shopify.dev/changelog/a-b-1'), 'https://shopify.dev/changelog/a-b-1');
+    for (const bad of ['http://shopify.dev/changelog/a', 'https://shopify.dev.evil.com/changelog/a', 'https://evil.com/changelog/a', 'https://shopify.dev/docs/a',
+      'https://shopify.dev/changelog/a?x=1', 'https://shopify.dev/changelog/a#x', 'https://shopify.dev:444/changelog/a', 'https://u@shopify.dev/changelog/a', 'javascript:alert(1)']) {
+      assert.equal(safeUrl(bad), null, bad);
+    }
+  });
+  test('off shopify.dev skips the post', () => {
+    assert.equal(picked(item({ title: 'Must act', link: 'https://evil.com/changelog/a' })).length, 0);
+  });
+});
+
+describe('a post already cited', () => {
+  const url = 'https://shopify.dev/changelog/a-post';
+  test('by an open or a closed issue is not listed, and nothing is opened', async () => {
+    for (const state of ['open', 'closed']) {
+      const s = stub({ cited: { [url]: { state, title: 't', body: `See ${url}.` } } });
+      assert.equal(await run(feed(item({ title: 'Must act' })), s), 0);
+      assert.equal(s.created().length, 0, state);
+    }
+  });
+  test('only as the prefix of a longer slug is still listed', async () => {
+    const s = stub({ cited: { [url]: { title: 't', body: `${url}-two` } } });
+    assert.equal(await run(feed(item({ title: 'Must act' })), s), 0);
+    assert.equal(s.created().length, 1);
+    assert.ok(!cites(`${url}-two`, url) && cites(`(${url})`, url));
+  });
+  test('by a repository file is named under its line', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+    fs.writeFileSync(path.join(root, 'notes.md'), `${url}\n`);
+    fs.writeFileSync(path.join(root, 'other.md'), `${url}-two\n`);
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    execFileSync('git', ['add', '.'], { cwd: root });
+    assert.deepEqual(citingFiles(root, [url]).get(url), ['notes.md']);
+    const s = stub();
+    await run(feed(item({ title: 'Must act' })), s, { citing: (urls) => citingFiles(root, urls) });
+    assert.match(s.created()[0].body, /\n {2}- cited by `notes\.md`$/);
+  });
+});
+
+describe('a failed feed exits 1 and opens nothing', () => {
+  for (const [name, text] of [['an empty body', ''], ['a feed with no item', feed()], ['malformed XML', feed(item()).slice(0, -20)],
+    ['an HTML page', '<!doctype html><html><body>Not found</body></html>']]) {
+    test(name, async () => { const s = stub(); assert.equal(await run(text, s), 1); assert.equal(s.calls.length, 0); });
+  }
+  test('a network failure', async () => {
+    const s = stub();
+    assert.equal(await main({ repo: 'o/r', rest: s.rest, now: NOW, fetchFeed: async () => { throw new Error('ECONNRESET'); }, ...quiet }), 1);
+    assert.equal(s.calls.length, 0);
+  });
+  test('a 10 MB feed parses and the byte cap is 16 MB', () => {
+    const filler = item({ title: 'Plain', at: NOW - 30 * DAY });
+    const big = feed(item({ title: 'Must act' }), filler.replace('<p>Body', `<p>${'x'.repeat(10 * 1024 * 1024)}`));
+    assert.ok(big.length > 10 * 1024 * 1024);
+    assert.equal(select(parseFeed(big).items, NOW).posts.length, 1);
+    assert.equal(MAX_BYTES, 16 * 1024 * 1024);
+  });
+});
+
+describe('a failed REST call exits 1', () => {
+  const three = feed(item({ title: 'Must one', link: 'https://shopify.dev/changelog/one' }), item({ title: 'Must two', link: 'https://shopify.dev/changelog/two' }), item({ title: 'Must three', link: 'https://shopify.dev/changelog/three' }));
+  test('a search failing on the second of three posts opens nothing', async () => {
+    const s = stub({ failSearch: 2 });
+    assert.equal(await run(three, s), 1);
+    assert.equal(s.created().length, 0);
+  });
+  test('the create failing', async () => {
+    assert.equal(await run(three, stub({ failCreate: true })), 1);
+  });
+});
+
+test('more than 50 posts lists 50 and says how many were left out', async () => {
+  const many = Array.from({ length: MAX_LISTED + 3 }, (_, i) => item({ title: `Must ${i}`, at: NOW - i * 60000, link: `https://shopify.dev/changelog/p-${i}` }));
+  const s = stub();
+  assert.equal(await run(feed(...many), s), 0);
+  const [issue] = s.created();
+  assert.equal(issue.title, 'Shopify changelog: 50 posts to check, 2026-12-06');
+  assert.match(issue.body, /3 more selected posts were left out/);
+});
+
+test('the script carries the kit version header and sync vendors it to .github/kit/', () => {
+  assert.equal(fs.readFileSync(path.join(kitRoot, 'scripts', 'changelog-watch.mjs'), 'utf8').split('\n')[1], `// shopify-app-kit v${KIT_VERSION}`);
+  assert.match(fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8'), /`scripts\/changelog-watch\.mjs` and `scripts\/ratchet\.mjs` \(as `ratchet\.mjs`\) to `<root>\/\.github\/kit\/`/);
+});
+
+test('a missing token or repository exits 2', async () => {
+  assert.equal(await main({ repo: 'o/r', rest: null, ...quiet }), 2);
+  assert.equal(await main({ repo: '', rest: stub().rest, ...quiet }), 2);
+});

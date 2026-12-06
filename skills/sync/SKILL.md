@@ -19,8 +19,8 @@ doctor and preflight. This skill copies hooks, never edits their logic, and outs
    "${CLAUDE_PLUGIN_ROOT}"/hooks/guard-*.sh "<root>/.claude/hooks/kit/"`. Show a `diff -r` before and after when files
    existed (local edits are lost by design). Then delete every `.claude/hooks/kit/guard-*.sh` with no counterpart
    under `${CLAUDE_PLUGIN_ROOT}/hooks/` (a guard the kit removed) together with its `settings.json` entry, and say
-   which; the doctor reports such a copy as stale. Then `hooks/{pr-check,review-gate,preflight}.mjs` and
-   `scripts/ratchet.mjs` (as `ratchet.mjs`) to `<root>/.github/kit/` and `hooks/kit-{pr-check,review-gate}.yml` to `<root>/.github/workflows/` (`mkdir -p` both).
+   which; the doctor reports such a copy as stale. Then `hooks/{pr-check,review-gate,preflight}.mjs`,
+   `scripts/changelog-watch.mjs` and `scripts/ratchet.mjs` (as `ratchet.mjs`) to `<root>/.github/kit/` and `hooks/kit-{pr-check,review-gate}.yml` to `<root>/.github/workflows/` (`mkdir -p` both).
    Tell the maintainer, word for word: "Require `shopify-app-kit/pr-check` with GitHub Actions as its source (the
    review gate is deprecated). Any session can write its pass marker, and a PR that adds or edits a workflow could
    post the status from Actions, so it binds mistakes and sessions that follow instructions, not a hostile one."
