@@ -97,7 +97,7 @@ describe('--check', () => {
     config(root, { a: { metric: 'lines', glob: 'src/*.txt', max: 6 }, b: { metric: 'files', glob: 'src/**', max: 5, reason: 'two new fixtures' } });
     let r = run(root, '--check', '--base', 'main');
     assert.equal(r.status, 1);
-    assert.match(r.stdout, /raise without a new reason: a 3 -> 6 lines/);
+    assert.match(r.stdout, /FAIL raise: a 3 -> 6 lines; set a new `reason`/);
     assert.match(r.stdout, /raise: b 3 -> 5 files: two new fixtures/);
     config(root, { a: { metric: 'lines', glob: 'src/*.txt', max: 6, reason: 'more fixtures' }, b: { metric: 'files', glob: 'src/**', max: 5, reason: 'two new fixtures' } });
     r = run(root, '--check', '--base', 'main');
@@ -129,5 +129,60 @@ describe('--write', () => {
     const after = JSON.parse(fs.readFileSync(path.join(root, 'ratchets.json'), 'utf8')).ratchets;
     assert.deepEqual(after.slack, { metric: 'lines', glob: 'src/*.txt', max: 3, reason: 'kept' });
     assert.equal(after.over.max, 2);
+  });
+});
+
+describe('review fixes', () => {
+  const base = { a: { metric: 'files', glob: 'src/**', max: 3 }, b: { metric: 'lines', glob: 'src/*.txt', max: 3 } };
+  const commit = (root) => { git(root, 'init', '-q', '-b', 'main'); git(root, 'add', '.'); git(root, 'commit', '-q', '-m', 'base'); };
+
+  test('--base fails a changed definition without a new reason, lists a new id, and fails a removed one that still matches', () => {
+    const root = fixture(base);
+    commit(root);
+    config(root, { a: { metric: 'files', glob: 'src/*.md', max: 1 }, b: base.b, c: { metric: 'files', glob: 'src/**', max: 3 } });
+    const r = run(root, '--check', '--base', 'main');
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /FAIL changed: a definition changed, 3 -> 1 files; set a new `reason`/);
+    assert.match(r.stdout, /new: c 3 files/);
+    config(root, { a: { metric: 'files', glob: 'src/*.md', max: 1, reason: 'narrowed' }, b: base.b });
+    assert.equal(run(root, '--check', '--base', 'main').status, 0);
+    config(root, { a: base.a });
+    const gone = run(root, '--check', '--base', 'main');
+    assert.equal(gone.status, 1);
+    assert.match(gone.stdout, /FAIL removed: b 3 lines \(its glob still matches files\)/);
+  });
+
+  test('--base lets a ceiling go once its glob matches no file', () => {
+    const root = fixture({ a: base.a, gone: { metric: 'files', glob: 'old/**', max: 0 } });
+    commit(root);
+    config(root, { a: base.a });
+    const r = run(root, '--check', '--base', 'main');
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /removed: gone 0 files/);
+  });
+
+  test('always-loaded reads the ratchet glob, CRLF rules and block-scalar descriptions', () => {
+    const root = fixture({ al: { metric: 'always-loaded', glob: '.claude/skills/*/SKILL.md', max: 0 } });
+    put(root, '.claude/skills/x/SKILL.md', '---\nname: x\ndescription: >\n  ab\n  cd\n---\nbody\n');
+    put(root, '.claude/rules/crlf.md', '---\r\npaths:\r\n  - "src/**"\r\n---\r\nloaded?\r\n');
+    config(root, { al: { metric: 'always-loaded', glob: '.claude/skills/*/SKILL.md', max: 5 } });
+    assert.equal(run(root, '--check').status, 0, 'two folded lines are 5 bytes, the scoped CRLF rule is 0');
+    config(root, { al: { metric: 'always-loaded', glob: '.claude/skills/*/SKILL.md', max: 4 } });
+    assert.equal(run(root, '--check').status, 1);
+  });
+
+  test('a bad config fails: empty ratchets, unknown metric or per, a missing glob', () => {
+    for (const [ratchets, re] of [[{}, /ratchets is empty/], [{ x: { metric: 'bits', glob: 'a', max: 1 } }, /unknown metric/], [{ x: { metric: 'files', glob: 'a', per: 'files', max: 1 } }, /per is/], [{ x: { metric: 'lines', max: 1 } }, /needs a glob/]]) {
+      const r = run(fixture(ratchets), '--check');
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, re);
+    }
+  });
+
+  test('--write leaves the kit ratchets.json byte for byte as it is', () => {
+    const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ratchet-')), 'ratchets.json');
+    fs.copyFileSync(path.join(kitRoot, 'ratchets.json'), copy);
+    assert.equal(run(kitRoot, '--write', '--config', copy).status, 0);
+    assert.equal(fs.readFileSync(copy, 'utf8'), read('ratchets.json'));
   });
 });
