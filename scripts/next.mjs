@@ -2,15 +2,18 @@
 // shopify-app-kit v0.23.10
 // next.mjs: what a dispatcher session can start, what waits on the maintainer, and a release range's rework. Reads
 // GitHub through REST only (`gh api`), writes nothing. Zero dependencies; node 20+. Vendored by /shopify-app-kit:sync
-// to .github/kit/next.mjs, beside pr-check.mjs and preflight.mjs, whose issue-section, lane and glob parsing it imports.
+// to .github/kit/next.mjs, beside pr-check.mjs and preflight.mjs, whose issue-section, lane and approval parsing it imports.
 //   node next.mjs [--repo <owner/name>]            ready issues, then every other open issue with its first reason
 //   node next.mjs --owner                          what waits on the maintainer
 //   node next.mjs rework <base>..<head> [--baseline <file.json>]
 // Ready: one lane:* label, an Acceptance criteria section, no open issue under Blocked by, no hold label, no open PR
-// naming it, no Touches glob matching a file an open PR changes, and `preflight.mjs --can <work type>` exits 0. The
-// work type is the issue's `code only`, `agent:*` or `human:*` label, else its Required capabilities field.
+// naming it, no Touches line whose literal prefix (up to its first * or ?) starts a file an open PR changes, and
+// `preflight.mjs --can <work type>` exits 0. The
+// work type is the issue's `code only`, `agent:*` or `human:*` label, else its Required capabilities field; any other
+// value is a reason and never a preflight argument.
 // --owner: `human:*` issues, lane:ui issues with no "Owner has seen it" link, and open lane:guarded or release PRs with
-// no `ok <head sha>` comment pr-check would count (it is pr-check's own predicate); it needs a readable manifest.
+// no `ok <head sha>` comment pr-check would count (it is pr-check's own predicate); a PR whose issue or comments cannot be
+// read, or whose body has other than one closing link, is listed with that reason. It needs a readable manifest.
 // rework: for the PRs merged in the range, review rounds (changes-requested reviews plus kit-review markers that are
 // not a pass), reverts, fix-the-fix PRs (a fix or follow-up title naming another PR of the range), issues reopened
 // inside the range's commit dates,
@@ -24,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const beside = (name) => [path.join(here, name), path.join(here, '..', 'hooks', name)].find((f) => fs.existsSync(f));
-const { section, issueLane, issueLinks, seenLink, globToRegExp, okAt, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
+const { section, issueLane, issueLinks, seenLink, okAt, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
 
 const names = (x) => (x?.labels ?? []).map((l) => (typeof l === 'string' ? l : l?.name));
 const words = (s) => String(s ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\s+/).filter(Boolean).length;
@@ -34,8 +37,8 @@ const ascii = (s) => String(s).replace(/[^\x20-\x7e]/g, ' ');
 const refs = (s, repo) => [...String(s ?? '').matchAll(new RegExp(`(?<![\\w/])#(\\d+)\\b|https://github\\.com/${repo.replace(/[.\\]/g, '\\$&')}/(?:issues|pull)/(\\d+)\\b`, 'g'))].map((m) => Number(m[1] ?? m[2]));
 const workType = (issue) => names(issue).find((n) => n === 'code only' || /^(agent|human):/.test(n)) ?? (section(issue.body, 'Required capabilities').split('\n')[0].trim() || null);
 
-// First reason this open issue cannot start now, or null. data: { repo, issues (open, no PRs), pulls: [{ pull, files
-// (null when the PR changed more than 1,000) }] }; can(workType) is preflight's exit code, null when it cannot run.
+// First reason this open issue cannot start now, or null. data: { repo, issues (open, no PRs), pulls: [{ pull, files, error }]
+// (files null with the error when they could not be read) }; can(workType) is preflight's exit code, null when it cannot run.
 export function reason(issue, { repo, issues, pulls }, can) {
   if (names(issue).some((n) => /^human:/.test(n))) return 'waits on the maintainer (human:* work)';
   if (!issueLane(issue)) return 'no single lane: give it one lane:* label (or a valid Lane field)';
@@ -46,16 +49,16 @@ export function reason(issue, { repo, issues, pulls }, can) {
   if (names(issue).includes('hold')) return 'labelled hold';
   const naming = pulls.find(({ pull }) => refs(pull.body, repo).includes(issue.number) || Number(/^claude\/(\d+)-/.exec(pull.head?.ref ?? '')?.[1]) === issue.number);
   if (naming) return `open PR #${naming.pull.number} names it`;
-  const lines = section(issue.body, 'Touches').split('\n').map((l) => l.replace(/^\s*[-*+]\s+/, '').replace(/`/g, '').trim()).filter(Boolean);
-  if (lines.some((l) => l.length > 200)) return 'a Touches line is over 200 characters; one path glob per line';
-  const globs = lines.map(globToRegExp);
-  for (const { pull, files } of pulls) {
-    if (globs.length && !files) return `cannot check Touches: open PR #${pull.number} changed more than 1,000 files`;
-    const f = (files ?? []).find((x) => globs.some((g) => g.test(x)));
+  // A Touches line matches by its literal prefix, up to the first * or ?; no pattern is built from issue text.
+  const prefixes = section(issue.body, 'Touches').split('\n').map((l) => l.replace(/^\s*[-*+]\s+/, '').replace(/`/g, '').trim()).filter(Boolean).map((l) => l.split(/[*?]/)[0]);
+  for (const { pull, files, error } of pulls) {
+    if (prefixes.length && !files) return `cannot check Touches: the files of open PR #${pull.number} could not be read (${error})`;
+    const f = (files ?? []).find((x) => prefixes.some((pre) => x.startsWith(pre)));
     if (f) return `Touches overlaps ${f}, changed by open PR #${pull.number}`;
   }
   const type = workType(issue);
   if (!type) return 'no work type: add a code only, agent:* or human:* label, or a Required capabilities field';
+  if (!/^(code only|(agent|human):[A-Za-z0-9-]+)$/.test(type)) return 'the work type is not `code only`, `agent:<name>` or `human:<name>`';
   const code = can(type);
   return code === 0 ? null : code === null ? 'preflight.mjs is not beside next.mjs' : `preflight --can "${type}" exits ${code}`;
 }
@@ -68,8 +71,9 @@ export function owner(data, repo, review, comments) {
     if (human) out.push({ kind: 'issue', number: i.number, why: `${human} work` });
     else if (issueLane(i) === 'ui' && !seenLink(i, repo)) out.push({ kind: 'issue', number: i.number, why: 'lane:ui with no "Owner has seen it" link' });
   }
-  for (const { pull, lane } of data.pulls) {
-    if (!pull.draft && ['guarded', 'release'].includes(lane) && !(comments[pull.number] ?? []).some((c) => okAt(review, pull.head.sha, c))) {
+  for (const { pull, lane, problem } of data.pulls) {
+    if (!pull.draft && problem) out.push({ kind: 'PR', number: pull.number, why: problem });
+    else if (!pull.draft && ['guarded', 'release'].includes(lane) && !(comments[pull.number] ?? []).some((c) => okAt(review, pull.head.sha, c))) {
       out.push({ kind: 'PR', number: pull.number, why: `${lane} PR awaiting \`ok ${pull.head.sha.slice(0, 7)}\`` });
     }
   }
@@ -124,7 +128,7 @@ async function main(argv) {
   // Up to 1,000 items; a full last page is an error, not a short list.
   const pages = (p) => { const all = []; for (let n = 1; ; n++) { const b = call(`${p}${p.includes('?') ? '&' : '?'}per_page=100&page=${n}`); all.push(...b); if (b.length < 100) return all; if (n === 10) throw new Error(`${p}: more than 1,000 items`); } };
   const url = (n, kind = 'issues') => `https://github.com/${o.repo}/${kind}/${n}`;
-  const out = (s) => console.log(s.split('\n').map(ascii).join('\n'));
+  const out = (lines) => console.log([lines].flat().map(ascii).join('\n')); // each line cleaned alone, so no text can start a new one
   const softly = (f, fallback) => { try { return f(); } catch (e) { return typeof fallback === 'function' ? fallback(e) : fallback; } };
 
   if (o.range) {
@@ -147,32 +151,37 @@ async function main(argv) {
       const links = issueLinks(pull.body, o.repo);
       if (links.length === 1) softly(() => pages(`/issues/${links[0]}/events`).some((e) => e.event === 'reopened' && e.created_at >= from && e.created_at <= to) && reopened.add(links[0]), null);
     }
-    out([render(rework(prs, reopened.size, o.repo), baseline), ...skipped].join('\n'));
+    out([...render(rework(prs, reopened.size, o.repo), baseline).split('\n'), ...skipped]);
     return 0;
   }
 
   let manifest = {};
   if (o.owner) { try { manifest = JSON.parse(fs.readFileSync('.claude/shopify-app.json', 'utf8')); } catch (e) { console.error(`next: cannot read .claude/shopify-app.json (run from the repository root): ${e.message}`); return 2; } }
   const issues = pages('/issues?state=open').filter((i) => !i.pull_request);
-  const pulls = pages('/pulls?state=open').map((pull) => ({ pull, lane: null, files: softly(() => pages(`/pulls/${pull.number}/files`).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)), null) }));
+  const pulls = pages('/pulls?state=open').map((pull) => ({ pull, lane: null, ...softly(() => ({ files: pages(`/pulls/${pull.number}/files`).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)) }), (e) => ({ files: null, error: e.message })) }));
   const data = { repo: o.repo, issues, pulls };
   if (o.owner) {
     const comments = {}; const promo = manifest.branches?.promotion;
     for (const p of pulls) {
-      const linked = issueLinks(p.pull.body, o.repo); const one = linked.length === 1 ? linked[0] : null;
-      p.lane = promo && p.pull.head.ref === promo.from && p.pull.base.ref === promo.to ? 'release' : issueLane(issues.find((i) => i.number === one) ?? softly(() => (one ? call(`/issues/${one}`) : null), null));
-      if (['guarded', 'release'].includes(p.lane)) comments[p.pull.number] = pages(`/issues/${p.pull.number}/comments`);
+      try {
+        if (promo && p.pull.head.ref === promo.from && p.pull.base.ref === promo.to) p.lane = 'release';
+        else {
+          const linked = issueLinks(p.pull.body, o.repo);
+          if (linked.length !== 1) { p.problem = `${linked.length} closing links in the body; pr-check needs exactly one, so its lane is unknown`; continue; }
+          try { p.lane = issueLane(issues.find((i) => i.number === linked[0]) ?? call(`/issues/${linked[0]}`)); } catch (e) { p.problem = `its issue #${linked[0]} cannot be read (${e.message})`; continue; }
+        }
+        if (['guarded', 'release'].includes(p.lane)) comments[p.pull.number] = pages(`/issues/${p.pull.number}/comments`);
+      } catch (e) { p.problem = `its comments cannot be read (${e.message})`; }
     }
     const waits = owner(data, o.repo, manifest.review ?? {}, comments);
-    out(waits.length ? waits.map((x) => `${x.kind} ${url(x.number, x.kind === 'PR' ? 'pull' : 'issues')}: ${x.why}`).join('\n') : 'nothing waits on the maintainer');
+    out(waits.length ? waits.map((x) => `${x.kind} ${url(x.number, x.kind === 'PR' ? 'pull' : 'issues')}: ${x.why}`) : 'nothing waits on the maintainer');
     return 0;
   }
   const pre = process.env.NEXT_PREFLIGHT ?? beside('preflight.mjs');
   const can = (type) => (pre ? spawnSync(process.execPath, [pre, '--can', type], { encoding: 'utf8' }).status ?? 2 : null);
   const lines = issues.map((i) => ({ i, why: softly(() => reason(i, data, can), (e) => `could not be read: ${e.message}`) }));
   const ready = lines.filter((l) => !l.why);
-  out(ready.length ? ready.map((l) => `ready ${url(l.i.number)} ${l.i.title}`).join('\n') : 'no issue is ready');
-  for (const l of lines.filter((x) => x.why)) out(`not ready ${url(l.i.number)}: ${l.why}`);
+  out([...(ready.length ? ready.map((l) => `ready ${url(l.i.number)} ${l.i.title}`) : ['no issue is ready']), ...lines.filter((x) => x.why).map((l) => `not ready ${url(l.i.number)}: ${l.why}`)]);
   return 0;
 }
 

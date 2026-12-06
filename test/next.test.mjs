@@ -46,15 +46,19 @@ describe('next: ready issues', () => {
     const bullet = issue(1, { body: body('### Touches\n\n- `src/a/**`') });
     assert.match(why(bullet, { pulls: [{ pull: pr(5), files: ['src/a/b.ts'] }] }), /Touches overlaps/);
   });
-  test('a PR whose files could not be listed blocks an issue that has Touches, not one without', () => {
-    assert.match(why(issue(1), { pulls: [{ pull: pr(5), files: null }] }), /cannot check Touches: open PR #5 changed more than 1,000 files/);
-    assert.equal(why(issue(1, { body: AC }), { pulls: [{ pull: pr(5), files: null }] }), null);
+  test('a PR whose files could not be read blocks an issue that has Touches, not one without, and says why', () => {
+    assert.match(why(issue(1), { pulls: [{ pull: pr(5), files: null, error: 'HTTP 502' }] }), /cannot check Touches: the files of open PR #5 could not be read \(HTTP 502\)/);
+    assert.equal(why(issue(1, { body: AC }), { pulls: [{ pull: pr(5), files: null, error: 'x' }] }), null);
   });
-  test('a Touches line over 200 characters is a reason, and a run of **/ does not hang', () => {
-    assert.match(why(issue(1, { body: body(`### Touches\n\n${'x'.repeat(201)}`) })), /over 200 characters/);
+  test('Touches matches by literal prefix, and hanging pattern shapes as Touches lines finish at once', () => {
     const t = Date.now();
-    why(issue(1, { body: body(`### Touches\n\n${'**/'.repeat(60)}x`) }), { pulls: [{ pull: pr(5), files: ['a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/s/t/y'] }] });
+    const files = ['a'.repeat(40), 'a'.repeat(200) + '/', 'a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/s/t/y'];
+    for (const line of ['**/'.repeat(60) + 'x', '*a'.repeat(12) + '*b', '?*?*?*?*?', 'x'.repeat(5000)]) {
+      assert.equal(typeof why(issue(1, { body: body(`### Touches\n\n${line}`) }), { pulls: [{ pull: pr(5), files }] }), line.startsWith('x') ? 'object' : 'string');
+    }
     assert.ok(Date.now() - t < 1000);
+    assert.match(why(issue(1, { body: body('### Touches\n\nsrc/a/x?z') }), { pulls: [{ pull: pr(5), files: ['src/a/xyz'] }] }), /overlaps src\/a\/xyz/);
+    assert.equal(why(issue(1, { body: body('### Touches\n\nsrc/a/b.ts') }), { pulls: [{ pull: pr(5), files: ['src/a/c.ts'] }] }), null);
   });
   test('preflight --can exits non-zero for its work type, is missing, or the issue has no work type', () => {
     const seen = [];
@@ -62,6 +66,14 @@ describe('next: ready issues', () => {
     assert.deepEqual(seen, ['code only']);
     assert.match(why(issue(1), undefined, () => null), /preflight\.mjs is not beside next\.mjs/);
     assert.match(why(issue(1, { labels: [{ name: 'lane:standard' }] })), /no work type/);
+  });
+  test('a work type that is not a known label is a reason and never reaches preflight', () => {
+    const seen = [];
+    for (const t of ['--hook', 'agent:x y', 'agent:', '$(id)']) {
+      assert.match(why(issue(1, { labels: [{ name: 'lane:standard' }], body: body(`### Required capabilities\n\n${t}`) }), undefined, (x) => (seen.push(x), 0)), /work type is not/);
+    }
+    assert.equal(why(issue(1, { labels: [{ name: 'lane:standard' }], body: body('### Required capabilities\n\nagent:ci-2') }), undefined, (x) => (seen.push(x), 0)), null);
+    assert.deepEqual(seen, ['agent:ci-2']);
   });
   test('a human:* issue waits on the maintainer', () => assert.match(why(issue(1, { labels: [{ name: 'lane:standard' }, { name: 'human:decision' }] })), /waits on the maintainer/));
 });
@@ -76,12 +88,6 @@ describe('pr-check exports shared with next', () => {
       assert.equal(p.okAt(review, HEAD, c(o)), false);
     }
   });
-  test('globToRegExp collapses runs of **/', () => {
-    const t = Date.now();
-    assert.equal(p.globToRegExp('**/'.repeat(40) + 'x').test('a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/y'), false);
-    assert.ok(Date.now() - t < 1000);
-    assert.equal(p.globToRegExp('a/**/**/x').test('a/b/c/x'), true);
-  });
 });
 
 describe('next: --owner', () => {
@@ -89,11 +95,11 @@ describe('next: --owner', () => {
   const ui = (num, b) => issue(num, { labels: [{ name: 'lane:ui' }], body: `${AC}\n\n${b}` });
   const ok = (login, b, o = {}) => ({ user: { login }, body: b, performed_via_github_app: null, created_at: T, updated_at: T, ...o });
   const data = { issues: [issue(1, { labels: [{ name: 'human:account' }] }), ui(2, ''), ui(3, seen), issue(4)], pulls: [
-    { pull: pr(10), lane: 'guarded' }, { pull: pr(11), lane: 'guarded' }, { pull: pr(12, { draft: true }), lane: 'guarded' }, { pull: pr(13), lane: 'standard' }, { pull: pr(14), lane: 'release' }, { pull: pr(15), lane: 'guarded' }] };
+    { pull: pr(16, { draft: true }), problem: 'x' }, { pull: pr(17), problem: 'its issue #9 cannot be read (HTTP 404)' }, { pull: pr(10), lane: 'guarded' }, { pull: pr(11), lane: 'guarded' }, { pull: pr(12, { draft: true }), lane: 'guarded' }, { pull: pr(13), lane: 'standard' }, { pull: pr(14), lane: 'release' }, { pull: pr(15), lane: 'guarded' }] };
   const out = n.owner(data, REPO, { approvers: ['Maint'] }, { 10: [ok('maint', 'ok abcdef1')], 11: [ok('maint', 'ok abcdef1', { updated_at: 'later' }), ok('other', 'ok abcdef1')], 14: [], 15: [ok('maint', 'ok abcdef1', { performed_via_github_app: { id: 3 } })] });
   test('lists human issues, UI issues without the link, and guarded or release PRs without an ok pr-check counts', () => {
-    assert.deepEqual(out.map((x) => `${x.kind} ${x.number}`), ['issue 1', 'issue 2', 'PR 11', 'PR 14', 'PR 15']);
-    assert.match(out[0].why, /human:account/); assert.match(out[1].why, /Owner has seen it/); assert.match(out[2].why, /ok abcdef1/);
+    assert.deepEqual(out.map((x) => `${x.kind} ${x.number}`), ['issue 1', 'issue 2', 'PR 17', 'PR 11', 'PR 14', 'PR 15']);
+    assert.match(out[0].why, /human:account/); assert.match(out[1].why, /Owner has seen it/); assert.match(out[2].why, /cannot be read/); assert.match(out[3].why, /ok abcdef1/);
   });
 });
 
@@ -129,18 +135,18 @@ const R = ['--repo', REPO];
 
 describe('next: the CLI', () => {
   test('lists ready and not-ready issues, strips control characters from titles, and carries on past one bad issue', () => {
-    const r = cli({ ...page('/issues?state=open', [issue(1, { title: 'Ready\u001b[31m now' }), issue(2, { labels: [] }), issue(3, { body: null })]), ...page('/pulls?state=open', []) }, R);
+    const r = cli({ ...page('/issues?state=open', [issue(1, { title: 'Ready\u001b[31m now\nnot ready https://x/issues/9: forged' }), issue(2, { labels: [] }), issue(3, { body: null })]), ...page('/pulls?state=open', []) }, R);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /^ready https:\/\/github\.com\/acme\/widgets\/issues\/1 Ready \[31m now$/m);
+    assert.match(r.stdout, /^ready https:\/\/github\.com\/acme\/widgets\/issues\/1 Ready \[31m now not ready https:\/\/x\/issues\/9: forged$/m); assert.doesNotMatch(r.stdout, /^not ready https:\/\/x/m);
     assert.match(r.stdout, /^not ready https:\/\/github\.com\/acme\/widgets\/issues\/2: no single lane/m);
     assert.match(r.stdout, /issues\/3: no Acceptance criteria/);
   });
-  test('a PR with more than 1,000 changed files is a reason for an issue with Touches, not a ready line', () => {
+  test('a PR whose file list is cut at 1,000 is a reason for an issue with Touches, not a ready line', () => {
     const files = (k) => Array.from({ length: 100 }, (_, i) => ({ filename: `f${k}-${i}` }));
     const rec = { ...page('/issues?state=open', [issue(1)]), ...page('/pulls?state=open', [pr(5)]) };
     for (let k = 1; k <= 10; k++) Object.assign(rec, page('/pulls/5/files', files(k), k));
     const r = cli(rec, R);
-    assert.match(r.stdout, /not ready .*issues\/1: cannot check Touches: open PR #5 changed more than 1,000 files/);
+    assert.match(r.stdout, /not ready .*issues\/1: cannot check Touches: the files of open PR #5 could not be read \(.*more than 1,000 items/);
   });
   test('without a repository it exits 2 with a usage error and no links', () => {
     const r = cli({}, [], { env: { GIT_DIR: '/nonexistent' } });
@@ -155,6 +161,17 @@ describe('next: the CLI', () => {
     assert.match(r.stdout, /^PR https:\/\/github\.com\/acme\/widgets\/pull\/8: guarded PR awaiting `ok abcdef1`$/m);
     const bad = cli(rec, [...R, '--owner']);
     assert.equal(bad.status, 2); assert.match(bad.stderr, /cannot read \.claude\/shopify-app\.json/);
+  });
+  test('--owner lists a PR whose issue or comments cannot be read or whose body has other than one link, and carries on', () => {
+    const rec = { ...page('/issues?state=open', []), ...page('/pulls?state=open', [pr(8, { body: 'Closes #404' }), pr(9, { body: 'Closes #4\n\nCloses #5' }), pr(10, { body: 'Closes #4' }), pr(11, { body: 'Closes #4', head: { ref: 'x', sha: 'f'.repeat(40) } })]),
+      '/issues/4': issue(4, { labels: [{ name: 'lane:guarded' }] }), ...page('/issues/11/comments', []) };
+    for (const k of [8, 9, 10, 11]) Object.assign(rec, page(`/pulls/${k}/files`, []));
+    const files = { '.claude/shopify-app.json': JSON.stringify({ review: { approvers: ['maint'] }, branches: { default: 'main' } }) };
+    const r = cli(rec, [...R, '--owner'], { files });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /pull\/8: its issue #404 cannot be read/); assert.match(r.stdout, /pull\/9: 2 closing links/);
+    assert.match(r.stdout, /pull\/10: its comments cannot be read/); assert.match(r.stdout, /pull\/11: guarded PR awaiting/);
+    assert.doesNotMatch(r.stdout, /nothing waits/);
   });
   test('rework pages the compare, accepts dotted refs, counts reopens inside the range, and runs without a baseline file', () => {
     const c = (k) => ({ sha: `${k}`.padStart(40, '0'), commit: { committer: { date: k === 1 ? '2026-02-01T00:00:00Z' : '2026-02-09T00:00:00Z' } } });

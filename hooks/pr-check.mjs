@@ -57,7 +57,7 @@ export const seenLink = (issue, repo) => Number(new RegExp(`${repoUrl(repo)}(?:i
 
 // ** spans directories, * and ? stay in one segment; a plain path also covers what is under it.
 export function globToRegExp(glob) {
-  const g = String(glob).replace(/^\.\//, '').replace(/\/+$/, '').replace(/(?:\*\*\/)+/g, '**/'); // runs of **/ collapse: they backtrack exponentially
+  const g = String(glob).replace(/^\.\//, '').replace(/\/+$/, '');
   const re = g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, (t) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[t]);
   return new RegExp(/[*?]/.test(g) ? `^${re}$` : `^${re}(?:/.*)?$`);
 }
