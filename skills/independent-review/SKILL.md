@@ -1,6 +1,6 @@
 ---
 name: independent-review
-description: Outsider review of a Shopify app PR that the review gate requires when review.independentFor paths change (billing, entitlement, webhooks, app tomls, Prisma, extensions). Runs the full review roster from the diff, the linked issue and the house rules only, adds an efficiency pass and an adversarial pass on the risky files, posts one COMMENT review carrying its receipt, and links it in the PR body's receipt. Use when a PR touching high-risk paths needs its independent review, or when asked to review someone else's PR as an outsider.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. Outsider review of a Shopify app PR that the review gate requires when review.independentFor paths change (billing, entitlement, webhooks, app tomls, Prisma, extensions). Runs the full review roster from the diff, the linked issue and the house rules only, adds an efficiency pass and an adversarial pass on the risky files, posts one COMMENT review carrying its receipt, and links it in the PR body's receipt. Use when a PR touching high-risk paths needs its independent review, or when asked to review someone else's PR as an outsider.
 allowed-tools: Read, Write, Grep, Glob, Bash(git checkout --detach *), Bash(git rev-parse *), Bash(git merge-base *), Bash(git ls-tree *)
 argument-hint: "<PR number>"
 ---

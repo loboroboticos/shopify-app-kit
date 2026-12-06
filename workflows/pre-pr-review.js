@@ -1,6 +1,6 @@
 export const meta = {
   name: 'pre-pr-review',
-  description: 'Run the diff-stage review roster on the current branch in one go and dedupe the findings into one verdict',
+  description: 'Deprecated (deleted in 0.24.0; review.js replaces it): Run the diff-stage review roster on the current branch in one go and dedupe the findings into one verdict',
   whenToUse: 'Use when a branch is about to become a pull request, or a PR is about to be merged or promoted, and you want every diff-stage reviewer (qa-review-*, review-quality, prisma-migration-reviewer, storefront-extension-reviewer) run once with the findings merged, verified and ranked; splice the returned receipt into the PR body (the review skill\'s references/receipt.md). Not for plans: run plan-review on a plan instead. Not a release check: run release-readiness on a promotion range.',
   phases: [
     { title: 'Scope', detail: 'manifest, base branch, diff, PR body or plan file' },

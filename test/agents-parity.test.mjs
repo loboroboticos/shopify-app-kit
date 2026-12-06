@@ -3,6 +3,8 @@
 // The review roster (design-review-*, qa-review-*, and the two stack reviewers) additionally keeps the four
 // section headings, the standing clause, an explicit disallowedTools, and none of the upstream Engine's machinery.
 // The three reviewers the review skill launches keep identical copies of their shared lines (#45, #69).
+// The five specialists workflows/review.js launches pin its default model and carry its finding rules verbatim; every
+// other agent is deprecated or a plan-stage design-review-*, so there is no general reviewer agent (#189).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,7 +22,13 @@ const EDITING_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 const MUST_DISALLOW = ['Write', 'Edit', 'NotebookEdit'];
 
 // Files that must carry an explicit disallowedTools and the shared body shape.
-const ROSTER = /^(design-review-|qa-review-|prisma-migration-reviewer$|storefront-extension-reviewer$)/;
+const ROSTER = /^(design-review-|qa-review-)/;
+const review = fs.readFileSync(path.join(kitRoot, 'workflows', 'review.js'), 'utf8');
+const SPECIALISTS = JSON.parse(review.match(/^const SPECIALISTS = (\[.*\])$/m)[1].replace(/'/g, '"'));
+const DEFAULT_MODEL = review.match(/^const DEFAULT_MODEL = '([a-z0-9.-]+)'/m)[1];
+const RULES = review.match(/^const RULES = `([^`]+)`/m)[1].split('\n');
+const DEPRECATED = ['review-correctness', 'review-quality', 'classifier-reviewer', 'qa-review-divergence-hunter',
+  'qa-review-security-governance', 'qa-review-spec-conformance', 'qa-review-technical-integrity', 'qa-review-usability'];
 const HEADINGS = ['## Mandate', '## How you work', '## What you produce', '## Boundaries'];
 // One stable sentence from the standing clause every roster persona keeps.
 const STANDING_CLAUSE = 'finds nothing because it did not look hard is a failure';
@@ -44,11 +52,19 @@ describe('agents parity', () => {
     const roster = files.map((f) => path.basename(f, '.md')).filter((n) => ROSTER.test(n)).sort();
     assert.deepEqual(roster, [
       'design-review-architecture', 'design-review-feasibility', 'design-review-product-intent', 'design-review-risk-governance',
-      'prisma-migration-reviewer',
       'qa-review-divergence-hunter', 'qa-review-security-governance', 'qa-review-spec-conformance',
       'qa-review-technical-integrity', 'qa-review-usability',
-      'storefront-extension-reviewer',
     ]);
+  });
+  test('the five specialists exist, and every other agent is deprecated or plan-stage: no general reviewer', () => {
+    assert.deepEqual([...SPECIALISTS].sort(), ['prisma-migration-reviewer', 'qa', 'security-reviewer', 'storefront-extension-reviewer', 'ux-reviewer']);
+    for (const f of files) {
+      const name = path.basename(f, '.md');
+      const { fm } = split(fs.readFileSync(path.join(agentsDir, f), 'utf8'));
+      const deprecated = /^Deprecated: /.test(fm.description);
+      assert.equal(deprecated, DEPRECATED.includes(name), `${name}: description starts "Deprecated: " exactly when it is one of the eight replaced`);
+      assert.ok(SPECIALISTS.includes(name) || deprecated || name.startsWith('design-review-'), `${name} is neither a specialist, deprecated, nor plan-stage`);
+    }
   });
   for (const f of files) {
     const name = path.basename(f, '.md');
@@ -74,6 +90,11 @@ describe('agents parity', () => {
         // The legend binds the two that grade [P0]-[P2] (all but review-quality), named so a reformatted bullet cannot
         // switch it off, and any reviewer that comes to grade [P0]; the input contract and verdict line bind all three.
         for (const s of [INPUT_CONTRACT, SHARED[0], ...(name !== 'review-quality' || body.includes('[P0]') ? [SHARED[1]] : [])]) assert.ok(body.replace(/\s+/g, ' ').includes(s), `${name} keeps the shared line "${s.slice(0, 60)}…"`);
+      }
+      if (SPECIALISTS.includes(name)) {
+        assert.equal(fm.model, DEFAULT_MODEL, `${name} pins model ${DEFAULT_MODEL}, the review workflow's default`);
+        assert.ok(disallowsAll, `${name} disallows ${MUST_DISALLOW.join(', ')}`);
+        for (const r of RULES) assert.ok(body.includes(`\n${r}\n`), `${name} carries the finding rule "${r.slice(0, 50)}…"`);
       }
       if (!ROSTER.test(name)) return;
       assert.ok(disallowsAll, `roster agents set disallowedTools including ${MUST_DISALLOW.join(', ')}; found "${fm.disallowedTools ?? ''}"`);

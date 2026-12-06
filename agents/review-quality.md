@@ -1,6 +1,6 @@
 ---
 name: review-quality
-description: Strict, diff-scoped maintainability review of a Shopify app branch (code-judo simplifications, spaghetti growth, file size, layer boundaries, React Router and Prisma conventions), informed by the repo's .claude/shopify-app.json. Use when the review skill launches it, or when asked for a harsh code-quality audit of a Shopify app change.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. Strict, diff-scoped maintainability review of a Shopify app branch (code-judo simplifications, spaghetti growth, file size, layer boundaries, React Router and Prisma conventions), informed by the repo's .claude/shopify-app.json. Use when the review skill launches it, or when asked for a harsh code-quality audit of a Shopify app change.
 tools: Read, Grep, Glob, Bash
 ---
 

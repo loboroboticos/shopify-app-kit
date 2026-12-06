@@ -6,7 +6,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './lib/fs.mjs';
 
-const scripts = Object.fromEntries(['pre-pr-review', 'release-readiness', 'plan-review'].map((n) => [n, read('workflows', `${n}.js`)]));
+const scripts = Object.fromEntries(['pre-pr-review', 'release-readiness', 'plan-review', 'review'].map((n) => [n, read('workflows', `${n}.js`)]));
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
 // The runtime wraps the body in an async function (top-level `return` is allowed); mirror that.
@@ -514,4 +514,77 @@ describe('every agent() call names its model', () => {
       assert.ok(one.calls.some((c) => c.opts.agentType === `shopify-app-kit:${target}`), `${name} launches ${target}`);
     });
   }
+});
+
+// workflows/review.js (#189): one fixture per lane, the marker pr-check parses, evidence-only findings, one verify pass.
+describe('review under a stub runtime', async () => {
+  const { MARKER } = await import('../hooks/pr-check.mjs');
+  const { split } = await import('./lib/frontmatter.mjs');
+  const head = 'c'.repeat(40);
+  const RULES = scripts.review.match(/^const RULES = `([^`]+)`/m)[1];
+  const scope = (changedFiles) => ({ repo: 'acme/widget-app', headSha: head, issue: 9, criteria: '1. Points never go negative.', changedFiles, diff: 'diff --git a/x b/x',
+    paths: { prisma: 'web/prisma', extensions: ['extensions/'], server: ['web/app/shopify.server.ts', 'web/app/routes/webhooks.'] }, guarded: ['web/app/billing/'], houseRules: '' });
+  const f = (level, extra = {}) => ({ level, rule: 'criterion 1', file: 'web/app/points.ts', line: 4, claim: 'goes negative.', evidence: 'redeem(5) on 3 points returns -2', ...extra });
+  const go = async (args, files, outs = {}) => {
+    const calls = []; const logs = [];
+    const agent = async (prompt, opts) => {
+      calls.push({ prompt, opts });
+      assert.ok(typeof opts.model === 'string' && opts.model, `${opts.label} names its model`);
+      if (opts.label === 'scope') return scope(files);
+      return outs[opts.label] ?? { findings: [], deleteOrReuse: 'nothing', notVerifiedOnShopify: 'nothing', fixed: [] };
+    };
+    const parallel = (t) => Promise.all(t.map((x) => Promise.resolve().then(x).catch(() => null)));
+    const out = await load('review')(agent, parallel, null, () => {}, (m) => logs.push(m), { pr: 12, ...args }, null);
+    return { out, calls, logs, launched: calls.filter((c) => c.opts.label !== 'scope').map((c) => c.opts.label).sort() };
+  };
+  const lanes = {
+    trivial: [['web/app/points.ts'], []],
+    standard: [['web/app/points.ts', 'web/prisma/schema.prisma'], ['general']],
+    complex: [['web/app/points.ts', 'web/prisma/migrations/1_x/migration.sql'], ['general', 'prisma-migration-reviewer', 'qa']],
+    ui: [['web/app/routes/app.points.tsx', 'extensions/block/x.liquid'], ['general', 'qa', 'storefront-extension-reviewer', 'ux-reviewer']],
+    guarded: [['web/app/billing/charge.ts', 'web/app/routes/webhooks.orders.ts'], ['general', 'independent', 'security-reviewer']],
+  };
+  for (const [lane, [files, want]] of Object.entries(lanes)) {
+    test(`lane ${lane} runs ${want.join(', ') || 'nothing'}`, async () => {
+      const { out, calls, launched } = await go({ lane, screenshots: ['shots/390.png', 'shots/1280.png'], models: { default: 'opus', mechanical: 'haiku', qa: 'sonnet' } }, files);
+      assert.deepEqual(launched, want);
+      if (lane === 'trivial') return assert.deepEqual([calls.length, out.result, out.comment], [0, 'pass', null]);
+      for (const c of calls) assert.equal(c.opts.model, c.opts.label === 'scope' ? 'haiku' : c.opts.label === 'qa' ? 'sonnet' : 'opus', `${c.opts.label} model from review.models`);
+      assert.equal(calls.find((c) => c.opts.label === 'general').opts.agentType, undefined, 'the general review is a plain prompt');
+      for (const c of calls.filter((x) => x.opts.label !== 'scope')) assert.ok(c.prompt.includes(RULES), `${c.opts.label} carries the finding rules`);
+      assert.match(calls[0].prompt, /application\/vnd\.github\.diff/);
+      assert.match(calls[0].prompt, /Never check out/);
+      const m = MARKER.exec(out.comment.split('\n')[0]);
+      assert.deepEqual([m?.[1], m?.[2], out.result], [head, 'pass', 'pass']);
+      assert.match(out.comment, /\nNot verified on Shopify: /);
+    });
+  }
+
+  test('a finding without evidence is rejected; an evidenced one blocks with verdict fix', async () => {
+    const { out } = await go({ lane: 'standard' }, ['web/app/points.ts'], { general: { findings: [f('Blocks merge'), f('Blocks merge', { evidence: '' }), f('Note', { rule: '' })], deleteOrReuse: 'clamp() exists in utils', notVerifiedOnShopify: 'nothing' } });
+    assert.deepEqual([out.result, out.findings.length, out.rejected.length], ['fix', 1, 2]);
+    assert.match(out.comment.split('\n')[0], /verdict=fix open=1 -->$/);
+    assert.match(out.comment, /Blocks merge\n- `web\/app\/points\.ts:4` criterion 1: goes negative\. Evidence: redeem\(5\)/);
+    assert.match(out.comment, /Could have been deleted or reused: general: clamp\(\) exists in utils/);
+  });
+
+  test('round 2 verifies once and never downgrades; open findings end in stop: escalate; a third round is refused', async () => {
+    const earlier = [f('Blocks merge'), f('Note', { line: 9 })];
+    const base = { lane: 'complex', round: 2, findings: earlier, reviewedSha: 'b'.repeat(40) };
+    const fixed = await go(base, ['web/app/points.ts'], { verify: { findings: [], fixed: [{ n: 1, evidence: 'redeem(5) on 3 points now throws' }, { n: 2, evidence: '' }], deleteOrReuse: '', notVerifiedOnShopify: 'nothing' } });
+    assert.deepEqual(fixed.launched, ['verify']);
+    assert.match(fixed.calls[0].prompt, /compare\/b{40}\.\.\.<headSha>/);
+    assert.deepEqual([fixed.out.result, fixed.out.findings.map((x) => x.level)], ['pass', ['Note']], 'the note without fix evidence stays');
+    const open = await go(base, ['web/app/points.ts'], { verify: { findings: [], fixed: [{ n: 1, evidence: '' }], deleteOrReuse: '', notVerifiedOnShopify: '' } });
+    assert.equal(open.out.result, 'stop: escalate');
+    assert.match(open.out.comment.split('\n')[0], new RegExp(`sha=${head} mode=complex-verify verdict=stop open=1`));
+    const third = await go({ lane: 'complex', round: 3 }, ['web/app/points.ts']);
+    assert.deepEqual([third.calls.length, third.out.result, third.out.comment], [0, 'stop: escalate', null]);
+  });
+
+  test('it posts nothing and writes no review; what it replaces is deprecated', () => {
+    assert.doesNotMatch(scripts.review, /-X POST|--method POST|\/reviews|gh pr |git checkout|git switch/);
+    for (const n of ['pre-pr-review', 'release-readiness', 'plan-review']) assert.match(scripts[n], /^ {2}description: 'Deprecated /m, n);
+    for (const n of ['review', 'independent-review']) assert.match(split(read('skills', n, 'SKILL.md')).fm.description, /^Deprecated: /, n);
+  });
 });

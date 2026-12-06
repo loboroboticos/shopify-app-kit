@@ -1,6 +1,6 @@
 ---
 name: qa-review-usability
-description: After a change is built, checks whether it actually works well for the people who use it — the merchant in the admin, the shopper on the storefront, the operator running the app — is it useful, easy to follow, reachable for everyone, and forgiving when something goes wrong, on the diff against the manifest's default branch. Reports findings; the operator decides. Use when a branch or PR is about to be opened or merged and you want the result that meets every requirement yet is confusing or unpleasant to use caught before it lands.
+description: Deprecated: replaced by the review workflow (workflows/review.js); deleted in 0.24.0. After a change is built, checks whether it actually works well for the people who use it — the merchant in the admin, the shopper on the storefront, the operator running the app — is it useful, easy to follow, reachable for everyone, and forgiving when something goes wrong, on the diff against the manifest's default branch. Reports findings; the operator decides. Use when a branch or PR is about to be opened or merged and you want the result that meets every requirement yet is confusing or unpleasant to use caught before it lands.
 effort: high
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit

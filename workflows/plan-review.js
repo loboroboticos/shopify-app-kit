@@ -1,6 +1,6 @@
 export const meta = {
   name: 'plan-review',
-  description: 'Run the four plan-stage design reviewers on a plan file, PR body or issue and merge the findings into one verdict',
+  description: 'Deprecated (deleted in 0.24.0; review.js replaces it): Run the four plan-stage design reviewers on a plan file, PR body or issue and merge the findings into one verdict',
   whenToUse: 'Use when a plan file, ADR, PR description or issue describes a change that has not been built yet and you want it challenged before code exists: the four design-review-* agents (architecture, feasibility, product-intent, risk-governance) run once in parallel, the findings are merged, verified and ranked, and the result is a verdict (sound | revise | rethink) plus the decisions the plan should record as ADRs. Not for a diff: run pre-pr-review on a built change.',
   phases: [
     { title: 'Scope', detail: 'the plan text, the manifest facts it touches, the ADR directory' },

@@ -1,8 +1,8 @@
 {
   "$comment": "The kit's size ceilings, in lines as wc -l counts them: per top-level directory, per named file, and per file class. test/budget.test.mjs fails when anything exceeds its ceiling. A ceiling may be lowered in any PR; raising one sets raisedIn to that version and that version's CHANGELOG section explains it under a `### Budget` line.",
-  "raisedIn": "0.23.5",
+  "raisedIn": "0.23.6",
   "dirs": {
-    "agents": 760,
+    "agents": 800,
     "docs": 190,
     "hooks": 2811,
     "lessons": 45,
@@ -11,8 +11,8 @@
     "scripts": 70,
     "skills": 3300,
     "templates": 1517,
-    "test": 4710,
-    "workflows": 1090
+    "test": 4810,
+    "workflows": 1310
   },
   "files": {
     "README.md": 405,

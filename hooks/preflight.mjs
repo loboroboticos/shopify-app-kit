@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.5
+// shopify-app-kit v0.23.6
 // preflight.mjs: probes what this surface (a session or CI) can actually run, from the manifest's `preflight` section,
 // before a task finds a blocker halfway. Vendored by /shopify-app-kit:sync to .github/kit/preflight.mjs; registered
 // as a SessionStart hook (the consumer's settings, and the plugin's with --parent-only) and run as one CI step.
