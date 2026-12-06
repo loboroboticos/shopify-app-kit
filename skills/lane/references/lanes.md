@@ -17,7 +17,7 @@ Add this paragraph only to a leg that opens the pull request:
 
 > Open one draft pull request against the default branch, its body from `.github/pull_request_template.md` under the
 > writing skill's caps, with `Closes #<n>` for each issue whose Done when is "merged to beta" and `Part of #<n>` for
-> one that is not (a batch: one `Closes #<n>` line per issue).
+> one that is not (in a batch every issue is "merged to beta": one `Closes #<n>` line each).
 
 ## Legs per lane
 
@@ -36,8 +36,9 @@ Add this paragraph only to a leg that opens the pull request:
   the issue one comment linking each by its `https://github.com/<owner>/<repo>/blob/...` URL, which opens on a phone,
   with the exact strings word for word. It ends when the comment is posted. Open each picture and check it against the
   criteria and the strings; send back what is wrong. Then ask the maintainer, in your report, for a comment on that
-  issue whose first word is `yes`; put its link in the issue's "Owner has seen it" field. Leg 2, after that, opens the
-  pull request: push the code, open the draft. Pass the picture links to the review as `screenshots`.
+  issue whose first word is `yes`, from a `review.approvers` login (pr-check counts no other); put its link in the
+  issue's "Owner has seen it" field. Leg 2, after that, opens the pull request: push the code, open the draft. Pass
+  the picture links to the review as `screenshots`.
 - guarded: one leg, which opens the pull request, as trivial. The review runs with lane guarded, which adds the
   independent pass (the security reviewer also runs on complex and ui when server files change). After it passes,
   start the cold session; only when both pass at one head is it ready, and you ask the maintainer to comment
