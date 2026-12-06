@@ -1,7 +1,7 @@
 // Every skills/*/SKILL.md: frontmatter keys are Claude Code skill fields, name matches its directory,
 // description is short and says when to use it. A skill may carry a references/ directory of plain markdown
 // (progressive disclosure): every reference file is linked from its SKILL.md, has no frontmatter, ends with a
-// `Sources:` line naming only the neutral lesson sources. The SKILL.md length cap is test/budget.json's classes.skill.
+// `Sources:` line naming only the neutral lesson sources. The SKILL.md length cap is ratchets.json's class/skill.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

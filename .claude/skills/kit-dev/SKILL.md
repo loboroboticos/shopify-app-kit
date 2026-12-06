@@ -14,7 +14,7 @@ private ones matched by hash, so they never appear in the kit either). Fixtures 
 
 The kit grows by subtraction pressure and a pull loop: one source of truth per fact, kept honest by a test or a
 generator and never copied into prose; an addition names the consumer evidence that pulled it; removal is a
-procedure, not an accident. `test/budget.json` caps every directory and file class and only ratchets down.
+procedure, not an accident. `ratchets.json` caps every directory, file and file class, and `scripts/ratchet.mjs` only lets it ratchet down.
 
 ## Layout
 

@@ -10,7 +10,8 @@ and never ships to a consumer, which is why it is not a root `CLAUDE.md` (the pl
 - One source of truth per fact, kept honest by a test or a generator; never a second copy in prose.
 - An addition names the consumer evidence that pulled it. A feature nobody asked for stays out.
 - Removal is a first-class procedure (deprecate in one minor, delete in the next); the size budget in
-  `test/budget.json` only ratchets down.
+  `ratchets.json` only ratchets down: `scripts/ratchet.mjs --check` fails over a ceiling or over 2% under it,
+  `--write` lowers it, and a raise needs a `reason`.
 
 ## Private names never land here
 
