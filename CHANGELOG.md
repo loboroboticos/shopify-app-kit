@@ -19,10 +19,36 @@ consumer's test-only PR waited for a typed `ok`, and any old comment of the main
 
 ### Budget
 
-- `file/hooks/pr-check.mjs` 198 to 226 and `dir/hooks` 2873 to 2901 hold the three rules; `dir/test` 5274 to 5400,
-  `dir/schemas` 324 to 329, `dir/skills` 3294 to 3295 and this file 988 to 1007 hold their tests, the schema key, the
+- `file/hooks/pr-check.mjs` 198 to 226 and `dir/hooks` 2873 to 2901 hold the three rules; `dir/test` 5803 to 5929,
+  `dir/schemas` 324 to 329, `dir/skills` 3475 to 3476 and this file 1014 to 1033 hold their tests, the schema key, the
   batch line and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/208,
   https://github.com/loboroboticos/shopify-app-kit/issues/213, https://github.com/loboroboticos/shopify-app-kit/issues/218).
+
+## 0.23.12
+
+`scripts/changelog-watch.mjs` reads `https://shopify.dev/changelog/feed.xml` and opens one `platform` issue per run
+listing the posts of the last 8 days in "Action Required" or "Deprecation announcement", or whose title holds required,
+deprecat*, removed, removal, sunset or must, that no issue cites yet: one line per post with its date, cleaned title,
+URL and the files that cite it. Post text is never copied; a feed with no item exits 1. It needs `issues: write` and `contents: read`,
+and sync vendors it to `.github/kit/changelog-watch.mjs`. Evidence: a consumer audit found 16 days from a Shopify post
+to an issue, and a missed deadline.
+
+### Budget
+
+- `scripts/`, `test/` and this file grow by the script, its tests and saved feed, and this section (issue 196).
+
+## 0.23.11
+
+`skills/admin-ux` holds 23 yes/no checks for Built for Shopify 4.1 to 4.3, each answerable from a 390 px and a
+desktop screenshot and carrying its quote, URL, date read and `Reopen if:` line; `ux-reviewer` preloads the skill instead of
+restating UX rules, and `storefront-extension-reviewer` points to them. `test/skills-parity.test.mjs` fails a check
+missing any of the four source parts. Evidence: a consumer audit of 85 screen states found states with no main
+button and pages that scroll sideways on a phone.
+
+### Budget
+
+- Raised `dir/skills`, `dir/test`, `file/CHANGELOG.md` and `always-loaded` to the new measure for the admin-ux skill
+  (https://github.com/loboroboticos/shopify-app-kit/issues/195).
 
 ## 0.23.10
 
