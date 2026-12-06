@@ -18,6 +18,20 @@ button and pages that scroll sideways on a phone.
 - Raised `dir/skills`, `dir/test`, `file/CHANGELOG.md` and `always-loaded` to the new measure for the admin-ux skill
   (https://github.com/loboroboticos/shopify-app-kit/issues/195).
 
+## 0.23.9
+
+`templates/.claude/settings.json` denies `prisma migrate reset`, `--accept-data-loss`, `--force-reset`, `prisma db
+execute` and `shopify app deploy`, `release` and `config use` by permission rule, which holds before any hook runs and
+behind `npx` and `pnpm exec`; sync adds `gh workflow run` and the REST dispatch path for each
+`deploy.protectedWorkflows` entry. `templates/setup-script.sh` is the environment setup script: `npm ci
+--ignore-scripts` (or pnpm) per existing `packageManagers` directory, then the kit at `v<kit.version>`; sync prints it
+for approval. Evidence: a consumer audit found the shell guards bypassed in three releases and the plugin missing from
+fresh containers.
+
+### Budget
+
+- `templates/` +64 lines, `test/` +61 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
+
 ## 0.23.8
 
 `scripts/ratchet.mjs` holds every size ceiling in `ratchets.json` and replaces `test/budget.json` and

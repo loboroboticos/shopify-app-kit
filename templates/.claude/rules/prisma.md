@@ -19,7 +19,7 @@ paths:
 - All tenant-scoped access goes through the transaction wrapper (`withTenant`) that runs `SET LOCAL`; the raw
   client is not exported, and the import guard rejects it outside the sanctioned files.
 - Never `prisma db push` or `migrate reset` where a shared or production database is reachable (`guard-migrations`
-  blocks `migrate reset`, `db push --force-reset` / `--accept-data-loss` and a `db execute` that drops or truncates).
+  and the `permissions.deny` rules refuse `migrate reset`, `--force-reset`, `--accept-data-loss` and every `prisma db execute`).
   `scripts/assert-dev-db.mjs`, first in the dev command, refuses unless `DEV_DATABASE_FINGERPRINT` pins `DATABASE_URL`.
 - CI applies every migration from an empty database and runs `migrate diff --exit-code`; a schema edit ships with
   its migration in the same PR, and a generated migration is never edited in place.

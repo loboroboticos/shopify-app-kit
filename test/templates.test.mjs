@@ -144,6 +144,66 @@ describe('templates/', () => {
     assert.ok(start.includes('node "$CLAUDE_PROJECT_DIR/.github/kit/preflight.mjs" --hook'), 'preflight runs at SessionStart from the vendored copy');
   });
 
+  test('settings.json denies the destructive commands by permission rule, directly and behind a runner', () => {
+    const deny = JSON.parse(read('.claude/settings.json')).permissions.deny;
+    const wanted = ['prisma migrate reset', '--accept-data-loss', '--force-reset', 'prisma db execute', 'shopify app deploy', 'shopify app release', 'shopify app config use'];
+    assert.deepEqual(deny, wanted.map((w) => `Bash(*${w}*)`));
+    // A rule is `Bash(*x*)`: `*` leads, so `npx x`, `pnpm exec x` and `cd d && x` match as `x` does.
+    const matches = (rule, cmd) => new RegExp(`^${rule.slice(5, -1).split('*').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(cmd);
+    for (const w of wanted) for (const cmd of [`${w}`, `npx ${w} --x`, `pnpm exec ${w}`, `cd app && ${w}`]) assert.ok(deny.some((r) => matches(r, cmd)), cmd);
+    assert.ok(!deny.some((r) => matches(r, 'npx prisma migrate status')) && !deny.some((r) => matches(r, 'shopify app dev')));
+    assert.match(read('.claude/settings.json'), /deploy\.protectedWorkflows/, 'the header says sync fills the workflow rules');
+    const sync = fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8');
+    assert.match(sync, /gh workflow run\*<w>\*/);
+    assert.match(sync, /actions\/workflows\/<base>\/dispatches/, 'the REST rule uses the base file name');
+    assert.match(sync, /not already there \(keep every existing entry\)/);
+    // The deny rules also refuse a command that only mentions a phrase, so no code (fenced block or inline span,
+    // wrapped or not, whitespace collapsed) of the sync skill may hold one.
+    const codeOf = (md) => [...md.matchAll(/```[\s\S]*?```|`[^`]+`/g)].map((m) => m[0].replace(/\s+/g, ' '));
+    const wrapped = ['`npx prisma migrate\n   reset`', '```\nshopify app deploy\n```'];
+    for (const w of wanted.slice(0, 1).concat('shopify app deploy')) assert.ok(codeOf(wrapped.join('\n')).some((s) => s.includes(w)), `the scan sees a wrapped or fenced "${w}"`);
+    for (const w of wanted) assert.deepEqual(codeOf(sync).filter((s) => s.includes(w)), [], `sync skill step 6 must build "${w}" from parts`);
+    assert.match(sync, /`<base>` is the name without its directory; a display name or id gets only the first rule/);
+    assert.match(read('README.md'), /refuse any command whose text holds a denied phrase/);
+    assert.match(sync, /setup-script\.sh/);
+  });
+
+  test('setup-script.sh installs each packageManagers directory without scripts, skips absent ones, then installs the pinned kit', () => {
+    const text = read('setup-script.sh');
+    assert.match(text, /npm ci --ignore-scripts/);
+    assert.match(text, /pnpm install --frozen-lockfile --ignore-scripts/);
+    assert.match(text, /\[ -d "\$a" \] \|\| \{ echo "setup: \$a is absent/);
+    assert.match(text, /plugin marketplace add "loboroboticos\/shopify-app-kit#v\$kit"/);
+    assert.match(text, /plugin install -y shopify-app-kit@shopify-app-kit/);
+    assert.match(text, /exit 0\s*$/, 'a failed install never fails the build');
+    // Run it against a scratch checkout with stub npm, pnpm and claude on PATH.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-'));
+    const bin = path.join(dir, 'bin');
+    fs.mkdirSync(bin);
+    const log = path.join(dir, 'calls.log');
+    for (const n of ['npm', 'pnpm', 'claude']) fs.writeFileSync(path.join(bin, n), `#!/usr/bin/env bash\necho "$(basename "$0") $PWD $*" >> "${log}"\n`, { mode: 0o755 });
+    const repo = path.join(dir, 'repo');
+    fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });
+    fs.mkdirSync(path.join(repo, 'web'));
+    fs.writeFileSync(path.join(repo, '.claude', 'shopify-app.json'), JSON.stringify({ kit: { version: '9.8.7' }, packageManagers: { '.': 'npm', web: 'pnpm', gone: 'npm' } }));
+    const r = spawnSync('bash', [path.join(templatesDir, 'setup-script.sh')], { cwd: repo, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(r.status, 0, r.stderr);
+    const calls = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => l.replace(dir, ''));
+    assert.deepEqual(calls, [
+      'npm /repo ci --ignore-scripts',
+      'pnpm /repo/web install --frozen-lockfile --ignore-scripts',
+      'claude /repo plugin marketplace add loboroboticos/shopify-app-kit#v9.8.7',
+      'claude /repo plugin install -y shopify-app-kit@shopify-app-kit',
+    ]);
+    assert.match(r.stdout, /setup: gone is absent, skipped/);
+    // No checkout: one line, no stack trace, exit 0.
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-empty-'));
+    const n = spawnSync('bash', [path.join(templatesDir, 'setup-script.sh')], { cwd: empty, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(n.status, 0);
+    assert.equal(n.stdout.trim(), 'setup: no checkout with .claude/shopify-app.json found; nothing installed');
+    assert.equal(n.stderr, '');
+  });
+
   test('YAML templates pass the structural check before and after substitution', () => {
     const yaml = files.filter((x) => /\.ya?ml$/.test(x));
     assert.ok(yaml.length >= 5, 'yaml templates present');
