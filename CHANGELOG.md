@@ -5,6 +5,19 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.12
+
+`scripts/changelog-watch.mjs` reads `https://shopify.dev/changelog/feed.xml` and opens one `platform` issue per run
+listing the posts of the last 8 days in "Action Required" or "Deprecation announcement", or whose title holds required,
+deprecat*, removed, removal, sunset or must, that no issue cites yet: one line per post with its date, cleaned title,
+URL and the files that cite it. Post text is never copied; a feed with no item exits 1. It needs `issues: write` and `contents: read`,
+and sync vendors it to `.github/kit/changelog-watch.mjs`. Evidence: a consumer audit found 16 days from a Shopify post
+to an issue, and a missed deadline.
+
+### Budget
+
+- `scripts/`, `test/` and this file grow by the script, its tests and saved feed, and this section (issue 196).
+
 ## 0.23.11
 
 `skills/admin-ux` holds 23 yes/no checks for Built for Shopify 4.1 to 4.3, each answerable from a 390 px and a

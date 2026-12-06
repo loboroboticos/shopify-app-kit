@@ -1,0 +1,208 @@
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <title>Recent changes to Shopify's platform</title>
+    <link>https://shopify.dev/changelog</link>
+    <description>Shopify's developer changelog documents all changes to Shopify's platform. Find the latest news and learn about new platform opportunities.</description>
+    <language>en-us</language>
+    <ttl>40</ttl>
+    <pubDate>Sat, 05 Dec 2026 20:00:00 +0000</pubDate>
+    <lastBuildDate>Sat, 05 Dec 2026 20:00:00 +0000</lastBuildDate>
+    <category>Changelog</category>
+    <atom:link rel="self" type="application/rss+xml" href="https://shopify.dev/changelog/feed.xml"/>
+  <item>
+    <title>Transfer custom apps to merchant organizations</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Sat, 05 Dec 2026 20:00:00 +0000</pubDate>
+    <atom:published>2026-12-05T20:00:00.000Z</atom:published>
+    <atom:updated>2026-12-05T20:00:00.000Z</atom:updated>
+    <category>Dev Dashboard</category>
+    <category>New</category>
+    <link>https://shopify.dev/changelog/transfer-custom-apps-to-merchant-organizations</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/transfer-custom-apps-to-merchant-organizations</guid>
+  </item>
+  <item>
+    <title>First sign-in form redirect and return_to parameter for customer accounts</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Fri, 04 Dec 2026 20:00:00 +0000</pubDate>
+    <atom:published>2026-12-04T20:00:00.000Z</atom:published>
+    <atom:updated>2026-12-04T20:00:00.000Z</atom:updated>
+    <category>API</category>
+    <category>New</category>
+    <category>Customer Accounts</category>
+    <link>https://shopify.dev/changelog/first-sign-in-form-redirect-and-return_to-parameter-for-customer-accounts</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/first-sign-in-form-redirect-and-return_to-parameter-for-customer-accounts</guid>
+  </item>
+  <item>
+    <title>`allowed_sources` now supports bucket paths for shared storage hosts</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Fri, 04 Dec 2026 19:00:00 +0000</pubDate>
+    <atom:published>2026-12-04T19:00:00.000Z</atom:published>
+    <atom:updated>2026-12-04T19:00:00.000Z</atom:updated>
+    <category>Platform</category>
+    <category>New</category>
+    <link>https://shopify.dev/changelog/allowed_sources-now-supports-bucket-paths-for-shared-storage-hosts</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/allowed_sources-now-supports-bucket-paths-for-shared-storage-hosts</guid>
+  </item>
+  <item>
+    <title>Catalog API returns shipping prices and delivery dates</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Fri, 04 Dec 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-12-04T17:00:00.000Z</atom:published>
+    <atom:updated>2026-12-04T18:41:31.000Z</atom:updated>
+    <category>Catalog</category>
+    <category>New</category>
+    <link>https://shopify.dev/changelog/catalog-api-returns-shipping-prices-and-delivery</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/catalog-api-returns-shipping-prices-and-delivery</guid>
+  </item>
+  <item>
+    <title>Timestamp filters match whole seconds</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Fri, 04 Dec 2026 13:00:00 +0000</pubDate>
+    <atom:published>2026-12-04T13:00:00.000Z</atom:published>
+    <atom:updated>2026-12-04T13:00:00.000Z</atom:updated>
+    <category>API</category>
+    <category>Update</category>
+    <category>GraphQL Admin API</category>
+    <category>2027-01</category>
+    <link>https://shopify.dev/changelog/timestamp-whole-seconds</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/timestamp-whole-seconds</guid>
+  </item>
+  <item>
+    <title>App security updates: New protections on the way</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Thu, 03 Dec 2026 21:15:00 +0000</pubDate>
+    <atom:published>2026-12-03T21:15:00.000Z</atom:published>
+    <atom:updated>2026-12-03T21:17:24.000Z</atom:updated>
+    <category>Action Required</category>
+    <category>Platform</category>
+    <category>Update</category>
+    <link>https://shopify.dev/changelog/app-security-updates-new-protections-on-the-way</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/app-security-updates-new-protections-on-the-way</guid>
+  </item>
+  <item>
+    <title>Edit manual order-level discounts during an order edit</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Thu, 03 Dec 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-12-03T17:00:00.000Z</atom:published>
+    <atom:updated>2026-12-03T17:00:00.000Z</atom:updated>
+    <category>API</category>
+    <category>New</category>
+    <category>GraphQL Admin API</category>
+    <category>2027-01</category>
+    <link>https://shopify.dev/changelog/edit-manual-order-level-discounts-during-an-order-edit</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/edit-manual-order-level-discounts-during-an-order-edit</guid>
+  </item>
+  <item>
+    <title>`allowed_sources` now supports secure WebSocket connections</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Thu, 03 Dec 2026 13:00:00 +0000</pubDate>
+    <atom:published>2026-12-03T13:00:00.000Z</atom:published>
+    <atom:updated>2026-12-03T13:00:00.000Z</atom:updated>
+    <category>Platform</category>
+    <category>New</category>
+    <link>https://shopify.dev/changelog/allowed_sources-now-accepts-wss-origins-for-websockets</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/allowed_sources-now-accepts-wss-origins-for-websockets</guid>
+  </item>
+  <item>
+    <title>Access app logs in Shopify CLI</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Wed, 02 Dec 2026 22:00:00 +0000</pubDate>
+    <atom:published>2026-12-02T22:00:00.000Z</atom:published>
+    <atom:updated>2026-12-02T22:00:00.000Z</atom:updated>
+    <category>Shopify CLI</category>
+    <category>New</category>
+    <link>https://shopify.dev/changelog/query-your-app-s-logs-in-shopify-cli-with-shopify-app-logs</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/query-your-app-s-logs-in-shopify-cli-with-shopify-app-logs</guid>
+  </item>
+  <item>
+    <title> `marketUpdate` now honours `enabled: false` for condition-backed markets for every API version</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Wed, 02 Dec 2026 19:40:00 +0000</pubDate>
+    <atom:published>2026-12-02T19:40:00.000Z</atom:published>
+    <atom:updated>2026-12-02T19:40:00.000Z</atom:updated>
+    <category>Action Required</category>
+    <category>API</category>
+    <category>Breaking API Change</category>
+    <link>https://shopify.dev/changelog/marketupdate-now-honours-enabled-false-for-condition-backed-markets</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/marketupdate-now-honours-enabled-false-for-condition-backed-markets</guid>
+  </item>
+  <item>
+    <title>Storefront API cart delivery groups now include pickup</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Wed, 02 Dec 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-12-02T17:00:00.000Z</atom:published>
+    <atom:updated>2026-12-02T17:00:00.000Z</atom:updated>
+    <category>Action Required</category>
+    <category>API</category>
+    <category>Update</category>
+    <category>Functions</category>
+    <category>Storefront API</category>
+    <link>https://shopify.dev/changelog/cart-delivery-groups-can-include-a-pickup-group</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/cart-delivery-groups-can-include-a-pickup-group</guid>
+  </item>
+  <item>
+    <title>Shop update webhooks now include market-driven shipping status</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Wed, 02 Dec 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-12-02T17:00:00.000Z</atom:published>
+    <atom:updated>2026-12-02T17:00:00.000Z</atom:updated>
+    <category>API</category>
+    <category>Update</category>
+    <category>Events &amp; webhooks</category>
+    <category>2027-01</category>
+    <link>https://shopify.dev/changelog/shop-update-webhooks-now-include-market-driven-shipping-status</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/shop-update-webhooks-now-include-market-driven-shipping-status</guid>
+  </item>
+  <item>
+    <title>`displayName` no longer exposes unapproved email or phone</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Tue, 01 Dec 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-12-01T17:00:00.000Z</atom:published>
+    <atom:updated>2026-12-01T17:00:00.000Z</atom:updated>
+    <category>Action Required</category>
+    <category>API</category>
+    <category>Update</category>
+    <category>Customer Account API</category>
+    <category>GraphQL Admin API</category>
+    <link>https://shopify.dev/changelog/displayname-no-longer-exposes-unapproved-email-or-phone</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/displayname-no-longer-exposes-unapproved-email-or-phone</guid>
+  </item>
+  <item>
+    <title>Theme-edit changes in the Rollouts API</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Sat, 28 Nov 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-11-28T17:00:00.000Z</atom:published>
+    <atom:updated>2026-12-03T18:51:17.000Z</atom:updated>
+    <category>API</category>
+    <category>New</category>
+    <category>GraphQL Admin API</category>
+    <link>https://shopify.dev/changelog/theme-edit-changes-in-the-rollouts-api</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/theme-edit-changes-in-the-rollouts-api</guid>
+  </item>
+  <item>
+    <title>Storefront API 2027-01: ask `storeAvailability` for physical storefronts with `physicalStorefront: true`</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Fri, 27 Nov 2026 17:00:00 +0000</pubDate>
+    <atom:published>2026-11-27T17:00:00.000Z</atom:published>
+    <atom:updated>2026-11-27T17:00:00.000Z</atom:updated>
+    <category>API</category>
+    <category>Update</category>
+    <category>Storefront API</category>
+    <category>2027-01</category>
+    <link>https://shopify.dev/changelog/storefront-api-2027-01-ask-storeavailability-for-physical-storefronts-with-physicalstorefront-true</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/storefront-api-2027-01-ask-storeavailability-for-physical-storefronts-with-physicalstorefront-true</guid>
+  </item>
+  <item>
+    <title>Removal of support for the &quot;Sell from all locations&quot; fulfillable inventory setting</title>
+    <description><![CDATA[ <p>trimmed</p> ]]></description>
+    <pubDate>Fri, 01 Aug 2025 18:00:00 +0000</pubDate>
+    <atom:published>2025-08-01T18:00:00.000Z</atom:published>
+    <atom:updated>2025-08-04T15:17:54.000Z</atom:updated>
+    <category>Platform</category>
+    <category>Update</category>
+    <category>GraphQL Admin API</category>
+    <link>https://shopify.dev/changelog/removal-of-support-for-sell-from-all-locations-fulfillable-inventory-setting</link>
+    <guid isPermaLink="true">https://shopify.dev/changelog/removal-of-support-for-sell-from-all-locations-fulfillable-inventory-setting</guid>
+  </item>
+  </channel>
+</rss>

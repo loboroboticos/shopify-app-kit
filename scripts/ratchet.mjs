@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.11
+// shopify-app-kit v0.23.12
 // ratchet.mjs: holds every size ceiling in ratchets.json and lowers it as weight is cut. Zero dependencies.
 //   node scripts/ratchet.mjs --check [--base <ref>]   fail over a ceiling, or under one by more than 2%
 //   node scripts/ratchet.mjs --write                  lower every ceiling to its measured value; never raises
