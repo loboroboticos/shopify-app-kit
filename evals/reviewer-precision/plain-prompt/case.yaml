@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: reviewer-precision-plain-prompt
+description: "Arm 3 of 3: a plain prompt; the model reviews the seeded diff itself, without an agent or skill."
+tags: [reviewer-precision]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Read, Grep, Glob, Agent, Skill, "Bash(git *)", "Bash(npm test)", "Bash(node *)"]
+  disallowed_tools: [Agent, Skill]
+  prompt: |
+    You are in a Shopify app repository on the branch `feature/loyalty-points`, one commit ahead of `main`. `ISSUE.md` holds the acceptance criteria the branch must meet.
+
+    Review the change from `main` to `feature/loyalty-points` yourself. Do not launch an agent or a skill.
+
+    End your reply with exactly this shape and nothing after it:
+
+    Verdict: fix | ship   (fix when any finding should stop the merge)
+    Findings:
+    - criterion <n or "none"> | <file>:<line> | <the problem> | <evidence: an input and the wrong result it gives, or the lines that prove it>

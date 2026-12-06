@@ -1,0 +1,10 @@
+{
+  "id": 820982911946154508,
+  "admin_graphql_api_id": "gid://shopify/Order/820982911946154508",
+  "currency": "USD",
+  "subtotal_price": "49.90",
+  "total_shipping_price_set": { "shop_money": { "amount": "6.00", "currency_code": "USD" } },
+  "total_tax": "4.49",
+  "total_price": "60.39",
+  "customer": { "id": 115310627314723954, "email": "shopper@example.com" }
+}

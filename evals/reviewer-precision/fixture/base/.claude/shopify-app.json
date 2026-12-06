@@ -1,0 +1,8 @@
+{
+  "kit": { "schemaVersion": 1, "version": "0.23.0", "portfolioId": "example-eval" },
+  "app": { "name": "Kelpwise Rewards", "kind": "embedded-app", "handles": { "prod": "kelpwise-rewards", "dev": "kelpwise-rewards-dev" } },
+  "shopifyCli": { "configs": { "dev": "dev", "deploy": "prod" }, "requireConfigFlag": true },
+  "branches": { "default": "main", "protected": ["main"], "promotion": null },
+  "packageManagers": { ".": "npm" },
+  "paths": { "server": ".", "shopifyServer": "app/shopify.server.js", "webhookHandlers": "app/routes" }
+}
