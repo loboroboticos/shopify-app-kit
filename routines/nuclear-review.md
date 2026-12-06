@@ -1,7 +1,7 @@
 # nuclear-review
 
 The weekly deep review of what merged: the kit's `review` skill over the last week's diff on the default
-branch, every blocker or major finding filed as an issue on the ladder, never a PR.
+branch, every blocker or major finding filed as an issue on the ladder, never a PR. **Deprecated in 0.23.15; deleted in 0.24.0.** Replaced by per-PR review.
 
 - **Cadence:** weekly (`47 5 * * 2`, Tuesday 05:47 UTC); on the first run of each month the whole default
   branch instead of the week's diff.

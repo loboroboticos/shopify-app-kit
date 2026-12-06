@@ -5,6 +5,25 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.15
+
+A consumer runs no kit-defined scheduled agent: README and the new-app skill no longer tell a consumer to create a
+scheduled task, and `routines/` stays only until 0.24.0 deletes it. Evidence: a consumer audit counted 6 kit-defined
+tasks and about 48 cloud sessions a month, 30 of them pr-steward runs that mostly found an empty list, and kit-tidy read
+public issue text while holding push access.
+
+### Deprecated
+
+- `routines/pr-steward.md`, replaced by the lane skill's child sessions and `scripts/next.mjs`; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/nuclear-review.md`, replaced by per-PR review; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/dev-parity.md`, replaced by failure-issue steps on the deploy workflows; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/kit-health.md`, replaced by the `kit-version` preflight probe and the changelog watch
+  (https://github.com/loboroboticos/shopify-app-kit/pull/219); deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/kit-tidy.md`, replaced by the ratchet and kit CI; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/dependency-wave.md`, replaced by Dependabot; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/triage.md` and `routines/REGISTRY.md`, replaced by `scripts/next.mjs`; deprecated in 0.23.15 (deleted in 0.24.0).
+
+
 ## 0.23.14
 
 `skills/lane/SKILL.md` is the dispatcher's procedure from a ready issue to a reviewed pull request: `next.mjs` first,
