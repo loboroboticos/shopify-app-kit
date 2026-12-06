@@ -39,10 +39,19 @@ Add this paragraph only to a leg that opens the pull request:
   issue whose first word is `yes`, from a `review.approvers` login (pr-check counts no other); put its link in the
   issue's "Owner has seen it" field. Leg 2, after that, opens the pull request: push the code, open the draft. Pass
   the picture links to the review as `screenshots`.
-- guarded: one leg, which opens the pull request, as trivial. The review runs with lane guarded, which adds the
-  independent pass (the security reviewer also runs on complex and ui when server files change). After it passes,
-  start the cold session; only when both pass at one head is it ready, and you ask the maintainer to comment
-  `ok <7 hex of the head sha>`.
+- guarded: one leg, which opens the pull request, as trivial. Run round 1 with lane guarded, which adds the
+  independent pass (the security reviewer also runs on complex and ui when server files change), and start the cold
+  session on the same head at the same time. Only when the verify passes, with every cold finding fixed, is it ready;
+  then ask the maintainer to comment `ok <7 hex of the head sha>`.
+
+## A raised lane, a failed check run
+
+A raised lane's child gets the new lane's legs not yet done, keeping what it pushed. A raised batch member gets its
+own child at the new lane's model and its own pull request; tell the batch child to drop it (its code and its
+`Closes` line), and a batch left with one issue goes on as that issue alone.
+
+A check run that fails at a draft's head goes back to its child as the next leg. The same run failing twice is a
+blocker: report it and do not review.
 
 ## The cold session (guarded)
 
@@ -54,8 +63,10 @@ Add this paragraph only to a leg that opens the pull request:
 > finding as "Blocks merge" or "Note" with its file, line and evidence, or "No findings". Change no file and push
 > nothing. Your work ends when the comment is posted.
 
-Its Blocks-merge findings join the review's in the one fix round: convert each to `{ level, rule, file, line, claim,
-evidence }` for the verify's `findings`. A comment naming another sha does not count. Archive it once read.
+The cold findings and round 1's go to the child together as the one fix round; convert each cold finding to `{ level,
+rule, file, line, claim, evidence }` and pass both lists as the verify's `findings`, so the verify covers both. A cold
+finding with no level counts as Blocks merge. A comment naming another sha does not count. Archive the session once
+its comment is read.
 
 ## The review calls
 
@@ -75,11 +86,14 @@ does not clear it.
 
 ## Ready and the report
 
-1. Read the check runs (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`) and, off the trivial lane, the
-   latest marker comment for that sha (on guarded, the cold pass at that sha too). All pass, or do not go on.
-2. Run SKILL.md step 11 when it applies. Then mark the pull request ready (`gh api -X POST
-   repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud session), then read `gh api
-   repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`.
+1. Read the check runs (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`; each success or skipped, since the
+   pr-check job skips on a draft) and, off the trivial lane, the latest marker comment for that sha (on guarded, also
+   either a cold comment at that sha with no Blocks-merge finding or a verify at that sha that passed with the cold
+   findings in it). All pass, or do not go on.
+2. Run SKILL.md step 11 when it applies; it passes when nothing failed, and what did not run is named in the report.
+   Then mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
+   session) and read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`, again until it
+   is there and not pending.
 3. If pr-check fails only on the maintainer's `ok` (guarded, its review and cold pass at this head), that is the
    button to press: leave it ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
    and act on the reason.

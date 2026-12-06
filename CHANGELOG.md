@@ -18,8 +18,26 @@ review, and two green PRs went red together.
 
 ### Budget
 
-- `dir/skills` 3475 to 3625, `always-loaded` 17451 to 17695, `dir/test` 5803 to 5817 and `file/CHANGELOG.md` 1014 to
-  1030 hold the lane skill, its reference, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
+- `dir/skills` 3476 to 3640, `always-loaded` 17451 to 17695, `dir/test` 5929 to 5943 and `file/CHANGELOG.md` 1033 to
+  1048 hold the lane skill, its reference, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
+## 0.23.13
+
+`pr-check` takes a batch: two to five `Closes #n` lines whose issues are all trivial or standard, each with acceptance
+criteria and no `hold`; the lane is the highest of them, and a complex, ui or guarded issue or a changed file at the
+guarded or ui floor fails with "split it out"; every keyword GitHub closes on counts as a link, and `Part of` never
+batches. `review.guardedExcept` (globs, read from the default branch) names files under `review.guarded` that do not
+raise the guarded floor; `.claude/shopify-app.json`, `.github/kit/**` and `kit-pr-check.yml` are guarded always. A
+Dependabot or release PR no longer reads the issues its body names. `next.mjs --owner` and the review workflow read a
+batch's every issue. The lane:ui yes counts only on the UI issue or the PR, by where the fetched comment sits, and
+only when `yes` is its first word. Evidence: a consumer's maintainer pressed merge about 50 times in two days, a
+consumer's test-only PR waited for a typed `ok`, and any old comment of the maintainer's passed the ui rule.
+
+### Budget
+
+- `file/hooks/pr-check.mjs` 198 to 226 and `dir/hooks` 2873 to 2901 hold the three rules; `dir/test` 5803 to 5929,
+  `dir/schemas` 324 to 329, `dir/skills` 3475 to 3476 and this file 1014 to 1033 hold their tests, the schema key, the
+  batch line and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/208,
+  https://github.com/loboroboticos/shopify-app-kit/issues/213, https://github.com/loboroboticos/shopify-app-kit/issues/218).
 
 ## 0.23.12
 

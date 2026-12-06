@@ -25,7 +25,8 @@ and `.github/commit-template.txt`. Fill them in; never restate them. `pr-check` 
 9. **One current place per fact.** Update the doc that owns it; do not add a second copy or a dated note.
 10. **Mark a relayed decision** ("relayed from <full link>, not decided here") so nobody reads it as first-hand.
 11. **Closing keywords** (`Closes #n`) only when merging closes the issue, which means "merged to beta" as its
-    done-when. A PR carries exactly one `Closes #n` or `Part of #n`; `Refs #n` is for commit messages only.
+    done-when. A PR carries one `Closes #n` or `Part of #n`; `Refs #n` is for commit messages only. A batch closes
+    two to five trivial or standard issues, one `Closes #n` line each, no `Part of`, no guarded or ui path.
 12. **Caps:** PR body 200 words, release PR body 500 words, every title 70 characters, stating the outcome.
 13. **Reference docs carry no dates, incidents or "now"**; history belongs in `CHANGELOG.md` and `git log`.
 
