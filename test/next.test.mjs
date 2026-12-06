@@ -181,14 +181,16 @@ describe('next: the CLI', () => {
     const bad = cli(rec, [...R, '--owner']);
     assert.equal(bad.status, 2); assert.match(bad.stderr, /cannot read \.claude\/shopify-app\.json/);
   });
-  test('--owner lists a PR whose issue or comments cannot be read or whose body has other than one link, and carries on', () => {
-    const rec = { ...page('/issues?state=open', []), ...page('/pulls?state=open', [pr(8, { body: 'Closes #404' }), pr(9, { body: 'Closes #4\n\nCloses #5' }), pr(10, { body: 'Closes #4' }), pr(11, { body: 'Closes #4', head: { ref: 'x', sha: 'f'.repeat(40) } })]),
-      '/issues/4': issue(4, { labels: [{ name: 'lane:guarded' }] }), ...page('/issues/11/comments', []) };
-    for (const k of [8, 9, 10, 11]) Object.assign(rec, page(`/pulls/${k}/files`, []));
+  test('--owner lists a PR whose issue or comments cannot be read or whose body has no link or more than five, and carries on; a batch takes its highest lane', () => {
+    const six = [1, 2, 3, 4, 5, 6].map((k) => `Closes #${k}`).join('\n');
+    const rec = { ...page('/issues?state=open', []), ...page('/pulls?state=open', [pr(8, { body: 'Closes #404' }), pr(9, { body: six }), pr(10, { body: 'Closes #4' }), pr(11, { body: 'Closes #4', head: { ref: 'x', sha: 'f'.repeat(40) } }), pr(12, { body: 'Closes #6\nFixes #4' })]),
+      '/issues/4': issue(4, { labels: [{ name: 'lane:guarded' }] }), '/issues/6': issue(6, { labels: [{ name: 'lane:trivial' }] }), ...page('/issues/11/comments', []), ...page('/issues/12/comments', []) };
+    for (const k of [8, 9, 10, 11, 12]) Object.assign(rec, page(`/pulls/${k}/files`, []));
     const files = { '.claude/shopify-app.json': JSON.stringify({ review: { approvers: ['maint'] }, branches: { default: 'main' } }) };
     const r = cli(rec, [...R, '--owner'], { files });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /pull\/8: its issue #404 cannot be read/); assert.match(r.stdout, /pull\/9: 2 closing links/);
+    assert.match(r.stdout, /pull\/8: its issue #404 cannot be read/); assert.match(r.stdout, /pull\/9: 6 closing links in the body; pr-check needs one to five/);
+    assert.match(r.stdout, /pull\/12: guarded PR awaiting/);
     assert.match(r.stdout, /pull\/10: its comments cannot be read/); assert.match(r.stdout, /pull\/11: guarded PR awaiting/);
     assert.doesNotMatch(r.stdout, /nothing waits/);
   });

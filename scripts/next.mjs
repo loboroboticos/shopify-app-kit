@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const beside = (name) => [path.join(here, name), path.join(here, '..', 'hooks', name)].find((f) => fs.existsSync(f));
-const { section, issueLane, issueLinks, seenLink, okAt, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
+const { section, issueLane, issueLinks, links, maxLane, seenLink, okAt, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
 
 const names = (x) => (x?.labels ?? []).map((l) => (typeof l === 'string' ? l : l?.name));
 const words = (s) => String(s ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\s+/).filter(Boolean).length;
@@ -173,9 +173,9 @@ async function main(argv) {
       try {
         if (promo && p.pull.head.ref === promo.from && p.pull.base.ref === promo.to) p.lane = 'release';
         else {
-          const linked = issueLinks(p.pull.body, o.repo);
-          if (linked.length !== 1) { p.problem = `${linked.length} closing links in the body; pr-check needs exactly one, so its lane is unknown`; continue; }
-          try { p.lane = issueLane(issues.find((i) => i.number === linked[0]) ?? call(`/issues/${linked[0]}`)); } catch (e) { p.problem = `its issue #${linked[0]} cannot be read (${e.message})`; continue; }
+          const linked = links(p.pull.body, o.repo); let at; // pr-check's reading: one link, or a batch of up to five, the highest lane
+          if (!linked.length || linked.length > 5) { p.problem = `${linked.length} closing links in the body; pr-check needs one to five, so its lane is unknown`; continue; }
+          try { p.lane = maxLane(linked.map((k) => issueLane(issues.find((i) => i.number === k) ?? call(`/issues/${(at = k)}`)))); } catch (e) { p.problem = `its issue #${at} cannot be read (${e.message})`; continue; }
         }
         if (['guarded', 'release'].includes(p.lane)) comments[p.pull.number] = pages(`/issues/${p.pull.number}/comments`);
       } catch (e) { p.problem = `its comments cannot be read (${e.message})`; }
