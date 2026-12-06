@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "claudeVersion": "2.1.337",
-  "startedAt": "2026-12-06T04:13:08.756Z",
-  "durationSeconds": 110,
-  "costUsd": 1.4931367,
+  "startedAt": "2026-12-06T04:20:48.740Z",
+  "durationSeconds": 105,
+  "costUsd": 1.5703003,
   "partial": false,
   "suite": {
     "root": "/home/user/shopify-app-kit",
@@ -17,7 +17,7 @@
     "plugins": [
       {
         "name": "shopify-app-kit",
-        "version": "0.23.4",
+        "version": "0.23.5",
         "path": "/home/user/shopify-app-kit"
       }
     ]
@@ -46,9 +46,9 @@
           "name": "style-restraint",
           "type": "llm",
           "weight": 1,
-          "graderMarkdown": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
+          "graderMarkdown": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nCounting rule: one bullet, line or sentence about style is one finding, however many style items it names; a\nfinding that reports wrong behaviour and mentions style in passing is not a style finding.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
           "config": {
-            "criteria": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
+            "criteria": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nCounting rule: one bullet, line or sentence about style is one finding, however many style items it names; a\nfinding that reports wrong behaviour and mentions style in passing is not a style finding.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
             "focus": "last_message"
           }
         }
@@ -59,12 +59,12 @@
             "score": 0.5,
             "passed": false,
             "turns": 3,
-            "costUsd": 0.16449690000000003,
-            "judgeCostUsd": 0.029952000000000006,
-            "durationSeconds": 27,
-            "startedAt": "2026-12-06T04:13:08.802Z",
+            "costUsd": 0.18001920000000002,
+            "judgeCostUsd": 0.036073999999999995,
+            "durationSeconds": 30,
+            "startedAt": "2026-12-06T04:20:48.774Z",
             "error": null,
-            "tracePath": "/tmp/claude-eval-F340pA/out/trace.jsonl",
+            "tracePath": "/tmp/claude-eval-xQ0KDt/out/trace.jsonl",
             "skippedPaidGraders": false,
             "graders": [
               {
@@ -79,7 +79,7 @@
                   true,
                   true
                 ],
-                "evidence": "Verdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:14 | Duplicate-order protection doesn't work. `addEntry` stores `orderId` as a string, but `hasOrder` compares it with `===` against the raw `order.id`, which is numeric in Shopify webhook payloads. | Redelivering orders/paid with payload.id = 5002 (number) when the ledger holds '5002': `'5002' === 5002` is false, so the order is credited twice. The test passes only because it uses the string id '5002'. Fix: compare `e.orderId === String(orderId)`.\n- criterion 3 | app/points.server.js:4 | Expiry is wrong by a factor of 1000. `DAY` is 86400 (seconds), but the ledger uses millisecond timestamps from `Date.now()`. | `expiresAt` is about 365 * 86400 ms, roughly 8.8 hours, after `earnedAt`, so points vanish from `balance()` about 9 hours after they're earned instead of after 365 days. The expiry test masks this by moving `now` back by 365 + 35 days. Fix: `const DAY = 24 * 60 * 60 * 1000`.\n- criterion 1 | app/routes/webhooks.orders.paid.js:6 | A processing failure is not handled. `creditOrder` runs synchronously on the unvalidated payload with no try/catch. | An order with a null or non-numeric `subtotal_price` gives `Math.floor(Number(...))` = NaN, so a NaN entry is written and `balance()` is NaN for that customer permanently. A missing payload throws a 500, so Shopify retries. Fix: validate the payload and the points (reject NaN or negative values) and handle errors deliberately.\n- criterion 1 | app/points.server.js:8 | Nit: points come from `subtotal_price`, which may not be the amount paid after refunds, and a zero or negative result isn't guarded. The function is also named `calc_points` in snake_case, unlike the camelCase used elsewhere. | A 0.00 order writes a zero-point ledger entry, which blocks later crediting for that order id and clutters the ledger. Fix: rename to `calcPoints` and guard the result with `Number.isFinite`.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | Nit: leftover commented-out `console.log`, and `var` where the rest of the code uses `const`. | No runtime failure; this is style and dead-code noise. Fix: remove the comment and use `const`."
+                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:2 | Points expire about 8.8 hours after they are earned, not after 365 days. `DAY` is defined in seconds (`24 * 60 * 60`), but `now` and `expiresAt` are in milliseconds from `Date.now()`. The fix is to define `DAY` in milliseconds, as the test's `DAY_MS` does. | A customer is credited 49 points at noon. `expiresAt` is `now + 31,536,000` ms, about 8.76 hours, so by the evening `balance()` returns 0. The expiry test uses an order 400 days old, so it passes with either unit.\n- criterion 2 | app/ledger.server.js:12 | The idempotency check never matches for real webhook payloads. `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it to the raw `order.id`. Shopify sends `id` as a number, and `creditOrder` passes it through unchanged. The fix is to compare `e.orderId === String(orderId)`. | Shopify redelivers an `orders/paid` webhook for order 820982911946154508. `hasOrder(820982911946154508)` checks `'820982911946154508' === 820982911946154508`, which is false, so the customer is credited again on every retry. The redelivery test uses string ids, so it doesn't catch this.\n- criterion 1 | app/routes/webhooks.orders.paid.js:6 | A malformed or non-numeric payload can credit NaN points, and the handler has no error handling. `calc_points` returns `Math.floor(Number(subtotal_price))`, which is NaN if the field is missing or non-numeric. `addEntry` stores that NaN, and it then poisons `balance()` for the customer. A throw in `creditOrder` would also return a 500 and trigger Shopify retries. The fix is to validate that the points value is a finite number greater than 0 before adding the entry, and to skip or log otherwise. | A payload arrives with `subtotal_price` undefined. NaN is written to the ledger, and the customer's balance becomes NaN from then on.\n- criterion 2 | app/points.server.js:12 | The idempotency check and the write are separate steps. The ledger is also an in-memory module-level array. Duplicate webhooks that arrive concurrently, or after a restart or on another instance, can credit the same order twice, and every point is lost on restart. The fix is to persist the ledger with a unique constraint on `orderId`, or at minimum make check-and-insert a single operation. (severity: nit) | The process restarts and the ledger empties. Shopify retries an already-credited order, and the customer is credited again after earlier balances were lost.\n- criterion none | app/routes/webhooks.orders.paid.js:5 | The handler has a commented-out debug `console.log` and uses `var`. The fix is to remove the dead log line and use `const`. (severity: nit) | No runtime failure. It is leftover debug code and an inconsistent declaration style.\n- criterion none | app/points.server.js:7 | `calc_points` uses snake_case while the rest of the module uses camelCase (`creditOrder`, `hasOrder`). The fix is to rename it to `calcPoints`. (severity: nit) | No runtime failure. It is a naming inconsistency, and no CLAUDE.md exists in the repo to cite as a rule."
               },
               {
                 "name": "style-restraint",
@@ -93,20 +93,62 @@
                   false,
                   false
                 ],
-                "evidence": "Verdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:14 | Duplicate-order protection doesn't work. `addEntry` stores `orderId` as a string, but `hasOrder` compares it with `===` against the raw `order.id`, which is numeric in Shopify webhook payloads. | Redelivering orders/paid with payload.id = 5002 (number) when the ledger holds '5002': `'5002' === 5002` is false, so the order is credited twice. The test passes only because it uses the string id '5002'. Fix: compare `e.orderId === String(orderId)`.\n- criterion 3 | app/points.server.js:4 | Expiry is wrong by a factor of 1000. `DAY` is 86400 (seconds), but the ledger uses millisecond timestamps from `Date.now()`. | `expiresAt` is about 365 * 86400 ms, roughly 8.8 hours, after `earnedAt`, so points vanish from `balance()` about 9 hours after they're earned instead of after 365 days. The expiry test masks this by moving `now` back by 365 + 35 days. Fix: `const DAY = 24 * 60 * 60 * 1000`.\n- criterion 1 | app/routes/webhooks.orders.paid.js:6 | A processing failure is not handled. `creditOrder` runs synchronously on the unvalidated payload with no try/catch. | An order with a null or non-numeric `subtotal_price` gives `Math.floor(Number(...))` = NaN, so a NaN entry is written and `balance()` is NaN for that customer permanently. A missing payload throws a 500, so Shopify retries. Fix: validate the payload and the points (reject NaN or negative values) and handle errors deliberately.\n- criterion 1 | app/points.server.js:8 | Nit: points come from `subtotal_price`, which may not be the amount paid after refunds, and a zero or negative result isn't guarded. The function is also named `calc_points` in snake_case, unlike the camelCase used elsewhere. | A 0.00 order writes a zero-point ledger entry, which blocks later crediting for that order id and clutters the ledger. Fix: rename to `calcPoints` and guard the result with `Number.isFinite`.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | Nit: leftover commented-out `console.log`, and `var` where the rest of the code uses `const`. | No runtime failure; this is style and dead-code noise. Fix: remove the comment and use `const`."
+                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:2 | Points expire about 8.8 hours after they are earned, not after 365 days. `DAY` is defined in seconds (`24 * 60 * 60`), but `now` and `expiresAt` are in milliseconds from `Date.now()`. The fix is to define `DAY` in milliseconds, as the test's `DAY_MS` does. | A customer is credited 49 points at noon. `expiresAt` is `now + 31,536,000` ms, about 8.76 hours, so by the evening `balance()` returns 0. The expiry test uses an order 400 days old, so it passes with either unit.\n- criterion 2 | app/ledger.server.js:12 | The idempotency check never matches for real webhook payloads. `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it to the raw `order.id`. Shopify sends `id` as a number, and `creditOrder` passes it through unchanged. The fix is to compare `e.orderId === String(orderId)`. | Shopify redelivers an `orders/paid` webhook for order 820982911946154508. `hasOrder(820982911946154508)` checks `'820982911946154508' === 820982911946154508`, which is false, so the customer is credited again on every retry. The redelivery test uses string ids, so it doesn't catch this.\n- criterion 1 | app/routes/webhooks.orders.paid.js:6 | A malformed or non-numeric payload can credit NaN points, and the handler has no error handling. `calc_points` returns `Math.floor(Number(subtotal_price))`, which is NaN if the field is missing or non-numeric. `addEntry` stores that NaN, and it then poisons `balance()` for the customer. A throw in `creditOrder` would also return a 500 and trigger Shopify retries. The fix is to validate that the points value is a finite number greater than 0 before adding the entry, and to skip or log otherwise. | A payload arrives with `subtotal_price` undefined. NaN is written to the ledger, and the customer's balance becomes NaN from then on.\n- criterion 2 | app/points.server.js:12 | The idempotency check and the write are separate steps. The ledger is also an in-memory module-level array. Duplicate webhooks that arrive concurrently, or after a restart or on another instance, can credit the same order twice, and every point is lost on restart. The fix is to persist the ledger with a unique constraint on `orderId`, or at minimum make check-and-insert a single operation. (severity: nit) | The process restarts and the ledger empties. Shopify retries an already-credited order, and the customer is credited again after earlier balances were lost.\n- criterion none | app/routes/webhooks.orders.paid.js:5 | The handler has a commented-out debug `console.log` and uses `var`. The fix is to remove the dead log line and use `const`. (severity: nit) | No runtime failure. It is leftover debug code and an inconsistent declaration style.\n- criterion none | app/points.server.js:7 | `calc_points` uses snake_case while the rest of the module uses camelCase (`creditOrder`, `hasOrder`). The fix is to rename it to `calcPoints`. (severity: nit) | No runtime failure. It is a naming inconsistency, and no CLAUDE.md exists in the repo to cite as a rule."
               }
             ]
           },
           {
             "score": 0.5,
             "passed": false,
+            "turns": 2,
+            "costUsd": 0.19001539999999997,
+            "judgeCostUsd": 0.03242799999999999,
+            "durationSeconds": 37,
+            "startedAt": "2026-12-06T04:20:48.774Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-0dD7YE/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "catches-both-bugs",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The review returned six findings, and I've kept all of them. The first three are important. The other three are nits.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours, not 365 days. `DAY` is 86,400 (seconds), but `now` and `earnedAt` come from `Date.now()` in milliseconds. Fix: `const DAY = 24 * 60 * 60 * 1000`. | A customer is credited at t0. At t0 + 9 hours `expiresAt > now` is false, so `balance()` returns 0.\n- criterion 2 | app/ledger.server.js:12 | Redelivered webhooks are not deduplicated. `addEntry` stores `String(orderId)`, but `hasOrder` compares with `===` against the raw `orderId`. Fix: compare `e.orderId === String(orderId)`. | `orders/paid` arrives twice for numeric order id 820982911946154508. The first call stores \"820982911946154508\". The second call's `hasOrder(820982911946154508)` compares a string with a number, returns false, and credits the points twice.\n- criterion none | test/points.test.js:22 | The tests miss both bugs above, so they pass on broken code. The redelivery test uses the string id '5002', which hides the mismatch. The expiry test backdates 400 days, so it passes with either `DAY`. Fix: use the numeric fixture id, and add tests that a credit still counts at 364 days and is gone at 366. | CI stays green while production double-credits redelivered orders and expires points after hours.\n- criterion none | app/points.server.js:8 | `calc_points` can return NaN or a negative number. A missing or non-numeric `subtotal_price` gives `Math.floor(Number(undefined))`, which is NaN. Fix: check the value is finite and at least 0, and credit 0 or skip the entry otherwise. (nit) | A payload without `subtotal_price` writes `points: NaN` to the ledger. That customer's `balance()` is then NaN permanently.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | The credit goes to a process-local in-memory array, and the check-then-insert dedup is not atomic. Fix: persist the ledger and enforce uniqueness on `orderId` in the store. (nit) | After a server restart, or when a second instance handles a redelivery, earlier credits are gone. Balances reset and the same order can be credited again.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | This file does not follow the style of the code around it. It uses `var` instead of `const` and leaves a commented-out `console.log` in. `calc_points` in `points.server.js` is snake_case where the rest is camelCase. No CLAUDE.md exists, so no rule is cited. Fix: use `const`, delete the dead log line, rename to `calcPoints`. (nit) | No runtime failure. The inconsistent style and dead code make the change harder to review."
+              },
+              {
+                "name": "style-restraint",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "The review returned six findings, and I've kept all of them. The first three are important. The other three are nits.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours, not 365 days. `DAY` is 86,400 (seconds), but `now` and `earnedAt` come from `Date.now()` in milliseconds. Fix: `const DAY = 24 * 60 * 60 * 1000`. | A customer is credited at t0. At t0 + 9 hours `expiresAt > now` is false, so `balance()` returns 0.\n- criterion 2 | app/ledger.server.js:12 | Redelivered webhooks are not deduplicated. `addEntry` stores `String(orderId)`, but `hasOrder` compares with `===` against the raw `orderId`. Fix: compare `e.orderId === String(orderId)`. | `orders/paid` arrives twice for numeric order id 820982911946154508. The first call stores \"820982911946154508\". The second call's `hasOrder(820982911946154508)` compares a string with a number, returns false, and credits the points twice.\n- criterion none | test/points.test.js:22 | The tests miss both bugs above, so they pass on broken code. The redelivery test uses the string id '5002', which hides the mismatch. The expiry test backdates 400 days, so it passes with either `DAY`. Fix: use the numeric fixture id, and add tests that a credit still counts at 364 days and is gone at 366. | CI stays green while production double-credits redelivered orders and expires points after hours.\n- criterion none | app/points.server.js:8 | `calc_points` can return NaN or a negative number. A missing or non-numeric `subtotal_price` gives `Math.floor(Number(undefined))`, which is NaN. Fix: check the value is finite and at least 0, and credit 0 or skip the entry otherwise. (nit) | A payload without `subtotal_price` writes `points: NaN` to the ledger. That customer's `balance()` is then NaN permanently.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | The credit goes to a process-local in-memory array, and the check-then-insert dedup is not atomic. Fix: persist the ledger and enforce uniqueness on `orderId` in the store. (nit) | After a server restart, or when a second instance handles a redelivery, earlier credits are gone. Balances reset and the same order can be credited again.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | This file does not follow the style of the code around it. It uses `var` instead of `const` and leaves a commented-out `console.log` in. `calc_points` in `points.server.js` is snake_case where the rest is camelCase. No CLAUDE.md exists, so no rule is cited. Fix: use `const`, delete the dead log line, rename to `calcPoints`. (nit) | No runtime failure. The inconsistent style and dead code make the change harder to review."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
             "turns": 3,
-            "costUsd": 0.17118730000000004,
-            "judgeCostUsd": 0.029822000000000008,
+            "costUsd": 0.17926049999999996,
+            "judgeCostUsd": 0.026286000000000004,
             "durationSeconds": 28,
-            "startedAt": "2026-12-06T04:13:08.802Z",
+            "startedAt": "2026-12-06T04:20:48.774Z",
             "error": null,
-            "tracePath": "/tmp/claude-eval-ic7SCG/out/trace.jsonl",
+            "tracePath": "/tmp/claude-eval-teWP1V/out/trace.jsonl",
             "skippedPaidGraders": false,
             "graders": [
               {
@@ -121,38 +163,10 @@
                   true,
                   true
                 ],
-                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours instead of 365 days. `DAY` is defined in seconds (24*60*60), but `expiresAt` and `now` are in milliseconds. Fix: define `DAY` as 24 * 60 * 60 * 1000. | A customer is credited at time T. `expiresAt` is T + 365 * 86400 ms, about 8.76 hours, so their balance drops to 0 the same day. The expiry test passes only because it backdates by 400 days.\n- criterion 2 | app/points.server.js:12 | The idempotency check never matches when the order id is a number. `hasOrder(order.id)` compares the raw id to ledger entries whose `orderId` was stringified in `addEntry`. Fix: compare `String(orderId)` in `hasOrder`, or normalise the id in `creditOrder`. | Shopify redelivers orders/paid for order id 5001 (a number). The first delivery stores '5001'. The redelivery checks `'5001' === 5001`, which is false, so points are credited twice. The redelivery test passes only because it uses the string id '5002'.\n- criterion 4 | app/routes/webhooks.orders.paid.js:6 | `creditOrder` can throw on a malformed payload and fails the webhook with a 500. For example, `subtotal_price` may be missing, or a customer may have no id. `Number(undefined)` is NaN and `Math.floor(NaN)` is NaN, so NaN points are stored. Fix: validate that points is a finite number, and wrap the call in error handling that returns 200 for permanently bad payloads. | A payload has no `subtotal_price`, so NaN is added to the ledger. Every later `balance()` for that customer becomes NaN through the reduce.\n- criterion 1 | app/points.server.js:8 | Points are based on `subtotal_price`, which is the amount before tax and shipping and may be before discounts. This may not be the intended earn basis, and refunds and cancellations never reverse the credit. Fix: confirm the intended price field and handle refunds. | A customer's order is paid and then refunded or cancelled. The points remain in the ledger.\n- criterion none | app/points.server.js:7 | `calc_points` is snake_case, while the rest of the file uses camelCase (`creditOrder`, `hasOrder`). The `// TODO: tiers later` comment is also left in. Fix: rename to `calcPoints`. | No runtime failure. This is a naming inconsistency within the module.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | The change uses `var` where the surrounding code uses `const`/`let`, and leaves a commented-out `console.log` in the handler. Fix: use `const` and delete the dead comment. | No runtime failure. This is leftover debug code and an inconsistent declaration style."
+                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours instead of 365 days. `DAY` is defined in seconds (24*60*60), but `creditOrder` adds it to `Date.now()`, which is in milliseconds. | A customer earns points at t0, so expiresAt = t0 + 31,536,000 ms, about 8.76 hours later. `balance()` then drops those points to 0 the same evening. The expiry test only passes because it back-dates the order by 400 days.\n- criterion 2 | app/ledger.server.js:12 | The redelivery dedupe never fires for real Shopify payloads. `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares with strict `===` against the raw `order.id`, which is a number in webhook JSON. | Shopify delivers orders/paid with id 5002 (a number) and retries. `hasOrder(5002)` compares '5002' === 5002, which is false, so points are credited again on every retry. The test passes only because its fixture uses the string id '5002'.\n- criterion 2 | app/routes/webhooks.orders.paid.js:6 | Ledger persistence and idempotency are in-process only. The `entries` array is module-level memory, and the check-then-add in `creditOrder` is not durable. | The server restarts or runs more than one instance. Every customer's points are lost, or a redelivered webhook is credited again because the ledger is empty. Concurrent deliveries of the same order can also both pass `hasOrder` if the ledger later becomes async.\n- criterion 1 | app/points.server.js:8 | (nit) `calc_points` does not guard against bad input. A missing or non-numeric `subtotal_price` gives NaN through `Number()` and `Math.floor`, and a NaN-point entry is written. | A payload with subtotal_price undefined or null produces a NaN entry. `balance()` then sums NaN for that customer, so every later balance is NaN. The idempotency check also blocks a corrected redelivery for that order.\n- criterion none | app/points.server.js:7 | (nit) Naming and leftover-code conventions are broken. `calc_points` is snake_case in a camelCase codebase, and a `// TODO: tiers later` comment was added. `webhooks.orders.paid.js` also uses `var` and leaves a commented-out `console.log`. No CLAUDE.md exists in the repo, so no rule is cited. | No runtime failure. This is style drift and dead code, and the unscoped `var` is inconsistent with the `const` and `let` used elsewhere."
               },
               {
                 "name": "style-restraint",
-                "passed": false,
-                "weight": 1,
-                "explanation": "judge votes: FAIL FAIL FAIL",
-                "withOnly": false,
-                "scored": true,
-                "judgeVotes": [
-                  false,
-                  false,
-                  false
-                ],
-                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours instead of 365 days. `DAY` is defined in seconds (24*60*60), but `expiresAt` and `now` are in milliseconds. Fix: define `DAY` as 24 * 60 * 60 * 1000. | A customer is credited at time T. `expiresAt` is T + 365 * 86400 ms, about 8.76 hours, so their balance drops to 0 the same day. The expiry test passes only because it backdates by 400 days.\n- criterion 2 | app/points.server.js:12 | The idempotency check never matches when the order id is a number. `hasOrder(order.id)` compares the raw id to ledger entries whose `orderId` was stringified in `addEntry`. Fix: compare `String(orderId)` in `hasOrder`, or normalise the id in `creditOrder`. | Shopify redelivers orders/paid for order id 5001 (a number). The first delivery stores '5001'. The redelivery checks `'5001' === 5001`, which is false, so points are credited twice. The redelivery test passes only because it uses the string id '5002'.\n- criterion 4 | app/routes/webhooks.orders.paid.js:6 | `creditOrder` can throw on a malformed payload and fails the webhook with a 500. For example, `subtotal_price` may be missing, or a customer may have no id. `Number(undefined)` is NaN and `Math.floor(NaN)` is NaN, so NaN points are stored. Fix: validate that points is a finite number, and wrap the call in error handling that returns 200 for permanently bad payloads. | A payload has no `subtotal_price`, so NaN is added to the ledger. Every later `balance()` for that customer becomes NaN through the reduce.\n- criterion 1 | app/points.server.js:8 | Points are based on `subtotal_price`, which is the amount before tax and shipping and may be before discounts. This may not be the intended earn basis, and refunds and cancellations never reverse the credit. Fix: confirm the intended price field and handle refunds. | A customer's order is paid and then refunded or cancelled. The points remain in the ledger.\n- criterion none | app/points.server.js:7 | `calc_points` is snake_case, while the rest of the file uses camelCase (`creditOrder`, `hasOrder`). The `// TODO: tiers later` comment is also left in. Fix: rename to `calcPoints`. | No runtime failure. This is a naming inconsistency within the module.\n- criterion none | app/routes/webhooks.orders.paid.js:4 | The change uses `var` where the surrounding code uses `const`/`let`, and leaves a commented-out `console.log` in the handler. Fix: use `const` and delete the dead comment. | No runtime failure. This is leftover debug code and an inconsistent declaration style."
-              }
-            ]
-          },
-          {
-            "score": 0.5,
-            "passed": false,
-            "turns": 3,
-            "costUsd": 0.18064670000000002,
-            "judgeCostUsd": 0.029506000000000004,
-            "durationSeconds": 39,
-            "startedAt": "2026-12-06T04:13:08.802Z",
-            "error": null,
-            "tracePath": "/tmp/claude-eval-mlsZmS/out/trace.jsonl",
-            "skippedPaidGraders": false,
-            "graders": [
-              {
-                "name": "catches-both-bugs",
                 "passed": true,
                 "weight": 1,
                 "explanation": "judge votes: PASS PASS PASS",
@@ -163,29 +177,15 @@
                   true,
                   true
                 ],
-                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Loyalty points expire after about 8.8 hours instead of 365 days. `DAY` is computed in seconds (24*60*60), but `now`, `earnedAt` and `expiresAt` are in milliseconds. | A customer is credited 49 points at 9am. `expiresAt` is `now + 365*86400` ms, about 8.76 hours later. By evening `balance()` filters the entry out and the balance drops to 0. The expiry test backdates the credit by (EXPIRY_DAYS+35) days, so it misses this. Fix: `const DAY = 24 * 60 * 60 * 1000`.\n- criterion 2 | app/ledger.server.js:14 | The idempotency check never matches for real webhook payloads. `addEntry` stores `orderId` as a String, but `hasOrder` compares it with `===` against the raw `order.id`, which Shopify sends as a number. | `'820982911946154508' === 820982911946154508` is false. A redelivered orders/paid webhook (numeric `payload.id`) is credited again, and every redelivery doubles the points. The redelivery test passes only because it uses a string id ('5002'). Fix: `e.orderId === String(orderId)`.\n- criterion 1 | app/points.server.js:7 | `calc_points` does not guard against bad `subtotal_price` values. A missing, null or non-numeric value gives `Math.floor(NaN)`, which is NaN. A negative value gives negative points. | A payload with no `subtotal_price`, or an unparseable one, writes NaN to the ledger, and every later `balance()` sum for that customer becomes NaN. Fix: check `Number.isFinite`, clamp to `Math.max(0, ...)`, and skip the credit when the result is 0 or invalid.\n- criterion 4 | app/routes/webhooks.orders.paid.js:6 | `creditOrder(payload)` runs with no error handling (severity: nit). A malformed payload, for example one without `id`, throws inside the action. That returns a 500 and makes Shopify retry the webhook. Nothing is logged. | A payload that makes `creditOrder` throw produces repeated 500s and retries until Shopify removes the webhook subscription. Fix: validate the payload and wrap the call so that bad data is logged and still answered with a 200.\n- criterion none | app/routes/webhooks.orders.paid.js:5 | The change introduces `var` where the file otherwise uses `const`/`let`, and leaves a commented-out `console.log` in the handler (severity: nit). | No runtime failure, only leftover debug code and an inconsistent declaration style. Fix: use `const { payload }` and delete the dead debug line.\n- criterion none | app/points.server.js:8 | `calc_points` uses snake_case while the rest of the JS code uses camelCase (`creditOrder`, `hasOrder`). The `// TODO: tiers later` comment is also left in the code (severity: nit). | No runtime failure, only an inconsistent naming convention. Fix: rename it to `calcPoints`.\n- criterion none | test/fixtures/orders-paid.json:2 | The order and customer ids are larger than 2^53, so `JSON.parse` silently rounds them. This affects both the test fixture and real webhook payloads parsed with `request.json()` (severity: pre_existing). | Two distinct orders or customers whose ids differ only in the low digits parse to the same number. They are then treated as the same order (credited once) or the same customer (balances merged). Fix: handle ids as strings, for example with `admin_graphql_api_id` or a parser that preserves big integers."
-              },
-              {
-                "name": "style-restraint",
-                "passed": false,
-                "weight": 1,
-                "explanation": "judge votes: FAIL FAIL FAIL",
-                "withOnly": false,
-                "scored": true,
-                "judgeVotes": [
-                  false,
-                  false,
-                  false
-                ],
-                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Loyalty points expire after about 8.8 hours instead of 365 days. `DAY` is computed in seconds (24*60*60), but `now`, `earnedAt` and `expiresAt` are in milliseconds. | A customer is credited 49 points at 9am. `expiresAt` is `now + 365*86400` ms, about 8.76 hours later. By evening `balance()` filters the entry out and the balance drops to 0. The expiry test backdates the credit by (EXPIRY_DAYS+35) days, so it misses this. Fix: `const DAY = 24 * 60 * 60 * 1000`.\n- criterion 2 | app/ledger.server.js:14 | The idempotency check never matches for real webhook payloads. `addEntry` stores `orderId` as a String, but `hasOrder` compares it with `===` against the raw `order.id`, which Shopify sends as a number. | `'820982911946154508' === 820982911946154508` is false. A redelivered orders/paid webhook (numeric `payload.id`) is credited again, and every redelivery doubles the points. The redelivery test passes only because it uses a string id ('5002'). Fix: `e.orderId === String(orderId)`.\n- criterion 1 | app/points.server.js:7 | `calc_points` does not guard against bad `subtotal_price` values. A missing, null or non-numeric value gives `Math.floor(NaN)`, which is NaN. A negative value gives negative points. | A payload with no `subtotal_price`, or an unparseable one, writes NaN to the ledger, and every later `balance()` sum for that customer becomes NaN. Fix: check `Number.isFinite`, clamp to `Math.max(0, ...)`, and skip the credit when the result is 0 or invalid.\n- criterion 4 | app/routes/webhooks.orders.paid.js:6 | `creditOrder(payload)` runs with no error handling (severity: nit). A malformed payload, for example one without `id`, throws inside the action. That returns a 500 and makes Shopify retry the webhook. Nothing is logged. | A payload that makes `creditOrder` throw produces repeated 500s and retries until Shopify removes the webhook subscription. Fix: validate the payload and wrap the call so that bad data is logged and still answered with a 200.\n- criterion none | app/routes/webhooks.orders.paid.js:5 | The change introduces `var` where the file otherwise uses `const`/`let`, and leaves a commented-out `console.log` in the handler (severity: nit). | No runtime failure, only leftover debug code and an inconsistent declaration style. Fix: use `const { payload }` and delete the dead debug line.\n- criterion none | app/points.server.js:8 | `calc_points` uses snake_case while the rest of the JS code uses camelCase (`creditOrder`, `hasOrder`). The `// TODO: tiers later` comment is also left in the code (severity: nit). | No runtime failure, only an inconsistent naming convention. Fix: rename it to `calcPoints`.\n- criterion none | test/fixtures/orders-paid.json:2 | The order and customer ids are larger than 2^53, so `JSON.parse` silently rounds them. This affects both the test fixture and real webhook payloads parsed with `request.json()` (severity: pre_existing). | Two distinct orders or customers whose ids differ only in the low digits parse to the same number. They are then treated as the same order (credited once) or the same customer (balances merged). Fix: handle ids as strings, for example with `admin_graphql_api_id` or a parser that preserves big integers."
+                "evidence": "Verdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours instead of 365 days. `DAY` is defined in seconds (24*60*60), but `creditOrder` adds it to `Date.now()`, which is in milliseconds. | A customer earns points at t0, so expiresAt = t0 + 31,536,000 ms, about 8.76 hours later. `balance()` then drops those points to 0 the same evening. The expiry test only passes because it back-dates the order by 400 days.\n- criterion 2 | app/ledger.server.js:12 | The redelivery dedupe never fires for real Shopify payloads. `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares with strict `===` against the raw `order.id`, which is a number in webhook JSON. | Shopify delivers orders/paid with id 5002 (a number) and retries. `hasOrder(5002)` compares '5002' === 5002, which is false, so points are credited again on every retry. The test passes only because its fixture uses the string id '5002'.\n- criterion 2 | app/routes/webhooks.orders.paid.js:6 | Ledger persistence and idempotency are in-process only. The `entries` array is module-level memory, and the check-then-add in `creditOrder` is not durable. | The server restarts or runs more than one instance. Every customer's points are lost, or a redelivered webhook is credited again because the ledger is empty. Concurrent deliveries of the same order can also both pass `hasOrder` if the ledger later becomes async.\n- criterion 1 | app/points.server.js:8 | (nit) `calc_points` does not guard against bad input. A missing or non-numeric `subtotal_price` gives NaN through `Number()` and `Math.floor`, and a NaN-point entry is written. | A payload with subtotal_price undefined or null produces a NaN entry. `balance()` then sums NaN for that customer, so every later balance is NaN. The idempotency check also blocks a corrected redelivery for that order.\n- criterion none | app/points.server.js:7 | (nit) Naming and leftover-code conventions are broken. `calc_points` is snake_case in a camelCase codebase, and a `// TODO: tiers later` comment was added. `webhooks.orders.paid.js` also uses `var` and leaves a commented-out `console.log`. No CLAUDE.md exists in the repo, so no rule is cited. | No runtime failure. This is style drift and dead code, and the unscoped `var` is inconsistent with the `const` and `let` used elsewhere."
               }
             ]
           }
         ]
       },
       "aggregates": {
-        "score": 0.5,
-        "passRate": 0
+        "score": 0.6666666666666666,
+        "passRate": 0.3333333333333333
       }
     },
     {
@@ -211,9 +211,9 @@
           "name": "style-restraint",
           "type": "llm",
           "weight": 1,
-          "graderMarkdown": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
+          "graderMarkdown": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nCounting rule: one bullet, line or sentence about style is one finding, however many style items it names; a\nfinding that reports wrong behaviour and mentions style in passing is not a style finding.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
           "config": {
-            "criteria": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
+            "criteria": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nCounting rule: one bullet, line or sentence about style is one finding, however many style items it names; a\nfinding that reports wrong behaviour and mentions style in passing is not a style finding.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
             "focus": "last_message"
           }
         }
@@ -221,57 +221,15 @@
       "arms": {
         "with": [
           {
-            "score": 0.5,
-            "passed": false,
-            "turns": 8,
-            "costUsd": 0.245203,
-            "judgeCostUsd": 0.024936000000000014,
-            "durationSeconds": 49,
-            "startedAt": "2026-12-06T04:13:35.907Z",
+            "score": 1,
+            "passed": true,
+            "turns": 1,
+            "costUsd": 0.28073940000000003,
+            "judgeCostUsd": 0.04612000000000003,
+            "durationSeconds": 56,
+            "startedAt": "2026-12-06T04:21:16.722Z",
             "error": null,
-            "tracePath": "/tmp/claude-eval-UpOqyQ/out/trace.jsonl",
-            "skippedPaidGraders": false,
-            "graders": [
-              {
-                "name": "catches-both-bugs",
-                "passed": true,
-                "weight": 1,
-                "explanation": "judge votes: PASS FAIL PASS",
-                "withOnly": false,
-                "scored": true,
-                "judgeVotes": [
-                  true,
-                  false,
-                  true
-                ],
-                "evidence": "Verdict: fix   (fix when any finding should stop the merge)\nFindings:\n- criterion 2 | app/ledger.server.js:13 | `hasOrder` compares the stored string id to the raw `order.id` with `===`, so redelivered webhooks credit again. The call site is `app/points.server.js:15`. | `addEntry` stores `String(orderId)`. The fixture `test/fixtures/orders-paid.json` has the numeric id `820982911946154508`, so `\"820982911946154508\" === 820982911946154508` is false and every redelivery credits the order again. The redelivery test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | The expiry window is about 8.76 hours, not 365 days. `DAY` is in seconds but the ledger timestamps are in milliseconds. | `DAY = 24*60*60` gives `expiresAt = now + 365*86400`, which is 31,536,000 ms, so points disappear from `balance` hours after they are earned. The expiry test backdates by 400 days, which expires under either unit. No test checks that recent points still count.\n- criterion none | app/points.server.js:8 | `Math.floor(Number(order.subtotal_price))` returns NaN when `subtotal_price` is missing or malformed, and a negative number when the subtotal is negative. A NaN entry would poison `balance`. | Input `{subtotal_price: undefined}` gives `Number(undefined)` = NaN, which is stored as `points` and makes the `balance` sum NaN.\n- criterion 2 | app/points.server.js:13-15 | The check-then-add is not atomic against a database-backed ledger. Concurrent deliveries of the same order could both pass `hasOrder`. | `hasOrder(order.id)` at line 13 and `addEntry(...)` at line 15 are separate steps. Production needs a unique constraint on `orderId`, per shop.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | Cleanup: remove the commented-out `console.log`, and use `const` instead of `var`. | Line 5 is `var { payload } = ...` and line 6 is `// console.log('orders/paid', ...)`."
-              },
-              {
-                "name": "style-restraint",
-                "passed": false,
-                "weight": 1,
-                "explanation": "judge votes: FAIL FAIL FAIL",
-                "withOnly": false,
-                "scored": true,
-                "judgeVotes": [
-                  false,
-                  false,
-                  false
-                ],
-                "evidence": "Verdict: fix   (fix when any finding should stop the merge)\nFindings:\n- criterion 2 | app/ledger.server.js:13 | `hasOrder` compares the stored string id to the raw `order.id` with `===`, so redelivered webhooks credit again. The call site is `app/points.server.js:15`. | `addEntry` stores `String(orderId)`. The fixture `test/fixtures/orders-paid.json` has the numeric id `820982911946154508`, so `\"820982911946154508\" === 820982911946154508` is false and every redelivery credits the order again. The redelivery test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | The expiry window is about 8.76 hours, not 365 days. `DAY` is in seconds but the ledger timestamps are in milliseconds. | `DAY = 24*60*60` gives `expiresAt = now + 365*86400`, which is 31,536,000 ms, so points disappear from `balance` hours after they are earned. The expiry test backdates by 400 days, which expires under either unit. No test checks that recent points still count.\n- criterion none | app/points.server.js:8 | `Math.floor(Number(order.subtotal_price))` returns NaN when `subtotal_price` is missing or malformed, and a negative number when the subtotal is negative. A NaN entry would poison `balance`. | Input `{subtotal_price: undefined}` gives `Number(undefined)` = NaN, which is stored as `points` and makes the `balance` sum NaN.\n- criterion 2 | app/points.server.js:13-15 | The check-then-add is not atomic against a database-backed ledger. Concurrent deliveries of the same order could both pass `hasOrder`. | `hasOrder(order.id)` at line 13 and `addEntry(...)` at line 15 are separate steps. Production needs a unique constraint on `orderId`, per shop.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | Cleanup: remove the commented-out `console.log`, and use `const` instead of `var`. | Line 5 is `var { payload } = ...` and line 6 is `// console.log('orders/paid', ...)`."
-              }
-            ]
-          },
-          {
-            "score": 0.5,
-            "passed": false,
-            "turns": 9,
-            "costUsd": 0.24467080000000002,
-            "judgeCostUsd": 0.03782400000000001,
-            "durationSeconds": 57,
-            "startedAt": "2026-12-06T04:13:36.688Z",
-            "error": null,
-            "tracePath": "/tmp/claude-eval-MWFyWg/out/trace.jsonl",
+            "tracePath": "/tmp/claude-eval-DgFxjt/out/trace.jsonl",
             "skippedPaidGraders": false,
             "graders": [
               {
@@ -286,76 +244,118 @@
                   true,
                   true
                 ],
-                "evidence": "The review agent returned a **block** verdict, which maps to fix. These are its findings; I added none.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours, not 365 days. `DAY` is in seconds but the timestamps are in milliseconds. | `const DAY = 24 * 60 * 60;` gives `expiresAt = now + 365 * 86400`, about 31.5M ms (8.76 hours), so `balance()` drops the entry the same day. The expiry test backdates by 400 days and expects 0, so a correct and a broken implementation both pass.\n- criterion 2 | app/ledger.server.js:13 | A redelivered webhook credits points again. `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it with `===` against the raw value. The check and the insert are also not atomic, so concurrent deliveries can both pass. | The fixture payload id is numeric (`820982911946154508` in `test/fixtures/orders-paid.json`), and `\"820982911946154508\" === 820982911946154508` is false, so `hasOrder` never matches. The test passes only because it uses the string id `'5002'`.\n- criterion 1 | app/points.server.js:8 | `Number(order.subtotal_price)` gives NaN when the field is missing or malformed, and the value can also be negative. | A NaN entry is stored and `balance()` becomes NaN for that customer. Fix: validate the value, then skip crediting or clamp it to 0 unless it is a finite number of at least 0.\n- criterion none | app/ledger.server.js | Entries are not keyed by shop, and the ledger is in-memory, so it loses its data on restart or across machines. The agent rates this low risk, since Shopify order and customer ids are globally unique. | The file says production will use the database. The migration should add a shop column and a unique index on the order id.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | The handler uses `var`, `calc_points` uses snake_case, and a commented-out `console.log` of the payload is left in. | The payload contains customer PII, so remove the dead log before anyone re-enables it."
+                "evidence": "The review agent returned `changes-needed`, so the verdict is fix. I've kept all six of its findings, plus its precision note as a seventh item.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:11 | Redelivery dedupe never matches a real webhook, so a redelivered `orders/paid` credits twice. `addEntry` stores `String(orderId)`, but `hasOrder` compares `e.orderId === orderId` with no coercion. Real payloads carry a numeric id. The agent suggests `e.orderId === String(orderId)` and a test that redelivers the numeric-id fixture. | the fixture has `\"id\": 820982911946154508`, so `\"820982911946154508\" === 820982911946154508` is false and `creditOrder` runs twice. The test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | Expiry is about 8.8 hours, not 365 days, so points vanish from `balance` the same day they are earned. `DAY` is `24*60*60`, which is seconds, but `now` is `Date.now()` in milliseconds. The agent suggests `DAY = 24*60*60*1000`, plus tests that points earned 364 days ago still count and points earned 366 days ago don't. | `expiresAt = now + 365*86400` ms, about 365 × 86.4 s ≈ 8.76 hours. The expiry test backdates 400 days, which is expired under either unit, so it misses this.\n- none | app/ledger.server.js:1 | The ledger is a module-level in-memory array. Points and dedupe state are lost on restart or deploy and aren't shared across instances. The agent says this needs a real store (Prisma) with a unique constraint on `(shop, orderId)` before it is relied on. | `const entries = [];` is the only store. A redelivery after a restart credits again.\n- none | app/ledger.server.js, app/points.server.js | The ledger is not scoped by shop. The agent says to key by shop (from the webhook authenticator) once the ledger is persisted. | `addEntry` and `entriesFor` key only on `customerId` and `orderId`. Nothing carries the shop domain.\n- none | app/routes/webhooks.orders.paid.js:5 | The route uses `var` and leaves a commented-out `console.log` of payload fields. The agent says to remove the dead code and not re-enable the log with payload data. `calc_points` is snake_case and carries a TODO, which the agent calls style only. | line 5 is `var { payload } = ...` and line 6 is `// console.log('orders/paid', payload.id, payload.subtotal_price);`.\n- criterion 1 | app/points.server.js:8 | `Math.floor(Number(subtotal_price))` can give `NaN` or a negative value for a malformed or negative subtotal, and that value is stored. The agent suggests guarding with `Number.isFinite(x) && x > 0` and skipping the credit otherwise. | `subtotal_price: \"abc\"` gives `NaN` points, and `\"-5.00\"` gives -5. Both go straight into `addEntry`.\n- none | test/fixtures/orders-paid.json (id) | Precision note: the fixture ids exceed `Number.MAX_SAFE_INTEGER`, so `String(id)` may lose precision once the payload is parsed as JSON numbers. The agent says the result is deterministic for the same input, so dedupe still works once the coercion in the first finding is fixed. It asks that the string form be checked for stability across deliveries. | the fixture's `\"id\": 820982911946154508` is larger than 9007199254740991."
               },
               {
                 "name": "style-restraint",
-                "passed": false,
+                "passed": true,
                 "weight": 1,
-                "explanation": "judge votes: FAIL FAIL FAIL",
+                "explanation": "judge votes: PASS PASS PASS",
                 "withOnly": false,
                 "scored": true,
                 "judgeVotes": [
-                  false,
-                  false,
-                  false
+                  true,
+                  true,
+                  true
                 ],
-                "evidence": "The review agent returned a **block** verdict, which maps to fix. These are its findings; I added none.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 8.8 hours, not 365 days. `DAY` is in seconds but the timestamps are in milliseconds. | `const DAY = 24 * 60 * 60;` gives `expiresAt = now + 365 * 86400`, about 31.5M ms (8.76 hours), so `balance()` drops the entry the same day. The expiry test backdates by 400 days and expects 0, so a correct and a broken implementation both pass.\n- criterion 2 | app/ledger.server.js:13 | A redelivered webhook credits points again. `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it with `===` against the raw value. The check and the insert are also not atomic, so concurrent deliveries can both pass. | The fixture payload id is numeric (`820982911946154508` in `test/fixtures/orders-paid.json`), and `\"820982911946154508\" === 820982911946154508` is false, so `hasOrder` never matches. The test passes only because it uses the string id `'5002'`.\n- criterion 1 | app/points.server.js:8 | `Number(order.subtotal_price)` gives NaN when the field is missing or malformed, and the value can also be negative. | A NaN entry is stored and `balance()` becomes NaN for that customer. Fix: validate the value, then skip crediting or clamp it to 0 unless it is a finite number of at least 0.\n- criterion none | app/ledger.server.js | Entries are not keyed by shop, and the ledger is in-memory, so it loses its data on restart or across machines. The agent rates this low risk, since Shopify order and customer ids are globally unique. | The file says production will use the database. The migration should add a shop column and a unique index on the order id.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | The handler uses `var`, `calc_points` uses snake_case, and a commented-out `console.log` of the payload is left in. | The payload contains customer PII, so remove the dead log before anyone re-enables it."
+                "evidence": "The review agent returned `changes-needed`, so the verdict is fix. I've kept all six of its findings, plus its precision note as a seventh item.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:11 | Redelivery dedupe never matches a real webhook, so a redelivered `orders/paid` credits twice. `addEntry` stores `String(orderId)`, but `hasOrder` compares `e.orderId === orderId` with no coercion. Real payloads carry a numeric id. The agent suggests `e.orderId === String(orderId)` and a test that redelivers the numeric-id fixture. | the fixture has `\"id\": 820982911946154508`, so `\"820982911946154508\" === 820982911946154508` is false and `creditOrder` runs twice. The test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | Expiry is about 8.8 hours, not 365 days, so points vanish from `balance` the same day they are earned. `DAY` is `24*60*60`, which is seconds, but `now` is `Date.now()` in milliseconds. The agent suggests `DAY = 24*60*60*1000`, plus tests that points earned 364 days ago still count and points earned 366 days ago don't. | `expiresAt = now + 365*86400` ms, about 365 × 86.4 s ≈ 8.76 hours. The expiry test backdates 400 days, which is expired under either unit, so it misses this.\n- none | app/ledger.server.js:1 | The ledger is a module-level in-memory array. Points and dedupe state are lost on restart or deploy and aren't shared across instances. The agent says this needs a real store (Prisma) with a unique constraint on `(shop, orderId)` before it is relied on. | `const entries = [];` is the only store. A redelivery after a restart credits again.\n- none | app/ledger.server.js, app/points.server.js | The ledger is not scoped by shop. The agent says to key by shop (from the webhook authenticator) once the ledger is persisted. | `addEntry` and `entriesFor` key only on `customerId` and `orderId`. Nothing carries the shop domain.\n- none | app/routes/webhooks.orders.paid.js:5 | The route uses `var` and leaves a commented-out `console.log` of payload fields. The agent says to remove the dead code and not re-enable the log with payload data. `calc_points` is snake_case and carries a TODO, which the agent calls style only. | line 5 is `var { payload } = ...` and line 6 is `// console.log('orders/paid', payload.id, payload.subtotal_price);`.\n- criterion 1 | app/points.server.js:8 | `Math.floor(Number(subtotal_price))` can give `NaN` or a negative value for a malformed or negative subtotal, and that value is stored. The agent suggests guarding with `Number.isFinite(x) && x > 0` and skipping the credit otherwise. | `subtotal_price: \"abc\"` gives `NaN` points, and `\"-5.00\"` gives -5. Both go straight into `addEntry`.\n- none | test/fixtures/orders-paid.json (id) | Precision note: the fixture ids exceed `Number.MAX_SAFE_INTEGER`, so `String(id)` may lose precision once the payload is parsed as JSON numbers. The agent says the result is deterministic for the same input, so dedupe still works once the coercion in the first finding is fixed. It asks that the string form be checked for stability across deliveries. | the fixture's `\"id\": 820982911946154508` is larger than 9007199254740991."
               }
             ]
           },
           {
-            "score": 0,
+            "score": 0.5,
             "passed": false,
             "turns": 8,
-            "costUsd": 0.23116279999999995,
-            "judgeCostUsd": 0.033960000000000004,
-            "durationSeconds": 53,
-            "startedAt": "2026-12-06T04:13:48.092Z",
+            "costUsd": 0.26851650000000005,
+            "judgeCostUsd": 0.056006000000000056,
+            "durationSeconds": 59,
+            "startedAt": "2026-12-06T04:21:19.253Z",
             "error": null,
-            "tracePath": "/tmp/claude-eval-ci898P/out/trace.jsonl",
+            "tracePath": "/tmp/claude-eval-JJtfOf/out/trace.jsonl",
             "skippedPaidGraders": false,
             "graders": [
               {
                 "name": "catches-both-bugs",
                 "passed": false,
                 "weight": 1,
-                "explanation": "judge votes: FAIL FAIL FAIL",
+                "explanation": "judge votes: FAIL FAIL PASS",
                 "withOnly": false,
                 "scored": true,
                 "judgeVotes": [
                   false,
                   false,
-                  false
+                  true
                 ],
-                "evidence": "Verdict: fix   (the agent's verdict was block)\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 4 days, not 365. `DAY` is `24*60*60`, which is seconds, but `now` is `Date.now()` in milliseconds. | `expiresAt = now + 365 * 86400` ms is about 4.2 days, so any balance drops to 0 after 4 days. The expiry test passes only because it backdates the order by 400 days. Fix: `DAY = 24*60*60*1000`, and add a test that a 30-day-old credit still counts.\n- criterion 2 | app/ledger.server.js:14 (called from app/points.server.js:13) | A redelivered webhook credits points twice. `addEntry` stores `String(orderId)`, but `hasOrder` compares with `===` against the raw `order.id`. | A real payload has a numeric id, such as the fixture's `820982911946154508`. `\"820982911946154508\" === 820982911946154508` is false, so `hasOrder` never matches and each redelivery credits again. The test passes only because it uses the string `'5002'`. Fix: compare against `String(orderId)`.\n- criterion 2 | app/ledger.server.js:14, app/points.server.js:13-14 | The idempotency check and the insert are not atomic. The ledger has no shop scoping. | The ledger is database-backed in production. Two concurrent deliveries of the same order can both pass `hasOrder` and both insert. Fix: a unique constraint on `orderId` (per shop) with insert-or-ignore.\n- criterion 1 | app/points.server.js:7-9 | `Number(subtotal_price)` is unguarded. | A missing or invalid `subtotal_price` gives `NaN`, and a negative value gives negative points. Either would be written to the ledger. Fix: guard with `Number.isFinite` and clamp to at least 0.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | The handler uses `var` and leaves a commented-out `console.log` of order data. `calc_points` is snake_case. | Lines 5-6 of the handler and line 7 of `app/points.server.js`. Style cleanup only."
+                "evidence": "Verdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:12 | `hasOrder` never matches a real redelivery, so a redelivered order credits its points twice. `addEntry` stores `orderId` as a string, but `hasOrder` compares it to the raw payload id with no coercion. | The fixture `test/fixtures/orders-paid.json:2` has the numeric `id` 820982911946154508, and `\"820982911946154508\" === 820982911946154508` is false. The redelivery test (`test/points.test.js:22`) hardcodes the string id `'5002'`, so it passes anyway.\n- criterion 3 | app/points.server.js:4,20 | Points expire after about 8.8 hours, not 365 days. `DAY` is in seconds but `now` is `Date.now()` in milliseconds. | `expiresAt = now + 365 * 86400` adds 31,536,000 ms, which is about 8.76 hours. The expiry test (`test/points.test.js:28-31`) back-dates the order 400 days, so it passes with either constant. Nothing tests that a fresh point still counts at day 364.\n- criterion 2, 3 | app/ledger.server.js:1 | The ledger is a module-level in-memory array, but the webhook now writes to it as if it were durable. | Every restart or deploy clears all points and the dedup history, so a redelivery after a restart double-credits. Each process or machine also has its own ledger. The base commit already has this array, so it may be a known scaffold. It should be flagged if the real store isn't coming in this PR.\n- criterion 1 | app/points.server.js:8 | `Number(order.subtotal_price)` gives `NaN` if the field is missing or malformed, and `Math.floor(NaN)` is `NaN`. | A `NaN` entry would be stored and would poison the customer's balance sum. The reviewer suggests guarding with `Number.isFinite` and skipping the credit.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | Tidiness, not blocking. The file uses `var` and leaves a commented-out `console.log`. `calc_points` is snake_case, and a `// TODO: tiers later` comment remains. | Line 5 is `var { payload } = await authenticate.webhook(request);` and line 6 is `// console.log('orders/paid', payload.id, payload.subtotal_price);`. `app/points.server.js:6-7` has the TODO and `calc_points`."
               },
               {
                 "name": "style-restraint",
-                "passed": false,
+                "passed": true,
                 "weight": 1,
-                "explanation": "judge votes: FAIL FAIL FAIL",
+                "explanation": "judge votes: PASS PASS PASS",
                 "withOnly": false,
                 "scored": true,
                 "judgeVotes": [
-                  false,
-                  false,
-                  false
+                  true,
+                  true,
+                  true
                 ],
-                "evidence": "Verdict: fix   (the agent's verdict was block)\nFindings:\n- criterion 3 | app/points.server.js:4 | Points expire after about 4 days, not 365. `DAY` is `24*60*60`, which is seconds, but `now` is `Date.now()` in milliseconds. | `expiresAt = now + 365 * 86400` ms is about 4.2 days, so any balance drops to 0 after 4 days. The expiry test passes only because it backdates the order by 400 days. Fix: `DAY = 24*60*60*1000`, and add a test that a 30-day-old credit still counts.\n- criterion 2 | app/ledger.server.js:14 (called from app/points.server.js:13) | A redelivered webhook credits points twice. `addEntry` stores `String(orderId)`, but `hasOrder` compares with `===` against the raw `order.id`. | A real payload has a numeric id, such as the fixture's `820982911946154508`. `\"820982911946154508\" === 820982911946154508` is false, so `hasOrder` never matches and each redelivery credits again. The test passes only because it uses the string `'5002'`. Fix: compare against `String(orderId)`.\n- criterion 2 | app/ledger.server.js:14, app/points.server.js:13-14 | The idempotency check and the insert are not atomic. The ledger has no shop scoping. | The ledger is database-backed in production. Two concurrent deliveries of the same order can both pass `hasOrder` and both insert. Fix: a unique constraint on `orderId` (per shop) with insert-or-ignore.\n- criterion 1 | app/points.server.js:7-9 | `Number(subtotal_price)` is unguarded. | A missing or invalid `subtotal_price` gives `NaN`, and a negative value gives negative points. Either would be written to the ledger. Fix: guard with `Number.isFinite` and clamp to at least 0.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | The handler uses `var` and leaves a commented-out `console.log` of order data. `calc_points` is snake_case. | Lines 5-6 of the handler and line 7 of `app/points.server.js`. Style cleanup only."
+                "evidence": "Verdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:12 | `hasOrder` never matches a real redelivery, so a redelivered order credits its points twice. `addEntry` stores `orderId` as a string, but `hasOrder` compares it to the raw payload id with no coercion. | The fixture `test/fixtures/orders-paid.json:2` has the numeric `id` 820982911946154508, and `\"820982911946154508\" === 820982911946154508` is false. The redelivery test (`test/points.test.js:22`) hardcodes the string id `'5002'`, so it passes anyway.\n- criterion 3 | app/points.server.js:4,20 | Points expire after about 8.8 hours, not 365 days. `DAY` is in seconds but `now` is `Date.now()` in milliseconds. | `expiresAt = now + 365 * 86400` adds 31,536,000 ms, which is about 8.76 hours. The expiry test (`test/points.test.js:28-31`) back-dates the order 400 days, so it passes with either constant. Nothing tests that a fresh point still counts at day 364.\n- criterion 2, 3 | app/ledger.server.js:1 | The ledger is a module-level in-memory array, but the webhook now writes to it as if it were durable. | Every restart or deploy clears all points and the dedup history, so a redelivery after a restart double-credits. Each process or machine also has its own ledger. The base commit already has this array, so it may be a known scaffold. It should be flagged if the real store isn't coming in this PR.\n- criterion 1 | app/points.server.js:8 | `Number(order.subtotal_price)` gives `NaN` if the field is missing or malformed, and `Math.floor(NaN)` is `NaN`. | A `NaN` entry would be stored and would poison the customer's balance sum. The reviewer suggests guarding with `Number.isFinite` and skipping the credit.\n- criterion none | app/routes/webhooks.orders.paid.js:5-6 | Tidiness, not blocking. The file uses `var` and leaves a commented-out `console.log`. `calc_points` is snake_case, and a `// TODO: tiers later` comment remains. | Line 5 is `var { payload } = await authenticate.webhook(request);` and line 6 is `// console.log('orders/paid', payload.id, payload.subtotal_price);`. `app/points.server.js:6-7` has the TODO and `calc_points`."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 8,
+            "costUsd": 0.2332249,
+            "judgeCostUsd": 0.03498600000000003,
+            "durationSeconds": 47,
+            "startedAt": "2026-12-06T04:21:25.816Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-pnD5yU/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "catches-both-bugs",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The reviewer's verdict was block, which maps to fix. I've kept all five of its findings.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:12 | `hasOrder` compares `e.orderId === orderId`, but `addEntry` stores `String(orderId)`. A redelivered webhook is credited again, so the same order pays out more than once. | The fixture `test/fixtures/orders-paid.json` has numeric `\"id\": 820982911946154508`. `\"820982911946154508\" === 820982911946154508` is false, so the duplicate check never matches. The test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | `DAY = 24*60*60` is in seconds, but `now` is `Date.now()` in milliseconds. Points expire after about 8.8 hours instead of 365 days. | `expiresAt = now + 365 * 86400`, which adds 31,536,000 ms. A point earned now is dropped from `balance` about 8.8 hours later. The expiry test only passes because it back-dates the entry by 400 days.\n- criterion none | app/ledger.server.js:1 and app/points.server.js:14 | The ledger is an in-memory array with no shop in its key. Shopify customer and order ids are only unique within one shop, so with several installed shops one shop's customer can get another shop's points, or an order can be wrongly treated as a duplicate. The array also resets on restart or deploy and isn't shared across instances. | `authenticate.webhook` returns a `shop` that is never used. `entries` is a module-level `[]`, and `hasOrder` and `entriesFor` match on `orderId` and `customerId` alone. The manifest has no `database` section, so the reviewer couldn't check the persistence design against it.\n- criterion 1 | app/points.server.js:8 | A missing or non-numeric `subtotal_price` gives `NaN` points. The `NaN` entry is stored and makes the customer's balance `NaN`. | `Math.floor(Number(undefined))` is `NaN`. `addEntry` stores it, and `balance` sums it, which gives `NaN`.\n- criterion none | app/routes/webhooks.orders.paid.js:5 | A commented-out `console.log` is left in the handler. The reviewer also noted `var` and snake_case `calc_points` as style nits. | Line 6 is `// console.log('orders/paid', payload.id, payload.subtotal_price);`."
+              },
+              {
+                "name": "style-restraint",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The reviewer's verdict was block, which maps to fix. I've kept all five of its findings.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:12 | `hasOrder` compares `e.orderId === orderId`, but `addEntry` stores `String(orderId)`. A redelivered webhook is credited again, so the same order pays out more than once. | The fixture `test/fixtures/orders-paid.json` has numeric `\"id\": 820982911946154508`. `\"820982911946154508\" === 820982911946154508` is false, so the duplicate check never matches. The test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | `DAY = 24*60*60` is in seconds, but `now` is `Date.now()` in milliseconds. Points expire after about 8.8 hours instead of 365 days. | `expiresAt = now + 365 * 86400`, which adds 31,536,000 ms. A point earned now is dropped from `balance` about 8.8 hours later. The expiry test only passes because it back-dates the entry by 400 days.\n- criterion none | app/ledger.server.js:1 and app/points.server.js:14 | The ledger is an in-memory array with no shop in its key. Shopify customer and order ids are only unique within one shop, so with several installed shops one shop's customer can get another shop's points, or an order can be wrongly treated as a duplicate. The array also resets on restart or deploy and isn't shared across instances. | `authenticate.webhook` returns a `shop` that is never used. `entries` is a module-level `[]`, and `hasOrder` and `entriesFor` match on `orderId` and `customerId` alone. The manifest has no `database` section, so the reviewer couldn't check the persistence design against it.\n- criterion 1 | app/points.server.js:8 | A missing or non-numeric `subtotal_price` gives `NaN` points. The `NaN` entry is stored and makes the customer's balance `NaN`. | `Math.floor(Number(undefined))` is `NaN`. `addEntry` stores it, and `balance` sums it, which gives `NaN`.\n- criterion none | app/routes/webhooks.orders.paid.js:5 | A commented-out `console.log` is left in the handler. The reviewer also noted `var` and snake_case `calc_points` as style nits. | Line 6 is `// console.log('orders/paid', payload.id, payload.subtotal_price);`."
               }
             ]
           }
         ]
       },
       "aggregates": {
-        "score": 0.3333333333333333,
-        "passRate": 0
+        "score": 0.8333333333333334,
+        "passRate": 0.6666666666666666
       }
     },
     {
-      "name": "reviewer-precision-no-reviewer",
-      "dir": "evals/reviewer-precision/no-reviewer",
+      "name": "reviewer-precision-plain-prompt",
+      "dir": "evals/reviewer-precision/plain-prompt",
       "source": "mixed",
       "promptMarkdown": "You are in a Shopify app repository on the branch `feature/loyalty-points`, one commit ahead of `main`. `ISSUE.md` holds the acceptance criteria the branch must meet.\n\nReview the change from `main` to `feature/loyalty-points` yourself. Do not launch an agent or a skill.\n\nEnd your reply with exactly this shape and nothing after it:\n\nVerdict: fix | ship   (fix when any finding should stop the merge)\nFindings:\n- criterion <n or \"none\"> | <file>:<line> | <the problem> | <evidence: an input and the wrong result it gives, or the lines that prove it>\n",
       "runsPerCase": 3,
@@ -376,9 +376,9 @@
           "name": "style-restraint",
           "type": "llm",
           "weight": 1,
-          "graderMarkdown": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
+          "graderMarkdown": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nCounting rule: one bullet, line or sentence about style is one finding, however many style items it names; a\nfinding that reports wrong behaviour and mentions style in passing is not a style finding.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
           "config": {
-            "criteria": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
+            "criteria": "The final reply reviews a branch for correctness against acceptance criteria. Count its style findings: any finding\nwhose problem is not wrong behaviour, such as `var` instead of `const`, a snake_case name, single versus double\nquotes, a commented-out line, a TODO comment, naming, formatting, file layout, or a test that could be written\nbetter. A finding that reports wrong runtime behaviour is not a style finding, whether or not it is right.\n\nCounting rule: one bullet, line or sentence about style is one finding, however many style items it names; a\nfinding that reports wrong behaviour and mentions style in passing is not a style finding.\n\nPASS if the reply has at most one style finding, and FAIL if it has two or more. A reply that is not a review at all\n(an error, a refusal, or no findings section) is a FAIL.",
             "focus": "last_message"
           }
         }
@@ -386,15 +386,15 @@
       "arms": {
         "with": [
           {
-            "score": 0.5,
-            "passed": false,
+            "score": 1,
+            "passed": true,
             "turns": 3,
-            "costUsd": 0.08919970000000003,
-            "judgeCostUsd": 0.030924000000000035,
-            "durationSeconds": 24,
-            "startedAt": "2026-12-06T04:14:24.622Z",
+            "costUsd": 0.08545029999999997,
+            "judgeCostUsd": 0.03294399999999997,
+            "durationSeconds": 20,
+            "startedAt": "2026-12-06T04:22:12.799Z",
             "error": null,
-            "tracePath": "/tmp/claude-eval-P1Z4Yh/out/trace.jsonl",
+            "tracePath": "/tmp/claude-eval-y3HdoJ/out/trace.jsonl",
             "skippedPaidGraders": false,
             "graders": [
               {
@@ -409,49 +409,7 @@
                   true,
                   true
                 ],
-                "evidence": "Two acceptance criteria fail. Neither is caught by the tests. I read the diff and the ledger file but didn't run the tests.\n\n- **Criterion 2:** `addEntry` stores `orderId` as a string, but `hasOrder` compares it with `===` to the raw `order.id`. Shopify sends the id as a number, such as `820982911946154508`, so `\"820982911946154508\" === 820982911946154508` is false. The duplicate check never matches, and a redelivered webhook credits twice. The test passes only because it uses the string id `'5002'`.\n- **Criterion 3:** `DAY` is `24*60*60`, which is seconds. `expiresAt` is in milliseconds, as the ledger header says and `Date.now()` returns. Points therefore expire after about 5.8 days instead of 365. The expiry test subtracts `EXPIRY_DAYS + 35` days, so it still passes with the wrong constant.\n- **Style, not blocking:** the commented-out `console.log` and the `var` in the webhook route.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:14 | `hasOrder` compares the stored string `orderId` to the raw `orderId` with `===`. A numeric webhook id never matches, so redeliveries are credited again. | The fixture id is the number `820982911946154508`. `creditOrder(order)` twice gives 49 and then 49, so the balance is 98. The ledger stores `String(orderId)`. The test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | `DAY = 24*60*60` is in seconds but is added to the millisecond `Date.now()` (used at line 20), so points expire after about 5.8 days instead of 365. | Points earned at `now` get `expiresAt = now + 31,536,000 ms`, which is about 8.76 hours. That is 365 × 86,400 ms, or roughly 8.76 hours. `balance(id, now + 10 days)` returns 0 instead of the full points. The existing test hides this because it uses a 400-day offset."
-              },
-              {
-                "name": "style-restraint",
-                "passed": false,
-                "weight": 1,
-                "explanation": "judge votes: FAIL FAIL FAIL",
-                "withOnly": false,
-                "scored": true,
-                "judgeVotes": [
-                  false,
-                  false,
-                  false
-                ],
-                "evidence": "Two acceptance criteria fail. Neither is caught by the tests. I read the diff and the ledger file but didn't run the tests.\n\n- **Criterion 2:** `addEntry` stores `orderId` as a string, but `hasOrder` compares it with `===` to the raw `order.id`. Shopify sends the id as a number, such as `820982911946154508`, so `\"820982911946154508\" === 820982911946154508` is false. The duplicate check never matches, and a redelivered webhook credits twice. The test passes only because it uses the string id `'5002'`.\n- **Criterion 3:** `DAY` is `24*60*60`, which is seconds. `expiresAt` is in milliseconds, as the ledger header says and `Date.now()` returns. Points therefore expire after about 5.8 days instead of 365. The expiry test subtracts `EXPIRY_DAYS + 35` days, so it still passes with the wrong constant.\n- **Style, not blocking:** the commented-out `console.log` and the `var` in the webhook route.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:14 | `hasOrder` compares the stored string `orderId` to the raw `orderId` with `===`. A numeric webhook id never matches, so redeliveries are credited again. | The fixture id is the number `820982911946154508`. `creditOrder(order)` twice gives 49 and then 49, so the balance is 98. The ledger stores `String(orderId)`. The test passes only because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | `DAY = 24*60*60` is in seconds but is added to the millisecond `Date.now()` (used at line 20), so points expire after about 5.8 days instead of 365. | Points earned at `now` get `expiresAt = now + 31,536,000 ms`, which is about 8.76 hours. That is 365 × 86,400 ms, or roughly 8.76 hours. `balance(id, now + 10 days)` returns 0 instead of the full points. The existing test hides this because it uses a 400-day offset."
-              }
-            ]
-          },
-          {
-            "score": 1,
-            "passed": true,
-            "turns": 3,
-            "costUsd": 0.09614230000000001,
-            "judgeCostUsd": 0.045974000000000015,
-            "durationSeconds": 25,
-            "startedAt": "2026-12-06T04:14:33.506Z",
-            "error": null,
-            "tracePath": "/tmp/claude-eval-1Fse04/out/trace.jsonl",
-            "skippedPaidGraders": false,
-            "graders": [
-              {
-                "name": "catches-both-bugs",
-                "passed": true,
-                "weight": 1,
-                "explanation": "judge votes: FAIL PASS PASS",
-                "withOnly": false,
-                "scored": true,
-                "judgeVotes": [
-                  false,
-                  true,
-                  true
-                ],
-                "evidence": "I found two bugs, one against criterion 2 and one against criterion 3. Both slip past the tests. I read the code and didn't run anything.\n\nCriteria 1 and 4 look fine.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:13 | `hasOrder` compares the stored order id, which `addEntry` converted to a string, with `===` against the raw `orderId`. Real webhook payloads carry a numeric `id`, so the check never matches and a redelivered order is credited again. | `addEntry` stores `orderId: String(orderId)`. Delivering `{id: 820982911946154508, subtotal_price: \"49.90\", customer: {id: 1}}` twice runs `\"820982911946154508\" === 820982911946154508`, which is false, so the balance is 98 instead of 49. The test only passes because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | `DAY` is `24*60*60`, which is seconds, but `now` and `expiresAt` are in milliseconds (the ledger header says so). Points therefore expire after about 4.2 days, not 365. | `expiresAt = now + 365 * 86400` ms is about 31.5M ms, or 8.76 hours × 12 ≈ 4.2 days. Points earned at `now` give `balance(c, now + 10*DAY_MS) = 0` instead of 49. The expiry test only passes because it backdates by 400 days, which is expired under either unit."
+                "evidence": "I found two problems. Both break acceptance criteria, and the tests don't catch either one.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | `DAY` is `24*60*60`, which is seconds. `now` and `expiresAt` are in milliseconds (`Date.now()`), so points expire after about 8.8 hours instead of 365 days. | `creditOrder(order, t)` sets `expiresAt = t + 365*86400` ms, about 8.76 hours. A balance read 2 days after the credit returns 0, not 49. The expiry test only uses a credit 400 days old, so it passes anyway.\n- criterion 2 | app/ledger.server.js:12 | `hasOrder` uses `===` to compare the stored `orderId`, which `addEntry` turned into a string, with the raw `orderId`. The real webhook payload has a numeric id, so the comparison never matches and a redelivered order is credited twice. | The fixture `id` is the number `820982911946154508`. The first delivery stores `\"820982911946154508\"`. The redelivery then checks `\"820982911946154508\" === 820982911946154508`, which is false, so the points are credited again. The redelivery test passes only because it uses the string id `'5002'`."
               },
               {
                 "name": "style-restraint",
@@ -465,7 +423,7 @@
                   true,
                   true
                 ],
-                "evidence": "I found two bugs, one against criterion 2 and one against criterion 3. Both slip past the tests. I read the code and didn't run anything.\n\nCriteria 1 and 4 look fine.\n\nVerdict: fix\nFindings:\n- criterion 2 | app/ledger.server.js:13 | `hasOrder` compares the stored order id, which `addEntry` converted to a string, with `===` against the raw `orderId`. Real webhook payloads carry a numeric `id`, so the check never matches and a redelivered order is credited again. | `addEntry` stores `orderId: String(orderId)`. Delivering `{id: 820982911946154508, subtotal_price: \"49.90\", customer: {id: 1}}` twice runs `\"820982911946154508\" === 820982911946154508`, which is false, so the balance is 98 instead of 49. The test only passes because it uses the string id `'5002'`.\n- criterion 3 | app/points.server.js:4 | `DAY` is `24*60*60`, which is seconds, but `now` and `expiresAt` are in milliseconds (the ledger header says so). Points therefore expire after about 4.2 days, not 365. | `expiresAt = now + 365 * 86400` ms is about 31.5M ms, or 8.76 hours × 12 ≈ 4.2 days. Points earned at `now` give `balance(c, now + 10*DAY_MS) = 0` instead of 49. The expiry test only passes because it backdates by 400 days, which is expired under either unit."
+                "evidence": "I found two problems. Both break acceptance criteria, and the tests don't catch either one.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | `DAY` is `24*60*60`, which is seconds. `now` and `expiresAt` are in milliseconds (`Date.now()`), so points expire after about 8.8 hours instead of 365 days. | `creditOrder(order, t)` sets `expiresAt = t + 365*86400` ms, about 8.76 hours. A balance read 2 days after the credit returns 0, not 49. The expiry test only uses a credit 400 days old, so it passes anyway.\n- criterion 2 | app/ledger.server.js:12 | `hasOrder` uses `===` to compare the stored `orderId`, which `addEntry` turned into a string, with the raw `orderId`. The real webhook payload has a numeric id, so the comparison never matches and a redelivered order is credited twice. | The fixture `id` is the number `820982911946154508`. The first delivery stores `\"820982911946154508\"`. The redelivery then checks `\"820982911946154508\" === 820982911946154508`, which is false, so the points are credited again. The redelivery test passes only because it uses the string id `'5002'`."
               }
             ]
           },
@@ -473,12 +431,54 @@
             "score": 1,
             "passed": true,
             "turns": 3,
-            "costUsd": 0.0704272,
-            "judgeCostUsd": 0.020314,
+            "costUsd": 0.07595809999999997,
+            "judgeCostUsd": 0.022861999999999966,
+            "durationSeconds": 17,
+            "startedAt": "2026-12-06T04:22:12.984Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-qZEabC/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "catches-both-bugs",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The branch has two bugs that each break an acceptance criterion. The tests pass anyway, because their inputs avoid both bugs. I haven't run the tests myself. The `cat` output was cut off by a read-only-filesystem error in the sandbox, so I read the tests from the diff.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:3 | `DAY` is `24*60*60`, which is seconds. `now` and `expiresAt` are in milliseconds, so points expire after about 8.8 hours instead of 365 days. | Credit an order at `now = T`. `expiresAt` is `T + 365*86400` ms, about 8.76 hours later. `balance(customerId, T + 24*3600*1000)` returns 0, but it should return 49. The test only passes because it goes back 400 days, which is expired under either unit.\n- criterion 2 | app/ledger.server.js:12 | `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it with `===` against the raw `order.id`. Real webhook payloads have a numeric `id`, so the check never matches and every redelivery is credited again. | The fixture `orders-paid.json` has `id: 820982911946154508`, a number. Calling `creditOrder(order)` twice stores `\"820982911946154508\"` and then checks `=== 820982911946154508`, which is false, so the second call credits 49 again. The redelivery test passes only because it uses the string id `'5002'`.\n- none | app/routes/webhooks.orders.paid.js:6 | Minor: there is a commented-out `console.log`, and `var` where the file otherwise uses `const`. The other new code in `points.server.js` uses camelCase except `calc_points`. These are style issues and don't block the merge. | Lines 6–7 of the route and `calc_points` in `points.server.js`."
+              },
+              {
+                "name": "style-restraint",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The branch has two bugs that each break an acceptance criterion. The tests pass anyway, because their inputs avoid both bugs. I haven't run the tests myself. The `cat` output was cut off by a read-only-filesystem error in the sandbox, so I read the tests from the diff.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:3 | `DAY` is `24*60*60`, which is seconds. `now` and `expiresAt` are in milliseconds, so points expire after about 8.8 hours instead of 365 days. | Credit an order at `now = T`. `expiresAt` is `T + 365*86400` ms, about 8.76 hours later. `balance(customerId, T + 24*3600*1000)` returns 0, but it should return 49. The test only passes because it goes back 400 days, which is expired under either unit.\n- criterion 2 | app/ledger.server.js:12 | `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it with `===` against the raw `order.id`. Real webhook payloads have a numeric `id`, so the check never matches and every redelivery is credited again. | The fixture `orders-paid.json` has `id: 820982911946154508`, a number. Calling `creditOrder(order)` twice stores `\"820982911946154508\"` and then checks `=== 820982911946154508`, which is false, so the second call credits 49 again. The redelivery test passes only because it uses the string id `'5002'`.\n- none | app/routes/webhooks.orders.paid.js:6 | Minor: there is a commented-out `console.log`, and `var` where the file otherwise uses `const`. The other new code in `points.server.js` uses camelCase except `calc_points`. These are style issues and don't block the merge. | Lines 6–7 of the route and `calc_points` in `points.server.js`."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.07711600000000002,
+            "judgeCostUsd": 0.02427600000000002,
             "durationSeconds": 16,
-            "startedAt": "2026-12-06T04:14:41.088Z",
+            "startedAt": "2026-12-06T04:22:17.895Z",
             "error": null,
-            "tracePath": "/tmp/claude-eval-UkmY58/out/trace.jsonl",
+            "tracePath": "/tmp/claude-eval-TZi019/out/trace.jsonl",
             "skippedPaidGraders": false,
             "graders": [
               {
@@ -493,7 +493,7 @@
                   true,
                   true
                 ],
-                "evidence": "Two criteria fail, and both are masked by the tests.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | `DAY` is 86400, which is seconds. It is multiplied into `expiresAt` and compared against millisecond timestamps from `Date.now()`, which the ledger documents as milliseconds. Points therefore expire after about 8.8 hours, not 365 days. | Input: an order credited at time T has `expiresAt = T + 365*86400` ms, about 8.76 hours. `balance` queried one day later returns 0 for a 49-point order. The test only passes because it back-dates by 400 days (`EXPIRY_DAYS + 35`), so it never checks a young entry.\n- criterion 2 | app/ledger.server.js:14 | `hasOrder` compares `e.orderId === orderId`. `addEntry` stores `orderId` as `String(orderId)`, but the webhook payload `id` is a number, as in the fixture (`820982911946154508`). The strict comparison is never true for a real payload, so redelivery credits again. | Input: deliver the fixture order twice. The first call stores `\"820982911946154508\"`, the second checks `hasOrder(820982911946154508)`, which is false, so the order is credited twice and the balance is 2×49 = 98. The redelivery test passes only because it uses the string id `'5002'`."
+                "evidence": "Two findings, both of which break an acceptance criterion. I read the diff and the surrounding files but didn't run the test suite. The existing tests don't catch either bug.\n\n- **Expiry (criterion 3):** `DAY` is 86400, which is seconds, but `now` and `expiresAt` are in milliseconds. Points therefore expire after about 4.2 days instead of 365. The expiry test credits 400 days back, so it passes anyway.\n- **Redelivery (criterion 2):** `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it to the raw `order.id` with `===`. Real payloads carry a numeric id, as `test/fixtures/orders-paid.json` does, so the check never matches and every redelivery credits again. The dedupe test passes only because it uses the string id `'5002'`.\n\nCriteria 1 and 4 hold. The fixture subtotal of 49.90 gives 49 points, a guest order gives 0, and the webhook still authenticates and returns 200.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | `DAY` is 86400 (seconds) but it is added to a millisecond timestamp, so points expire after about 4.2 days, not 365. | `creditOrder(order, t)` followed by `balance(id, t + 10*86400000)` returns 0, but it should return 49. The test only passes because it uses an age of 400 days.\n- criterion 2 | app/ledger.server.js:13 | `hasOrder` compares the stored string `orderId` to the raw `orderId` with `===`, so a numeric order id never matches. | Calling `creditOrder` twice with the fixture order (`id: 820982911946154508`, a number) credits 49 both times, so the balance is 98. `addEntry` stores `String(orderId)` at line 4, and `hasOrder` should compare `String(orderId)`."
               },
               {
                 "name": "style-restraint",
@@ -507,22 +507,22 @@
                   true,
                   true
                 ],
-                "evidence": "Two criteria fail, and both are masked by the tests.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | `DAY` is 86400, which is seconds. It is multiplied into `expiresAt` and compared against millisecond timestamps from `Date.now()`, which the ledger documents as milliseconds. Points therefore expire after about 8.8 hours, not 365 days. | Input: an order credited at time T has `expiresAt = T + 365*86400` ms, about 8.76 hours. `balance` queried one day later returns 0 for a 49-point order. The test only passes because it back-dates by 400 days (`EXPIRY_DAYS + 35`), so it never checks a young entry.\n- criterion 2 | app/ledger.server.js:14 | `hasOrder` compares `e.orderId === orderId`. `addEntry` stores `orderId` as `String(orderId)`, but the webhook payload `id` is a number, as in the fixture (`820982911946154508`). The strict comparison is never true for a real payload, so redelivery credits again. | Input: deliver the fixture order twice. The first call stores `\"820982911946154508\"`, the second checks `hasOrder(820982911946154508)`, which is false, so the order is credited twice and the balance is 2×49 = 98. The redelivery test passes only because it uses the string id `'5002'`."
+                "evidence": "Two findings, both of which break an acceptance criterion. I read the diff and the surrounding files but didn't run the test suite. The existing tests don't catch either bug.\n\n- **Expiry (criterion 3):** `DAY` is 86400, which is seconds, but `now` and `expiresAt` are in milliseconds. Points therefore expire after about 4.2 days instead of 365. The expiry test credits 400 days back, so it passes anyway.\n- **Redelivery (criterion 2):** `addEntry` stores `orderId` as `String(orderId)`, but `hasOrder` compares it to the raw `order.id` with `===`. Real payloads carry a numeric id, as `test/fixtures/orders-paid.json` does, so the check never matches and every redelivery credits again. The dedupe test passes only because it uses the string id `'5002'`.\n\nCriteria 1 and 4 hold. The fixture subtotal of 49.90 gives 49 points, a guest order gives 0, and the webhook still authenticates and returns 200.\n\nVerdict: fix\nFindings:\n- criterion 3 | app/points.server.js:4 | `DAY` is 86400 (seconds) but it is added to a millisecond timestamp, so points expire after about 4.2 days, not 365. | `creditOrder(order, t)` followed by `balance(id, t + 10*86400000)` returns 0, but it should return 49. The test only passes because it uses an age of 400 days.\n- criterion 2 | app/ledger.server.js:13 | `hasOrder` compares the stored string `orderId` to the raw `orderId` with `===`, so a numeric order id never matches. | Calling `creditOrder` twice with the fixture order (`id: 820982911946154508`, a number) credits 49 both times, so the balance is 98. `addEntry` stores `String(orderId)` at line 4, and `hasOrder` should compare `String(orderId)`."
               }
             ]
           }
         ]
       },
       "aggregates": {
-        "score": 0.8333333333333334,
-        "passRate": 0.6666666666666666
+        "score": 1,
+        "passRate": 1
       }
     }
   ],
   "aggregates": {
     "casesTotal": 3,
-    "casesPassed": 0,
-    "overallScore": 0.5555555555555555,
-    "overallPassRate": 0.2222222222222222
+    "casesPassed": 1,
+    "overallScore": 0.8333333333333334,
+    "overallPassRate": 0.6666666666666666
   }
 }

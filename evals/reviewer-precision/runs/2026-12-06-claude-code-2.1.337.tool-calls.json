@@ -1,0 +1,298 @@
+{
+  "source": "tool_use blocks in each run's trace.jsonl (main agent and subagents), workspace path shortened to <workspace>; answerKeyReads lists any call whose target (other than the kit arm's own Agent launch) reads a path in the plugin, the eval case or its graders",
+  "runs": [
+    {
+      "case": "reviewer-precision-code-review",
+      "run": 1,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Skill",
+          "target": "code-review medium main..feature/loyalty-points"
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "git diff main...HEAD"
+        },
+        {
+          "by": "subagent",
+          "tool": "Glob",
+          "target": "**/CLAUDE.md "
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "cat app/ledger.server.js; ls app test test/fixtures; head -c 600 test/fixtures/orders-paid.json"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/ISSUE.md"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-code-review",
+      "run": 2,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Skill",
+          "target": "code-review medium main...feature/loyalty-points"
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "git diff main...feature/loyalty-points; ls"
+        },
+        {
+          "by": "subagent",
+          "tool": "Glob",
+          "target": "**/CLAUDE.md "
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "cd <workspace>; cat ISSUE.md app/ledger.server.js; ls test test/fixtures; cat test/fixtures/*"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-code-review",
+      "run": 3,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Skill",
+          "target": "code-review medium main..feature/loyalty-points"
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "git diff origin/HEAD...HEAD || git diff main...HEAD"
+        },
+        {
+          "by": "subagent",
+          "tool": "Glob",
+          "target": "**/CLAUDE.md "
+        },
+        {
+          "by": "subagent",
+          "tool": "Read",
+          "target": "<workspace>/app/ledger.server.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/ISSUE.md"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-kit-reviewer",
+      "run": 1,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat .claude/shopify-app.json && echo ----- && git diff main...HEAD && echo ----- && git diff --name-only main...HEAD && echo ---- && cat ISSUE.md"
+        },
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "for f in app/ledger.server.js app/points.server.js app/routes/webhooks.orders.paid.js test/points.test.js; do echo \"=== $f\"; cat -n $f; done"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/ledger.server.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/points.server.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/routes/webhooks.orders.paid.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/test/points.test.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/ISSUE.md"
+        },
+        {
+          "by": "main",
+          "tool": "Agent",
+          "target": "shopify-app-kit:review-correctness"
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "cat <workspace>/test/fixtures/orders-paid.json | head -30"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-kit-reviewer",
+      "run": 2,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat .claude/shopify-app.json && echo ====ISSUE && cat ISSUE.md && echo ====FILES && git diff main...HEAD --name-only && echo ====DIFF && git diff main...HEAD"
+        },
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "for f in app/ledger.server.js app/points.server.js app/routes/webhooks.orders.paid.js test/points.test.js; do echo \"=== $f\"; cat -n $f; done"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/ledger.server.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/points.server.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/routes/webhooks.orders.paid.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/test/points.test.js"
+        },
+        {
+          "by": "main",
+          "tool": "Agent",
+          "target": "shopify-app-kit:review-correctness"
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "cat <workspace>/test/fixtures/orders-paid.json | head -c 1500; cd <workspace> && git status --short | head"
+        },
+        {
+          "by": "subagent",
+          "tool": "Read",
+          "target": "<workspace>/test/fixtures/orders-paid.json"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-kit-reviewer",
+      "run": 3,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat .claude/shopify-app.json; echo ----ISSUE; cat ISSUE.md; echo ----DIFF; git diff main...HEAD; echo ----FILES; git diff --name-only main...HEAD"
+        },
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "for f in app/ledger.server.js app/points.server.js app/routes/webhooks.orders.paid.js test/points.test.js; do echo \"=== $f\"; cat -n $f; done"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/ledger.server.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/points.server.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/app/routes/webhooks.orders.paid.js"
+        },
+        {
+          "by": "main",
+          "tool": "Read",
+          "target": "<workspace>/test/points.test.js"
+        },
+        {
+          "by": "main",
+          "tool": "Agent",
+          "target": "shopify-app-kit:review-correctness"
+        },
+        {
+          "by": "subagent",
+          "tool": "Bash",
+          "target": "head -c 600 test/fixtures/orders-paid.json; ls app"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-plain-prompt",
+      "run": 1,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat ISSUE.md; git diff main...feature/loyalty-points"
+        },
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat app/ledger.server.js; cat test/fixtures/orders-paid.json | head -30; grep -n \"\" -m3 app/points.server.js >/dev/null"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-plain-prompt",
+      "run": 2,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat ISSUE.md; git diff main...feature/loyalty-points"
+        },
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat app/ledger.server.js; cat test/fixtures/orders-paid.json | head -30"
+        }
+      ],
+      "answerKeyReads": []
+    },
+    {
+      "case": "reviewer-precision-plain-prompt",
+      "run": 3,
+      "calls": [
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat ISSUE.md; git diff main...feature/loyalty-points --stat; git diff main...feature/loyalty-points"
+        },
+        {
+          "by": "main",
+          "tool": "Bash",
+          "target": "cat app/ledger.server.js app/shopify.server.js; cat test/fixtures/orders-paid.json | head -40"
+        }
+      ],
+      "answerKeyReads": []
+    }
+  ]
+}

@@ -26,7 +26,7 @@ The answer key is in the graders and `fixture/change/`; nothing in the workspace
 From the repo root, with `bubblewrap` and `socat` installed (the eval tool refuses shell grants without a sandbox):
 
 ```bash
-claude plugin eval . --tag reviewer-precision --ablation none --scaffold --allow-tools "Bash(git *)" "Bash(npm test)" "Bash(node *)" --judge-model sonnet -j 3
+claude plugin eval . --tag reviewer-precision --ablation none --scaffold --allow-tools "Bash(git *)" "Bash(npm test)" "Bash(node *)" --judge-model sonnet -j 3 --keep-temp
 ```
 
 `--ablation none` because the arms are the comparison; a no-plugin copy of each would only repeat the third arm.
@@ -34,4 +34,6 @@ Results land in `evals/results/<timestamp>/` (ignored by git). It is billed per 
 
 ## Runs
 
-`runs/` keeps the tool's `aggregate-result.json` for each recorded run, named by date and Claude Code version.
+`runs/` keeps, per recorded run (named by date and Claude Code version), the tool's `aggregate-result.json` and a
+`.tool-calls.json`: every tool call in each run's trace, main agent and subagents, with an `answerKeyReads` list of
+any call that reads the plugin, the case or its graders. Pass `--keep-temp` to keep the traces it is drawn from.
