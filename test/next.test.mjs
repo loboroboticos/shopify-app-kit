@@ -57,8 +57,6 @@ describe('next: ready issues', () => {
       assert.equal(typeof why(issue(1, { body: body(`### Touches\n\n${line}`) }), { pulls: [{ pull: pr(5), files }] }), line.startsWith('x') ? 'object' : 'string');
     }
     assert.ok(Date.now() - t < 1000);
-    assert.match(why(issue(1, { body: body('### Touches\n\nsrc/a/x?z') }), { pulls: [{ pull: pr(5), files: ['src/a/xyz'] }] }), /overlaps src\/a\/xyz/);
-    assert.equal(why(issue(1, { body: body('### Touches\n\nsrc/a/b.ts') }), { pulls: [{ pull: pr(5), files: ['src/a/c.ts'] }] }), null);
   });
   test('preflight --can exits non-zero for its work type, is missing, or the issue has no work type', () => {
     const seen = [];
@@ -76,6 +74,27 @@ describe('next: ready issues', () => {
     assert.deepEqual(seen, ['agent:ci-2']);
   });
   test('a human:* issue waits on the maintainer', () => assert.match(why(issue(1, { labels: [{ name: 'lane:standard' }, { name: 'human:decision' }] })), /waits on the maintainer/));
+});
+
+describe('next: the Touches reader', () => {
+  const overlaps = (line, file) => { const r = why(issue(1, { body: body(`### Touches\n\n${line}`) }), { pulls: [{ pull: pr(5), files: [file] }] }); return r === null ? 'ready' : /overlaps/.test(r) ? 'overlap' : /not a path/.test(r) ? 'not a path' : r; };
+  const table = [
+    ['src/a', 'src/a/x.ts', 'overlap'], ['src/a/', 'src/a/x.ts', 'overlap'], ['src/a/**', 'src/a/x.ts', 'overlap'], ['src/a/', 'src/a', 'overlap'],
+    ['src/a', 'src/ab/x.ts', 'overlap'], ['src/a/', 'src/ab/x.ts', 'ready'], ['src/a/b.ts', 'src/a/c.ts', 'ready'], ['src/a/x?z', 'src/a/xyz', 'overlap'],
+    ['**/x.ts', 'q/w.ts', 'overlap'], ['*', 'q/w.ts', 'overlap'], ['./src/a', 'src/a/x.ts', 'overlap'], ['- [ ] src/a', 'src/a/x.ts', 'overlap'],
+    ['- [x] src/a', 'src/a/x.ts', 'overlap'], ['1. src/a', 'src/a/x.ts', 'overlap'], ['* src/a', 'src/a/x.ts', 'overlap'], ['"src/a"', 'src/a/x.ts', 'overlap'],
+    ["'src/a'", 'src/a/x.ts', 'overlap'], ['`src/a`', 'src/a/x.ts', 'overlap'], ['src/{a,b}/x', 'src/a/x.ts', 'overlap'],
+    ['src//a', 'src/a/x.ts', 'not a path'], ['~/src/a', 'src/a/x.ts', 'not a path'], ['src/a/../a', 'src/a/x.ts', 'not a path'], ['/src/a', 'src/a/x.ts', 'not a path'],
+    ['src/a/x.ts (the file)', 'src/a/x.ts', 'not a path'], ['src/a:', 'src/a/x.ts', 'not a path'], ['Files: src/a', 'src/a/x.ts', 'not a path'], ['[src/a](x)', 'src/a/x.ts', 'not a path'],
+    ['./', 'src/a/x.ts', 'not a path'], ['..', 'src/a/x.ts', 'not a path'],
+  ];
+  for (const [line, file, want] of table) test(`${JSON.stringify(line)} against ${file}: ${want}`, () => assert.equal(overlaps(line, file), want));
+  test('one line that is not a path stops the issue even with no open PR', () => assert.match(why(issue(1, { body: body('### Touches\n\nsrc/a\nsee the notes') })), /not a path/));
+  test('the Required capabilities field treats human:* like the label', () => {
+    const i = issue(1, { labels: [{ name: 'lane:standard' }], body: body('### Required capabilities\n\nhuman:account') });
+    assert.match(why(i), /waits on the maintainer/);
+    assert.deepEqual(n.owner({ issues: [i], pulls: [] }, REPO, {}, {}).map((x) => x.why), ['human:account work']);
+  });
 });
 
 describe('pr-check exports shared with next', () => {

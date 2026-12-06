@@ -18,7 +18,7 @@ days, and colliding PRs cost one milestone 18 PRs and 69 commits.
 
 ### Budget
 
-- `dir/scripts` 193 to 383, `dir/test` 4998 to 5194 and `file/CHANGELOG.md` 958 to 974 hold `next.mjs`, its test and
+- `dir/scripts` 193 to 390, `dir/test` 4998 to 5213 and `file/CHANGELOG.md` 958 to 974 hold `next.mjs`, its test and
   this entry; `dir/hooks` 2868 to 2873 and `file/hooks/pr-check.mjs` 193 to 198 hold the exported approval predicate (https://github.com/loboroboticos/shopify-app-kit/issues/193).
 
 ## 0.23.8

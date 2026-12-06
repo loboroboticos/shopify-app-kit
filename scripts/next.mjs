@@ -7,11 +7,11 @@
 //   node next.mjs --owner                          what waits on the maintainer
 //   node next.mjs rework <base>..<head> [--baseline <file.json>]
 // Ready: one lane:* label, an Acceptance criteria section, no open issue under Blocked by, no hold label, no open PR
-// naming it, no Touches line whose literal prefix (up to its first * or ?) starts a file an open PR changes, and
+// naming it, no Touches line whose literal prefix (up to its first glob character) starts a file an open PR changes, and
 // `preflight.mjs --can <work type>` exits 0. The
 // work type is the issue's `code only`, `agent:*` or `human:*` label, else its Required capabilities field; any other
 // value is a reason and never a preflight argument.
-// --owner: `human:*` issues, lane:ui issues with no "Owner has seen it" link, and open lane:guarded or release PRs with
+// --owner: `human:*` issues (label or Required capabilities field), lane:ui issues with no "Owner has seen it" link, and open lane:guarded or release PRs with
 // no `ok <head sha>` comment pr-check would count (it is pr-check's own predicate); a PR whose issue or comments cannot be
 // read, or whose body has other than one closing link, is listed with that reason. It needs a readable manifest.
 // rework: for the PRs merged in the range, review rounds (changes-requested reviews plus kit-review markers that are
@@ -35,12 +35,19 @@ const firstLine = (s) => String(s ?? '').replace(/\r\n/g, '\n').split('\n')[0].t
 const ascii = (s) => String(s).replace(/[^\x20-\x7e]/g, ' ');
 // Same-repository issue or PR numbers named in text: `#N` or a link into repo; a link into another repository is not.
 const refs = (s, repo) => [...String(s ?? '').matchAll(new RegExp(`(?<![\\w/])#(\\d+)\\b|https://github\\.com/${repo.replace(/[.\\]/g, '\\$&')}/(?:issues|pull)/(\\d+)\\b`, 'g'))].map((m) => Number(m[1] ?? m[2]));
+const human = (i) => [...names(i), section(i.body, 'Required capabilities').split('\n')[0].trim()].find((n) => /^human:/.test(n));
+// A Touches line as its literal prefix (up to the first glob character), or null when it is not a path. Every pattern
+// here is fixed and anchored; none is built from the text.
+export function prefix(line) {
+  const c = line.trim().replace(/^(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, '').replace(/^(["'`])(.*)\1$/, '$2').replace(/^\.\//, '');
+  return /^[\w@.\-/*?{}[\],!]+$/.test(c) && !/^\/|\/\/|(?:^|\/)\.\.(?:\/|$)/.test(c) ? c.split(/[*?{}[\],!]/)[0] : null;
+}
 const workType = (issue) => names(issue).find((n) => n === 'code only' || /^(agent|human):/.test(n)) ?? (section(issue.body, 'Required capabilities').split('\n')[0].trim() || null);
 
 // First reason this open issue cannot start now, or null. data: { repo, issues (open, no PRs), pulls: [{ pull, files, error }]
 // (files null with the error when they could not be read) }; can(workType) is preflight's exit code, null when it cannot run.
 export function reason(issue, { repo, issues, pulls }, can) {
-  if (names(issue).some((n) => /^human:/.test(n))) return 'waits on the maintainer (human:* work)';
+  if (human(issue)) return 'waits on the maintainer (human:* work)';
   if (!issueLane(issue)) return 'no single lane: give it one lane:* label (or a valid Lane field)';
   if (!section(issue.body, 'Acceptance criteria')) return 'no Acceptance criteria section';
   const open = new Set(issues.map((i) => i.number));
@@ -49,11 +56,11 @@ export function reason(issue, { repo, issues, pulls }, can) {
   if (names(issue).includes('hold')) return 'labelled hold';
   const naming = pulls.find(({ pull }) => refs(pull.body, repo).includes(issue.number) || Number(/^claude\/(\d+)-/.exec(pull.head?.ref ?? '')?.[1]) === issue.number);
   if (naming) return `open PR #${naming.pull.number} names it`;
-  // A Touches line matches by its literal prefix, up to the first * or ?; no pattern is built from issue text.
-  const prefixes = section(issue.body, 'Touches').split('\n').map((l) => l.replace(/^\s*[-*+]\s+/, '').replace(/`/g, '').trim()).filter(Boolean).map((l) => l.split(/[*?]/)[0]);
+  const prefixes = section(issue.body, 'Touches').split('\n').filter((l) => l.trim()).map(prefix);
+  if (prefixes.includes(null)) return 'a Touches line is not a path; write one path or glob per line';
   for (const { pull, files, error } of pulls) {
     if (prefixes.length && !files) return `cannot check Touches: the files of open PR #${pull.number} could not be read (${error})`;
-    const f = (files ?? []).find((x) => prefixes.some((pre) => x.startsWith(pre)));
+    const f = (files ?? []).find((x) => prefixes.some((pre) => x.startsWith(pre) || x === pre.replace(/\/$/, '')));
     if (f) return `Touches overlaps ${f}, changed by open PR #${pull.number}`;
   }
   const type = workType(issue);
@@ -67,8 +74,8 @@ export function reason(issue, { repo, issues, pulls }, can) {
 export function owner(data, repo, review, comments) {
   const out = [];
   for (const i of data.issues) {
-    const human = names(i).find((n) => /^human:/.test(n));
-    if (human) out.push({ kind: 'issue', number: i.number, why: `${human} work` });
+    const h = human(i);
+    if (h) out.push({ kind: 'issue', number: i.number, why: `${h} work` });
     else if (issueLane(i) === 'ui' && !seenLink(i, repo)) out.push({ kind: 'issue', number: i.number, why: 'lane:ui with no "Owner has seen it" link' });
   }
   for (const { pull, lane, problem } of data.pulls) {
