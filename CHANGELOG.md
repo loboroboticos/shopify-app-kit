@@ -5,6 +5,23 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.3
+
+One small required check, `pr-check`, blocks a merge while a PR's text, lane, review, hold or the maintainer's typed
+`ok` is wrong, and that comment clears it. Evidence: a consumer's receipt gate bound nothing; 6 of 8 changes-needed
+PRs merged anyway. `hooks/pr-check.mjs` and `hooks/kit-pr-check.yml`, vendored by `sync`, post `shopify-app-kit/pr-check`.
+
+### Deprecated
+
+- The review receipt gate, `hooks/review-gate.mjs` and `hooks/kit-review-gate.yml`, replaced by pr-check; deprecated in 0.23.3 (deleted in 0.24.0).
+- The `review-gate:override` label, which only the gate reads; deprecated in 0.23.3 (deleted in 0.24.0).
+- `review.independentFor` stays deprecated since 0.23.2; pr-check reads `review.guarded` only.
+
+### Budget
+
+- `hooks/` 2575 -> 2782 lines: pr-check (163, its own ceiling) and its workflow, while the deprecated gate stays a minor.
+  `test/` 4388 -> 4583: the pr-check rules, its recorded dry run and the workflow test. `CHANGELOG.md` 956 -> 973.
+
 ## 0.23.2
 
 One shape for each PR and issue, lane, hold and live-run labels, and manifest keys for guarded and UI paths.

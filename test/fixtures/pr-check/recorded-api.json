@@ -1,0 +1,11 @@
+{
+  "/pulls/7": { "number": 7, "title": "Merchants pick a billing plan", "draft": false, "changed_files": 1, "labels": [], "user": { "login": "dev" },
+    "base": { "ref": "main", "sha": "1234567000000000000000000000000000000000" }, "head": { "ref": "claude/12-plans", "sha": "abcdef1000000000000000000000000000000000" },
+    "body": "Adds plan selection so a merchant can upgrade.\n\nVerified: npm test, 41 pass.\n\nNot run: a charge on a dev store.\n\nSurprises: none.\n\nCloses #12" },
+  "/issues/12": { "number": 12, "labels": [{ "name": "lane:guarded" }], "body": "### Acceptance criteria\n\n1. A merchant can pick a plan.\n\n### Lane\n\nguarded" },
+  "/pulls/7/files?per_page=100&page=1": [{ "filename": "app/billing/plan.ts" }],
+  "/pulls/7/reviews?per_page=100&page=1": [],
+  "/issues/7/comments?per_page=100&page=1": [{ "user": { "login": "maint" }, "body": "ok 1234567", "performed_via_github_app": null }],
+  "/issues/12/comments?per_page=100&page=1": [],
+  "/commits/abcdef1000000000000000000000000000000000/statuses?per_page=100": [{ "context": "shopify-app-kit/review", "state": "success" }]
+}
