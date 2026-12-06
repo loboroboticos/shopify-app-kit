@@ -1,5 +1,5 @@
 # .github/workflows/kit-pr-check.yml: vendored by /shopify-app-kit:sync with .github/kit/pr-check.mjs; never edit here.
-# shopify-app-kit v0.23.3
+# shopify-app-kit v0.23.4
 # Posts the commit status "shopify-app-kit/pr-check" on a PR's head: failure, with each fix, while its text, lane,
 # review, hold or the maintainer's typed `ok` is wrong, or when an API call fails. Require that context, with GitHub
 # Actions as its source, on branches.default and promotion.to. The rules and limits are in the script's header; a new

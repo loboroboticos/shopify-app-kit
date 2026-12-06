@@ -94,7 +94,7 @@ describe('docs mirror their sources', () => {
   });
 
   test('every version-bump sentence lists exactly the directories CI watches', () => {
-    for (const [file, from, to] of [['README.md', 'Any change under', 'version bump'], ['.claude/rules/kit.md', 'Every change under', 'bumps the version'], ['skills/kit-dev/SKILL.md', 'Any change under', 'bumps the version'], ['skills/kit-dev/references/add.md', 'Any addition under', 'requires a version bump']]) {
+    for (const [file, from, to] of [['README.md', 'Any change under', 'version bump'], ['.claude/rules/kit.md', 'Every change under', 'bumps the version'], ['.claude/skills/kit-dev/SKILL.md', 'Any change under', 'bumps the version'], ['.claude/skills/kit-dev/references/add.md', 'Any addition under', 'requires a version bump']]) {
       const dirs = uniq(ticks(region(read(file), from, to)).filter((t) => t.endsWith('/')).map((t) => t.slice(0, -1)));
       assert.deepEqual(dirs, bumpDirs, `${file}: the version-bump directories`);
     }
@@ -103,7 +103,7 @@ describe('docs mirror their sources', () => {
   test('every doc that lists the validate commands lists exactly the ones CI runs', () => {
     const ci = uniq([...read('.github', 'workflows', 'ci.yml').matchAll(/^\s+(claude plugin validate [^\n]+)$/gm)].map((m) => m[1].trim()));
     assert.ok(ci.length > 0, 'ci.yml runs claude plugin validate');
-    for (const file of ['README.md', 'skills/kit-dev/SKILL.md', '.claude/rules/kit.md']) {
+    for (const file of ['README.md', '.claude/skills/kit-dev/SKILL.md', '.claude/rules/kit.md']) {
       const listed = uniq([...read(file).matchAll(/^(claude plugin validate [^\n]+)$/gm)].map((m) => m[1].trim()));
       assert.deepEqual(listed, ci, `${file}: the validate commands`);
     }
@@ -147,8 +147,8 @@ describe('docs mirror their sources', () => {
 
   test('kit-dev states the skill cap and the parity constants as the tests define them', () => {
     const cap = JSON.parse(read('test', 'budget.json')).classes.skill;
-    assert.ok(read('skills', 'kit-dev', 'SKILL.md').includes(`at most ${cap} lines`), `kit-dev/SKILL.md says "at most ${cap} lines"`);
-    const add = read('skills', 'kit-dev', 'references', 'add.md');
+    assert.ok(read('.claude', 'skills', 'kit-dev', 'SKILL.md').includes(`at most ${cap} lines`), `kit-dev/SKILL.md says "at most ${cap} lines"`);
+    const add = read('.claude', 'skills', 'kit-dev', 'references', 'add.md');
     assert.ok(add.includes(`Every SKILL.md stays at or under ${cap} lines`), `add.md says "Every SKILL.md stays at or under ${cap} lines"`);
     assert.deepEqual(uniq(after(add, 'disallowedTools: ', '`').split(', ')), uniq(constant('test/agents-parity.test.mjs', 'MUST_DISALLOW')));
     assert.deepEqual(uniq(after(add, 'export const meta = { ', ' }').split(', ')), uniq(constant('test/workflows-parity.test.mjs', 'META_KEYS')));

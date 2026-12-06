@@ -1,6 +1,7 @@
 ---
 name: classify
 description: Add cheap, high-speed classification (Jev / TypeSafe) to a Shopify app as a first-class capability: one guarded transport, a `classify` manifest section that registers every label set and a per-tenant budget, and a calibrated confidence the caller thresholds on to auto-act or escalate. Use when adding or changing a classification call, a label set, a classify budget or threshold, an operator MCP classify tool, or when a review asks how the app classifies text.
+disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash(jq *), Bash(cat *), Bash(grep *), Bash(node *), Bash(npm test*), Bash(pnpm test*)
 ---
 
