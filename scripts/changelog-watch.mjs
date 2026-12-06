@@ -30,91 +30,119 @@ const NOT_PLAIN = /[^\p{L}\p{N} .,:;'"()/+_&-]/gu;
 const SLUG_CHAR = /[a-z0-9_-]/;
 const PLAIN_NAME = /^[\p{L}\p{N} .,:;'"()/+_&-]+$/u;
 
-// Index of `<name` followed by whitespace or `>` in [from, end), else -1. Each probe moves forward: linear.
-function openAt(text, name, from, end) {
-  for (let i = text.indexOf(`<${name}`, from); i >= 0 && i < end; i = text.indexOf(`<${name}`, i + 1)) {
-    if (/[\s>]/.test(text[i + name.length + 1] ?? '')) return i;
-  }
-  return -1;
-}
-
-// The content of the first <name ...>...</name> in [from, end) as { value, next }, or null when absent or unclosed.
-function readTag(text, name, from, end) {
-  const i = openAt(text, name, from, end);
-  if (i < 0) return null;
-  const start = text.indexOf('>', i);
-  const close = start < 0 ? -1 : text.indexOf(`</${name}>`, start);
-  if (close < 0 || close >= end) return null;
-  return { value: text.slice(start + 1, close), next: close + name.length + 3 };
-}
-
 const ENTITIES = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
-// Unwraps CDATA and decodes entities once; input is cut to 4 KB first.
+// Decodes the five XML entities and character references once. Any other entity, such as one a DOCTYPE declares,
+// becomes a space: it is never expanded.
 export function decode(s) {
-  let raw = String(s ?? '').slice(0, MAX_RAW), out = '';
-  for (let i = 0; i < raw.length;) {
-    const a = raw.indexOf('<![CDATA[', i);
-    if (a < 0) { out += raw.slice(i); break; }
-    const b = raw.indexOf(']]>', a + 9);
-    if (b < 0) { out += raw.slice(i, a) + raw.slice(a + 9); break; }
-    out += raw.slice(i, a) + raw.slice(a + 9, b);
-    i = b + 3;
-  }
-  return out.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi, (m, e) => {
-    if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? ' ';
+  return String(s ?? '').replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi, (m, e) => {
+    if (e[0] !== '#') return ENTITIES[e] ?? ' ';
     const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
     return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
   });
 }
 
 // A link is used only when its trimmed text is exactly https://shopify.dev/changelog/<slug>.
-export const safeUrl = (raw) => { const t = decode(raw).trim(); return POST_URL.test(t) ? t : null; };
+export const safeUrl = (text) => { const t = String(text ?? '').trim(); return POST_URL.test(t) ? t : null; };
 
 // Plain letters, digits and a few marks; no markdown, HTML, @mention, #reference or control character survives.
-export function cleanTitle(raw, cap = TITLE_CAP) {
-  const plain = decode(raw).normalize('NFC').replace(NOT_PLAIN, ' ').replace(/ {2,}/g, ' ').trim();
+export function cleanTitle(text, cap = TITLE_CAP) {
+  const plain = String(text ?? '').normalize('NFC').replace(NOT_PLAIN, ' ').replace(/ {2,}/g, ' ').trim();
   const chars = Array.from(plain);
   return chars.length > cap ? `${chars.slice(0, cap - 3).join('').trimEnd()}...` : plain;
 }
 
-// An RFC 822 or ISO 8601 date read strictly; one with no zone is UTC, not the runner's local time. Else NaN.
+// An RFC 822 or ISO 8601 date read strictly; one with no zone is UTC, not the runner's local time. A date that
+// cannot exist (31 Feb, hour 25, month 13) is NaN.
 const MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdec';
 const offset = (z) => { const m = /^([+-])(\d{2}):?(\d{2})$/.exec(z ?? ''); return m ? (m[1] === '-' ? -1 : 1) * (m[2] * 60 + +m[3]) * 60000 : 0; };
-export function parseDate(raw) {
-  const s = decode(raw).trim().slice(0, 100);
+function utc(y, mo, d, h, mi, sec, zone) {
+  if (!(mo >= 0 && mo <= 11 && d >= 1 && h <= 23 && mi <= 59 && sec <= 59)) return NaN;
+  const t = Date.UTC(y, mo, d, h, mi, sec);
+  return new Date(t).getUTCDate() === d ? t - offset(zone) : NaN;
+}
+export function parseDate(text) {
+  const s = String(text ?? '').trim().slice(0, 100);
   let m = /^(?:[A-Za-z]{3}, *)?(\d{1,2}) ([A-Za-z]{3}) (\d{4}) (\d{2}):(\d{2})(?::(\d{2}))?(?: (?:GMT|UTC|UT|Z|([+-]\d{4})))?$/.exec(s);
-  if (m) { const mo = MONTHS.indexOf(m[2].toLowerCase()); return mo < 0 || mo % 3 ? NaN : Date.UTC(+m[3], mo / 3, +m[1], +m[4], +m[5], +(m[6] ?? 0)) - offset(m[7]); }
+  if (m) { const mo = MONTHS.indexOf(m[2].toLowerCase()); return mo < 0 || mo % 3 ? NaN : utc(+m[3], mo / 3, +m[1], +m[4], +m[5], +(m[6] ?? 0), m[7]); }
   m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(s);
-  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)) - offset(m[7]) : NaN;
+  return m ? utc(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0), m[7]) : NaN;
 }
 
-// Returns { items, skipped } or throws when the text is not a whole RSS feed or holds no item.
+const FIELDS = new Set(['title', 'link', 'pubDate', 'atom:published', 'category']);
+const NAME = /[A-Za-z_][\w.:-]*/y;
+
+// Reads the feed in one pass: a tokenizer (comments, CDATA, processing instructions, a DOCTYPE, tags, text) and a
+// stack of open elements. An item's fields are the text of its direct children. Every scan starts where the last
+// ended, so no part of the feed is read twice. Returns { items, skipped }; throws on anything not a well-formed
+// <rss><channel> document, on more than MAX_ITEMS items, or on no item.
 export function parseFeed(text) {
-  if (typeof text !== 'string' || !/^\s*(?:<\?xml[^>]*\?>\s*)?<rss[\s>]/.test(text.slice(0, 512))) throw new Error('the feed is not RSS (no <rss> root)');
-  const body = text.trimEnd(), channelEnd = body.lastIndexOf('</channel>');
-  if (!body.endsWith('</rss>') || channelEnd < 0 || body.slice(channelEnd + 10, -6).trim()) throw new Error('the feed is truncated or malformed (it must end </channel></rss>)');
-  const items = [];
-  let skipped = 0;
-  for (let n = 0, at = 0; n < MAX_ITEMS; n++) {
-    const open = openAt(body, 'item', at, channelEnd);
-    if (open < 0) break;
-    const end = body.indexOf('</item>', open);
-    if (end < 0 || end > channelEnd) throw new Error('an <item> is not closed');
-    if (openAt(body, 'item', open + 5, end) >= 0) throw new Error('an <item> opens inside another');
-    at = end + 7;
-    const desc = readTag(body, 'description', open, end);
-    const descAt = desc ? openAt(body, 'description', open, end) : -1;
-    const block = desc ? body.slice(open, descAt) + body.slice(desc.next, end) : body.slice(open, end);
-    const pub = readTag(block, 'pubDate', 0, block.length), atom = readTag(block, 'atom:published', 0, block.length);
-    const published = [pub, atom].map((t) => (t ? parseDate(t.value) : NaN)).find(Number.isFinite);
-    const link = readTag(block, 'link', 0, block.length), title = readTag(block, 'title', 0, block.length);
-    if (!Number.isFinite(published) || !link) { skipped++; continue; }
-    const categories = [];
-    for (let c = 0, from = 0, t; c < MAX_CATEGORIES && (t = readTag(block, 'category', from, block.length)); c++, from = t.next) {
-      categories.push(decode(t.value.slice(0, 200)).replace(/\s+/g, ' ').trim().toLowerCase());
+  if (typeof text !== 'string') throw new Error('the feed is not text');
+  const stack = [], items = [], fail = (why) => { throw new Error(`the feed is malformed: ${why}`); };
+  const upto = (s, from, what) => { const j = text.indexOf(s, from); return j < 0 ? fail(`an unclosed ${what}`) : j; };
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0, rooted = false, channel = false, item = null, field = null, skipped = 0;
+  const collecting = () => field && stack.at(-1) === field.el && field.text.length < MAX_RAW;
+  const add = (chunk) => { field.text += chunk.slice(0, MAX_RAW - field.text.length); };
+  while (i < text.length) {
+    const lt = text.indexOf('<', i), stop = lt < 0 ? text.length : lt;
+    if (stop > i) {
+      if (!stack.length && text.slice(i, stop).trim()) fail('text outside the root');
+      if (collecting()) add(decode(text.slice(i, Math.min(stop, i + MAX_RAW))));
+      i = stop;
+    } else if (text.startsWith('<!--', i)) i = upto('-->', i + 4, 'comment') + 3;
+    else if (text.startsWith('<![CDATA[', i)) {
+      if (!stack.length) fail('CDATA outside the root');
+      const j = upto(']]>', i + 9, 'CDATA section');
+      if (collecting()) add(text.slice(i + 9, Math.min(j, i + 9 + MAX_RAW)));
+      i = j + 3;
+    } else if (text.startsWith('<?', i)) i = upto('?>', i + 2, 'processing instruction') + 2;
+    else if (text.startsWith('<!DOCTYPE', i)) {
+      if (rooted) fail('a DOCTYPE after the root');
+      let j = i + 9;
+      for (let q; (q = text[j]) !== '>'; j++) {
+        if (q === undefined) fail('an unclosed DOCTYPE');
+        if (q === '"' || q === "'") j = upto(q, j + 1, 'DOCTYPE literal');
+        else if (q === '[') j = upto(']', j + 1, 'DOCTYPE internal subset');
+      }
+      i = j + 1;
+    } else if (text[i + 1] === '/') {
+      const j = upto('>', i + 2, 'close tag'), name = text.slice(i + 2, j).trim(), el = stack.pop();
+      if (el !== name) fail(`</${name.slice(0, 40)}> closes <${String(el).slice(0, 40)}>`);
+      if (field && name === field.el && stack.at(-1) === 'item') {
+        const v = field.text;
+        if (name === 'category') { if (item.categories.length < MAX_CATEGORIES) item.categories.push(v.slice(0, 200).replace(/\s+/g, ' ').trim().toLowerCase()); }
+        else item[name] = v;
+        field = null;
+      } else if (item && name === 'item' && stack.length === 2) {
+        const published = [item.pubDate, item['atom:published']].map(parseDate).find(Number.isFinite);
+        if (Number.isFinite(published) && item.link) items.push({ title: item.title, link: item.link, published, categories: item.categories });
+        else skipped++;
+        item = null;
+      }
+      i = j + 1;
+    } else {
+      NAME.lastIndex = i + 1;
+      const name = NAME.exec(text)?.[0] ?? fail('a tag with no name');
+      let j = i + 1 + name.length;
+      for (let q; (q = text[j]) !== '>'; j++) {
+        if (q === undefined) fail(`an unclosed <${name.slice(0, 40)}> tag`);
+        if (q === '"' || q === "'") j = upto(q, j + 1, 'attribute value');
+      }
+      const empty = text[j - 1] === '/', parent = stack.at(-1);
+      if (!stack.length) { if (rooted) fail('a second root'); if (name !== 'rss') fail(`the root is <${name.slice(0, 40)}>, not <rss>`); rooted = true; }
+      if (name === 'channel' && parent === 'rss' && stack.length === 1) channel = true;
+      if (name === 'item' && parent === 'channel' && stack.length === 2 && !empty) {
+        if (items.length + skipped === MAX_ITEMS) fail(`more than ${MAX_ITEMS} items`);
+        item = { title: '', link: '', pubDate: '', 'atom:published': '', categories: [] };
+      }
+      if (!empty) {
+        if (item && parent === 'item' && stack.length === 3 && FIELDS.has(name)) field = { el: name, text: '' };
+        stack.push(name);
+      }
+      i = j + 1;
     }
-    items.push({ title: title ? title.value.slice(0, MAX_RAW) : '', link: link.value.slice(0, 1024), published, categories });
   }
+  if (stack.length) fail(`<${stack.at(-1).slice(0, 40)}> is not closed`);
+  if (!rooted || !channel) throw new Error('the feed is not RSS (no <rss> root with a <channel>)');
   if (items.length === 0) throw new Error('the feed held no item');
   return { items, skipped };
 }
@@ -126,7 +154,7 @@ export function select(items, now) {
   for (const it of items.slice(0, MAX_ITEMS)) {
     const age = now - it.published;
     if (age < 0 || age > WINDOW_MS) continue;
-    if (!it.categories.some((c) => CATEGORIES.has(c)) && !TITLE_WORDS.test(decode(it.title))) continue;
+    if (!it.categories.some((c) => CATEGORIES.has(c)) && !TITLE_WORDS.test(it.title)) continue;
     const url = safeUrl(it.link);
     if (!url) { skipped++; continue; }
     if (seen.has(url)) continue;

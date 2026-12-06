@@ -19,6 +19,7 @@ const item = ({ title = 'A post', at = NOW - DAY, cats = ['API'], link = 'https:
   `<item><title>${title}</title><description><![CDATA[ <p>Body text @someone #12</p> ]]></description><pubDate>${date ?? rfc(at)}</pubDate>${cats.map((c) => `<category>${c}</category>`).join('')}<link>${link}</link></item>`;
 const feed = (...items) => `<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>${items.join('\n')}</channel></rss>`;
 const picked = (...items) => select(parseFeed(feed(...items)).items, NOW).posts;
+const titled = (title) => picked(item({ title, cats: ['Action Required'] }))[0].title;
 
 // A stub REST client: `cited` maps a URL to the issue that cites it; `failSearch`/`failCreate` make a call fail.
 // `search` overrides the search answer's fields (incomplete_results, total_count).
@@ -78,6 +79,9 @@ describe('the window', () => {
       assert.equal(parseDate('Fri, 04 Dec 2026 20:00:00'), Date.UTC(2026, 11, 4, 20));
       assert.equal(parseDate('2026-12-04T20:00:00'), Date.UTC(2026, 11, 4, 20));
       assert.equal(parseDate('Fri, 04 Dec 2026 20:00:00 -0500'), Date.UTC(2026, 11, 5, 1));
+      for (const bad of ['31 Feb 2026 10:00:00 +0000', '04 Dec 2026 25:00:00 +0000', '04 Dec 2026 10:60:00 +0000', '2026-13-01T00:00:00Z', '2026-02-30T00:00:00Z', 'soon +0000']) {
+        assert.ok(Number.isNaN(parseDate(bad)), bad);
+      }
     } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
   });
 });
@@ -103,11 +107,11 @@ describe('the selection', () => {
 describe('a title from the feed', () => {
   test('loses markdown, HTML, mentions, references and control characters', () => {
     assert.equal(cleanTitle('`code` **bold** [a](https://x.y)'), 'code bold a (https://x.y)');
-    assert.equal(cleanTitle('&lt;b&gt;x&lt;/b&gt; &amp; y'), 'b x /b & y');
-    assert.equal(cleanTitle('A &amp; B'), 'A & B');
+    assert.equal(titled('&lt;b&gt;x&lt;/b&gt; &amp; y'), 'b x /b & y');
+    assert.equal(titled('A &amp; B'), 'A & B');
     assert.equal(cleanTitle('ping @someone about #123 and owner/repo#4'), 'ping someone about 123 and owner/repo 4');
     assert.equal(cleanTitle('one\ntwo\u0000three‮four'), 'one two three four');
-    assert.equal(cleanTitle('&amp;lt;script&amp;gt;'), '&lt;script&gt;', 'decoded once; it sits in a code span, so it shows as typed');
+    assert.equal(titled('&amp;lt;script&amp;gt;'), '&lt;script&gt;', 'decoded once; it sits in a code span, so it shows as typed');
   });
   test('is capped at 140 characters', () => {
     const t = cleanTitle('Must '.repeat(100));
@@ -196,6 +200,47 @@ describe('a failed feed exits 1 and opens nothing', () => {
       try { parseFeed(bad); } catch { /* a refusal is fine; the time is the point */ }
       assert.ok(performance.now() - start < 500, `${t} took ${Math.round(performance.now() - start)} ms`);
     }
+  });
+});
+
+describe('the feed structure', () => {
+  const must = (slug) => item({ title: 'Must act', link: `https://shopify.dev/changelog/${slug}` });
+  const ms = (f) => { const t = performance.now(); try { parseFeed(f); } catch { /* the time is the point */ } return performance.now() - t; };
+  test('5,000 items with no description and a 15 MB tail, and 4,900 items of 3 KB, each read in under a second', () => {
+    const bare = `<item><title>Plain</title><pubDate>${rfc(NOW - 30 * DAY)}</pubDate><link>https://shopify.dev/changelog/x</link></item>`;
+    const tail = feed(...Array(5000).fill(bare), `<extra>${'a'.repeat(15 * 1024 * 1024)}</extra>`);
+    const wide = feed(...Array(4900).fill(item({ title: 'Plain', at: NOW - 30 * DAY }).replace('Body text', 'x'.repeat(3000))));
+    for (const [name, f] of [['tail', tail], ['wide', wide]]) assert.ok(ms(f) < 1000, `${name} took ${Math.round(ms(f))} ms`);
+    assert.equal(parseFeed(tail).items.length, 5000);
+    assert.throws(() => parseFeed(feed(...Array(5001).fill(bare))), /more than 5000 items/);
+  });
+  test('a comment holding a whole item is not a post', () => {
+    assert.deepEqual(picked(`<!-- ${must('ghost')} -->`, must('real')).map((p) => p.url), ['https://shopify.dev/changelog/real']);
+  });
+  test('CDATA holding </item><item> before or after the link leaves both items whole', () => {
+    const trick = '<description><![CDATA[</item><item><title>Must ghost</title><link>https://shopify.dev/changelog/ghost</link>]]></description>';
+    const before = `<item><title>Must act</title>${trick}<pubDate>${rfc(NOW - DAY)}</pubDate><link>https://shopify.dev/changelog/one</link></item>`;
+    const after = `<item><title>Must act</title><pubDate>${rfc(NOW - DAY)}</pubDate><link>https://shopify.dev/changelog/two</link>${trick}</item>`;
+    assert.deepEqual(picked(before, after).map((p) => p.url).sort(), ['https://shopify.dev/changelog/one', 'https://shopify.dev/changelog/two']);
+  });
+  test('a nested <source><title> or a channel <image><title><link> is not read as the post', () => {
+    const nested = item({ title: 'Must act', link: 'https://shopify.dev/changelog/real' }).replace('<title>', '<source url="x"><title>Plain</title><link>https://shopify.dev/changelog/fake</link></source><title>');
+    const image = '<image><title>Must image</title><link>https://shopify.dev/changelog/image</link><url>x</url></image>';
+    assert.deepEqual(picked(image, nested).map((p) => [p.url, p.title]), [['https://shopify.dev/changelog/real', 'Must act']]);
+  });
+  test('a close tag that does not match, an unclosed element, a second root and two joined feeds fail the run', () => {
+    for (const bad of [feed(must('a').replace('</title>', '</titl>')), feed(item({ cats: ['Action Required'] }).replace('</category>', '</categor>')),
+      feed(must('a')).replace('</rss>', ''), `${feed(must('a'))}<rss><channel></channel></rss>`, `${feed(must('a'))}\n${feed(must('b'))}`, `${feed(must('a'))} stray`]) {
+      assert.throws(() => parseFeed(bad), /malformed|not RSS/);
+    }
+  });
+  test('an XML declaration with a DOCTYPE, an internal subset, a BOM and > in a quoted attribute all parse; no declared entity is expanded', () => {
+    const body = feed(must('a')).replace('<?xml version="1.0"?>', '');
+    assert.equal(parseFeed(`<?xml version="1.0"?>\n<!DOCTYPE rss>\n${body}`).items.length, 1);
+    const subset = `<?xml version="1.0"?><!DOCTYPE rss [ <!ENTITY x "Must act now"> ]>${body.replace('<title>Must act</title>', '<title>&x;</title>')}`;
+    assert.ok(!parseFeed(subset).items[0].title.includes('Must'), 'the declared entity is not expanded');
+    assert.equal(parseFeed(`\ufeff${feed(must('a'))}`).items.length, 1);
+    assert.equal(parseFeed(feed(must('a').replace('<link>', '<link rel="a>b" x=\'>\'>'))).items[0].link, 'https://shopify.dev/changelog/a');
   });
 });
 
