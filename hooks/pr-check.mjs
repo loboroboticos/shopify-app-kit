@@ -5,10 +5,10 @@
 // conversation comments over REST as data only, never runs PR code, and posts the commit status
 // "shopify-app-kit/pr-check" on the PR head. Every failure line ends with its fix. Zero dependencies; node 20+.
 //   Work PR (into branches.default): title <= 70 characters, body <= 200 words, `Verified:` and `Not run:` lines and
-//   one `Closes #N` or `Part of #N`, or a batch of two to five `Closes #N`, each outside a code fence; each issue has
-//   Acceptance criteria and a lane (one lane:* label, else its `### Lane` field). The lane, a batch's highest, is at
-//   or above the floor of the review.ui and review.guarded paths (less review.guardedExcept; the manifest is always
-//   guarded); a batch takes only trivial and standard issues and no floor path.
+//   one `Closes #N` (or any keyword GitHub closes on) or `Part of #N`, or a batch of two to five closing links, each
+//   outside a code fence; each issue has Acceptance criteria and a lane (one lane:* label, else its `### Lane` field).
+//   The lane, a batch's highest, is at or above the floor of the review.ui paths and the guarded ones (review.guarded
+//   less review.guardedExcept, and always ALWAYS); a batch takes only trivial and standard issues and no floor path.
 //   Release PR (promotion.from into promotion.to): <= 500 words, an opening `Verdict:` line naming the head commit,
 //   `Not run:`, `Roll back:` and `Cannot be undone:`, no live-run-owed PR in the range, a range small enough to read.
 //   Any PR: no `hold` label on it or its issue; a lane other than trivial needs the latest MARKER comment at the head
@@ -29,11 +29,14 @@ export const CONTEXT = 'shopify-app-kit/pr-check';
 export const MARKER = /^<!-- kit-review v2 sha=([0-9a-f]{40}) mode=\S+ verdict=(pass|fix|stop) open=\S* -->$/;
 const LANES = ['trivial', 'standard', 'complex', 'ui', 'guarded'];
 const FOOTER = /Generated (?:by|with) \[Claude Code\]/i;
-const BOT = 'dependabot[bot]'; const MANIFEST = '.claude/shopify-app.json';
+const BOT = 'dependabot[bot]';
+// Guarded whatever the manifest says (any case): the manifest names the approvers and paths; the rest is this check.
+const ALWAYS = ['.claude/shopify-app.json', '.github/kit', '.github/workflows/kit-pr-check.yml'];
 const CAP = 1000; // changed files and comments read; a PR with more files is held to the guarded floor
 const RANGE = 250; // commits GET compare lists
 const BATCH = 5; // issues one PR may close
-const text = (s) => String(s ?? '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+const text = (s) => { const t = String(s ?? '').replace(/\r\n/g, '\n'); let o = ''; let i = 0; let j; let e; // no HTML comments, linear
+  while ((j = t.indexOf('<!--', i)) >= 0 && (e = t.indexOf('-->', j + 4)) >= 0) { o += t.slice(i, j); i = e + 3; } return o + t.slice(i); };
 // Text outside fenced code blocks (``` or ~~~); an unclosed fence runs to the end.
 const prose = (s) => { let f = false; return text(s).split('\n').filter((l) => (/^ {0,3}(```|~~~)/.test(l) ? (f = !f, false) : !f)).join('\n'); };
 const words = (s) => text(s).split(/\s+/).filter(Boolean).length;
@@ -53,10 +56,18 @@ export function section(body, name) {
   return s === '_No response_' ? '' : s;
 }
 
-// Every `Closes #N` or `Part of #N` (or a same-repo issue URL in place of #N) outside a code fence; kind 'closes'
-// keeps the `Closes` ones. links: the distinct numbers, the issues pr-check reads.
-export const issueLinks = (body, repo, kind = 'closes|part of') => [...prose(body).matchAll(new RegExp(`\\b(?:${kind})[ \\t]+(?:#|${repoUrl(repo)}issues/)(\\d+)\\b`, 'gi'))].map((m) => Number(m[1]));
+// Every link outside a code fence: a keyword GitHub closes on (close, fix, resolve and their forms) or `Part of`, an
+// optional colon, then #N or a same-repo issue URL; kind CLOSE keeps the closing ones. links: the distinct numbers.
+const CLOSE = 'close[sd]?|fix(?:e[sd])?|resolve[sd]?';
+export const issueLinks = (body, repo, kind = `${CLOSE}|part of`) => [...prose(body).matchAll(new RegExp(`\\b(?:${kind}):?[ \\t]+(?:#|${repoUrl(repo)}issues/)(\\d+)\\b`, 'gi'))].map((m) => Number(m[1]));
 export const links = (body, repo) => [...new Set(issueLinks(body, repo))];
+export const maxLane = (ls) => (ls.length && ls.every(Boolean) ? ls.reduce((a, b) => (LANES.indexOf(a) < LANES.indexOf(b) ? b : a)) : null);
+
+// The rules a PR gets: 'release', 'bot' (Dependabot authored it and every commit), 'work', or null (not checked).
+export const kind = (manifest, pull, commits) => { const promo = manifest?.branches?.promotion;
+  if (promo && pull.base?.ref === promo.to && pull.head?.ref === promo.from) return 'release';
+  if (pull.base?.ref !== manifest?.branches?.default) return null;
+  return pull.user?.login === BOT && commits.length > 0 && commits.every((c) => c.author?.login === BOT) ? 'bot' : 'work'; };
 
 // The comment id the issue's "Owner has seen it" field links, or null.
 export const seenLink = (issue, repo) => Number(new RegExp(`${repoUrl(repo)}(?:issues|pull)/\\d+#issuecomment-(\\d+)`).exec(section(issue?.body, 'Owner has seen it'))?.[1]) || null;
@@ -88,10 +99,8 @@ export const okAt = (review, head, c) => approves(review, c) && head.startsWith(
 export function check({ manifest, repo, pull, commits = [], files = [], issue = null, issues = [issue], comments = [], seen = null, owed = [], rangeTotal = 0 }) {
   const errors = []; const fail = (rule, fix) => errors.push(`${rule}; ${fix}`);
   const head = String(pull.head?.sha ?? ''); const short = head.slice(0, 7);
-  const promo = manifest?.branches?.promotion; const review = manifest?.review ?? {};
-  const release = Boolean(promo && pull.base?.ref === promo.to && pull.head?.ref === promo.from);
-  if (!release && pull.base?.ref !== manifest?.branches?.default) return { state: 'success', lane: null, errors, skip: 'not a PR into branches.default or a promotion' };
-  const bot = pull.user?.login === BOT && commits.length > 0 && commits.every((c) => c.author?.login === BOT);
+  const review = manifest?.review ?? {}; const k = kind(manifest, pull, commits); const release = k === 'release'; const bot = k === 'bot';
+  if (!k) return { state: 'success', lane: null, errors, skip: 'not a PR into branches.default or a promotion' };
   const body = pull.body;
   let lane = release ? 'release' : null;
 
@@ -110,9 +119,9 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
     if (title.length > 70) fail(`the title is ${title.length} characters`, 'state the outcome in 70 or fewer');
     if (words(body) > 200) fail(`the body is ${words(body)} words`, 'cut it to 200: what changed and why, Verified, Not run, Surprises, the issue link');
     for (const k of ['Verified:', 'Not run:']) if (!hasLine(body, k)) fail(`the body has no \`${k}\` line`, `add \`${k} <text>\` outside a code fence (the PR template)`);
-    const ids = links(body, repo); const closes = issueLinks(body, repo, 'closes'); const many = ids.length > 1;
-    if (!ids.length || (many && !ids.every((n) => closes.includes(n)))) {
-      fail(`the body has ${ids.length} issue links`, 'keep exactly one `Closes #<n>` or `Part of #<n>`, or two to five `Closes #<n>` lines, outside a code fence');
+    const ids = links(body, repo); const all = issueLinks(body, repo); const many = ids.length > 1;
+    if (!ids.length || (all.length > 1 && issueLinks(body, repo, CLOSE).length < all.length)) {
+      fail(`the body has ${all.length} issue links`, 'keep exactly one `Closes #<n>` or `Part of #<n>`, or two to five `Closes #<n>` lines, outside a code fence');
     } else if (ids.length > BATCH) fail(`the body links ${ids.length} issues`, `split it into PRs of at most ${BATCH} \`Closes #<n>\` lines`);
     else {
       const lanes = ids.map((n, i) => {
@@ -125,16 +134,15 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
         else if (many && LANES.indexOf(l) > 1) { fail(`issue #${it.number} is lane:${l}, which cannot share a PR`, `split #${it.number} into its own PR`); return null; }
         return l;
       });
-      lane = lanes.every(Boolean) ? lanes.reduce((a, b) => (LANES.indexOf(a) < LANES.indexOf(b) ? b : a)) : null;
+      lane = maxLane(lanes);
     }
-    // The guarded floor: review.guarded less review.guardedExcept, and always the manifest, which names both.
     const match = (key, f) => (review[key] ?? []).some((g) => globToRegExp(g).test(f));
-    const hit = (key) => files === null || files.some((f) => (key !== 'guarded' ? match(key, f) : f === MANIFEST || (match(key, f) && !match('guardedExcept', f))));
-    const floor = hit('guarded') ? 'guarded' : hit('ui') ? 'ui' : null;
-    if (many && floor) fail(`the batch changes files at the lane:${floor} floor`, 'split those files and their issue into their own PR');
-    else if (lane && floor && LANES.indexOf(lane) < LANES.indexOf(floor)) {
-      fail(`lane:${lane} is below the lane:${floor} floor of the review.${floor} paths it changes`, `relabel the issue lane:${floor} and follow that lane`);
-    }
+    const always = files === null || files.some((f) => ALWAYS.some((g) => new RegExp(globToRegExp(g).source, 'i').test(f)));
+    const hit = (key) => files === null || files.some((f) => match(key, f) && !(key === 'guarded' && match('guardedExcept', f)));
+    const floor = always || hit('guarded') ? 'guarded' : hit('ui') ? 'ui' : null;
+    const what = floor === 'guarded' ? `the review.guarded paths (less review.guardedExcept) or the always-guarded ${ALWAYS.join(', ')}` : 'the review.ui paths';
+    if (many && floor) fail(`the batch changes files at the lane:${floor} floor, ${what}`, 'split those files and their issue into their own PR');
+    else if (lane && floor && LANES.indexOf(lane) < LANES.indexOf(floor)) fail(`lane:${lane} is below the lane:${floor} floor of ${what} it changes`, `relabel the issue lane:${floor} and follow that lane`);
   }
 
   const approvers = (review.approvers ?? []).map((a) => String(a).toLowerCase());
@@ -147,8 +155,8 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
   // The yes sits on the UI issue or this PR, by the fetched comment's issue_url, never the link text; `yes` is its first word.
   const ui = issues.length === 1 ? issues[0] : null;
   const on = (c) => [ui?.number, pull.number].some((n) => String(c.issue_url).toLowerCase().endsWith(`/repos/${repo}/issues/${n}`.toLowerCase()));
-  if (lane === 'ui' && ui && !(seenLink(ui, repo) && counts(seen) && on(seen) && /^yes(?:[\s.,!;:]|$)/i.test(firstLine(seen.body)))) {
-    fail('lane:ui has no yes from the maintainer', `${who} comments on issue #${ui.number} or this PR, after seeing the screens and copy, a new, unedited comment whose first line is \`yes\`, and the issue's "Owner has seen it" field links that comment`);
+  if (lane === 'ui' && !(ui && seenLink(ui, repo) && counts(seen) && on(seen) && /^yes(?:[\s.,!;:]|$)/i.test(firstLine(seen.body)))) {
+    fail('lane:ui has no yes from the maintainer', `${who} comments on ${ui ? `issue #${ui.number}` : 'the one UI issue'} or this PR, after seeing the screens and copy, a new, unedited comment whose first line is \`yes\`, and the issue's "Owner has seen it" field links that comment; a comment on this PR or a push re-runs the check`);
   }
   if (['guarded', 'release'].includes(lane) && !comments.some((c) => okAt(review, head, c))) {
     fail(`${lane === 'release' ? 'the release' : 'lane:guarded'} has no \`ok ${short}\``, `${who} comments a new, unedited comment whose first line is \`ok ${short}\`; a push needs a new one`);
@@ -184,10 +192,10 @@ async function main() {
     sha = pull.head.sha;
     if (pull.draft) { console.log('draft PR; checked when it is marked ready for review'); return 0; }
     const manifest = JSON.parse(fs.readFileSync('.claude/shopify-app.json', 'utf8'));
-    const ids = links(pull.body, repo);
+    const commits = await pages(`/pulls/${n}/commits`);
+    const ids = kind(manifest, pull, commits) === 'work' ? links(pull.body, repo) : []; // only where the issue rules apply
     const issues = ids.length <= BATCH ? await Promise.all(ids.map((i) => call(`/issues/${i}`))) : [];
     const issue = ids.length === 1 ? issues[0] : null; const seenId = seenLink(issue, repo);
-    const commits = await pages(`/pulls/${n}/commits`);
     const files = pull.changed_files > CAP ? null : (await pages(`/pulls/${n}/files`)).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
     const comments = await pages(`/issues/${n}/comments`);
     const seen = seenId ? await call(`/issues/comments/${seenId}`) : null;
