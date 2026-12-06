@@ -133,10 +133,8 @@ Printed after the commit, in the order the pieces depend on each other:
    session side regardless.
 8. Open a session and run `/shopify-app-kit:doctor`: no drift, both companions installed.
 9. Sync the labels (`node <plugin>/scripts/sync-labels.mjs --repo <owner>/<repo>`), pin the maintainer's queue
-   issue, and set `kit.portfolioId` (an opaque id, never the business name) and `kit.routines` in the manifest so
-   the cross-repo routines discover the app (`routines/REGISTRY.md`, "Discovering the portfolio"); then create
-   the routines on the claude.ai routines page per the registry's maintainer step. All by hand: the skill touches
-   no other repository.
+   issue, and set `kit.portfolioId` (an opaque id, never the business name) in the manifest. Create no scheduled task:
+   the routine prompts are deprecated in 0.23.15. All by hand: the skill touches no other repository.
 
 ## Why the skill never touches an account
 

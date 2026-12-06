@@ -2,7 +2,7 @@
 
 The monthly check that the repo's kit, manifest and platform pins are current: the doctor, the kit version
 against the latest release, the pinned API version's support window, and library-major divergence across
-the portfolio.
+the portfolio. **Deprecated in 0.23.15; deleted in 0.24.0.** Replaced by the `kit-version` preflight probe and the changelog watch.
 
 - **Cadence:** monthly (`23 6 3 * *`, the 3rd at 06:23 UTC), once per consumer repo.
 - **Environment:** a fresh cloud session in the consumer repo's environment with the checkout, the kit plugin

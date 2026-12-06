@@ -2,7 +2,7 @@
 
 A Claude Code plugin for developer sessions that build Shopify apps. It ships generic tooling only: guard hooks
 that read a per-repo manifest, skills, review agents and workflows, the repo shell a new app starts from, and
-the operating layer (a label set, the issue-filing rules, the scheduled routines' prompt texts).
+the operating layer (a label set, the issue-filing rules).
 Nothing in this repo knows about any particular app, store or hosting account; every repo-specific fact lives
 in the consumer's `.claude/shopify-app.json`.
 
@@ -55,8 +55,8 @@ The repo root is the plugin root and its own marketplace.
 | `templates/` | The repo shell a new app starts from: CI with migrate rehearsal and drift check, secret scanning from a checksum-verified binary, a dependency audit that opens issues, dependabot with framework majors ignored, the work-item issue template with the executor ladder, `.env.example` with public/secret/local markers, the docs map and its consistency test, the ADR shape and seed decisions, `.claude/` wiring (settings pin, bootstrap hook, starter manifest, rule seeds, CLAUDE.md). See [Scaffolding](#scaffolding). |
 | `issue-filing` (deprecated in 0.23.4, deleted in 0.24.0) | Files, triages or relabels a GitHub issue on the operating model: the label set from `labels.json`, one work-type label from the executor ladder, one priority, one ROI bucket, the "Close condition needs" block, bootstraps that name where a value goes and what they unlock, decisions with options, irreversible work routed to a human, CI-filed issues deduped on the title prefix. `references/rules.md` (the ten rules and the queue exemption) and `references/executor-ladder.md` (each rung, readiness, substitution). See [The operating layer](#the-operating-layer). |
 | `labels.json` + `scripts/sync-labels.mjs` | The label set every consumer carries (eight work types, three priorities, five ROI buckets, gating and origin labels) with the `ladder` array, and the zero-dependency script that creates or updates them through `gh label create --force` (`--dry-run`, `--repo <owner>/<repo>`; never deletes). |
-| `routines/` | The committed prompt texts of the scheduled Routines (`triage`, `nuclear-review`, `pr-steward`, `kit-health`, `graphify-refresh`, `dependency-wave`, `dev-parity`, `kit-tidy`), each with its cadence, environment, tools and boundaries, and `REGISTRY.md` with the table and the maintainer's step for creating a routine. |
-| `/kit-dev` (project skill in `.claude/skills/`, not shipped) | Maintainer guide for this repo, including how to add a routine. |
+| `routines/` | Deprecated in 0.23.15, deleted in 0.24.0: the prompt texts of `triage`, `nuclear-review`, `pr-steward`, `kit-health`, `graphify-refresh`, `dependency-wave`, `dev-parity` and `kit-tidy`; `REGISTRY.md` names each one's replacement. No consumer creates a scheduled task from them. |
+| `/kit-dev` (project skill in `.claude/skills/`, not shipped) | Maintainer guide for this repo. |
 | `lessons/README.md` | How a lesson from the consumer apps enters the kit, its classes and the source labels. See [Lessons](#lessons). |
 | `schemas/shopify-app.v1.schema.json` | The manifest contract (JSON Schema, draft 2020-12). |
 
@@ -195,7 +195,7 @@ Keys the doctor prints and the skills and review agents read (no guard behaviour
 | `docs.adrDir`, `docs.mapFile`, `docs.mapHeading` | repo-relative paths and a heading | Where the ADR series and the docs map live; `docs-owner` and the templates' `docs-consistency` test read them. |
 | `classify.provider`, `classify.labelSets`, `classify.budget`, `classify.defaultEscalateThreshold` | `jev`; a label-set registry; a per-tenant `monthlyCap`; a 0..1 floor | How the app calls a classifier: the `classify` skill reads the section, `classifier-reviewer` checks each call names a declared label set, is budgeted and gated on confidence. Absent means the app classifies nothing. |
 | `review.guarded`, `review.ui`, `review.approvers`, `review.independentFor`, `review.models` | globs; logins (`approvers`: typed comments count as the maintainer's); `independentFor` is deprecated, use `guarded`; globs; `{ "default", "mechanical", "<agent>": model }` | The review gate requires an independent review when a changed file matches these or the derived set (`paths.webhookHandlers`, `paths.appTomls`, `paths.prisma`, `paths.extensions`, the gate's own files, any workflow and the manifest); `node <kit>/hooks/review-gate.mjs globs` prints the set. `models` is what the review skills pass to the agents they launch (`review-gate.mjs models` maps it to the workflows' `args.models`); unset, every reviewer runs on `sonnet` and every scoping pass on `haiku` (plan-review's on `sonnet`). |
-| `kit.portfolioId`, `kit.routines` | an opaque id; routine file names under the kit's `routines/`; each matching its `pattern` in the schema | The doctor prints both, validates them against the schema and reports an entry that is not a consumer routine its kit version ships; a cross-repo routine discovers the product by the id (`routines/REGISTRY.md`, "Discovering the portfolio"). |
+| `kit.portfolioId`, `kit.routines` | an opaque id; routine file names (deprecated in 0.23.15, deleted in 0.24.0) | The doctor prints both and validates them against the schema. |
 
 `operator-only` blocks tell the session to ask the maintainer to run the command from their terminal.
 Block messages start with `Blocked by shopify-app-kit/<hook>:` and end with
@@ -330,7 +330,7 @@ extraction discipline and the lesson-proposal door.
 
 GitHub issues are the only work queue, for agents and humans alike; nothing writes to a project board. Every
 issue carries exactly one **work-type label** from the executor ladder, one priority and one ROI bucket, and its
-body says what closing it needs. Scheduled Claude Code Routines are the workforce.
+body says what closing it needs.
 
 - **`labels.json`** is the label set: `code only` (a PR closes it), the agent rungs `agent:ci` (an Actions
   workflow with the repo's existing secrets), `agent:cloud` (reaches the store, no login) and `agent:local` (the
@@ -343,28 +343,19 @@ body says what closing it needs. Scheduled Claude Code Routines are the workforc
   least-privileged executor that can close it (R1), a "Close condition needs" line or no label (R2), decompose
   at filing (R3), bootstraps titled `Bootstrap: <what> → <where>` that name where a value goes and what they
   unlock (R4), decisions with options and a reversible default (R5), irreversibility beats the ladder (R6), a
-  `human:*` issue closes once its human work is done, never by a routine (R7), score in the same pass (R8),
+  `human:*` issue closes once its human work is done, never by an agent run (R7), score in the same pass (R8),
   CI-filed issues deduped on the title prefix with no traces attached (R9), no secret in an issue (R10). The
-  pinned "maintainer's queue" issue the triage routine rewrites is exempt from the labels (rules.md, "The queue
+  pinned "maintainer's queue" issue `next.mjs` reads is exempt from the labels (rules.md, "The queue
   exemption").
-- **`routines/`** holds the prompt texts, one file each with cadence, environment, tools, what it may touch and
-  what it never does, then the prompt verbatim: `triage` (weekly: lint, decisions, closed bootstraps, stale
-  scheduled workflows, re-score, rewrite the queue issue), `nuclear-review` (weekly: the `review` skill over
-  the week's merged diff, findings filed as issues, never a PR), `pr-steward` (daily: agent-owned PRs driven to
-  green, never merged), `kit-health` (monthly: the doctor, the kit version against the latest tag, the API
-  version's support window, library majors across the portfolio), `graphify-refresh` (deprecated in 0.23.0), `dependency-wave` (weekly: High/Critical advisories and deferred majors in one
-  issue), `dev-parity` (weekly, only where the manifest has a beta target and a dev config: the paired configs,
-  the beta deploys, each host's readiness, the monthly human checklist), `kit-tidy` (weekly, on the kit itself:
-  duplicated prose, things nothing reads, the size trend, docs that restate a test, the portfolio's kit
-  versions; one PR of mechanical drift). Every consumer prompt reads `.claude/shopify-app.json` and `labels.json`
-  first, derives the repo from the git remote, never closes a `human:*` issue, never dispatches a workflow in
-  `deploy.protectedWorkflows`, and opens at most one PR per run. `routines/REGISTRY.md` has the table and the
-  maintainer's step: one routine per prompt per repo, made on the claude.ai routines page, never from inside a session.
+- **`routines/`** (deprecated in 0.23.15, deleted in 0.24.0) holds prompt texts nobody schedules any more; the
+  work moves into sessions, scripts and CI: `triage` (`scripts/next.mjs`), `nuclear-review` (per-PR review),
+  `pr-steward` (`/goal` in child sessions and `next.mjs`), `kit-health` (the `kit-version` probe and the changelog
+  watch), `graphify-refresh` (deprecated in 0.23.0), `dependency-wave` (Dependabot), `dev-parity` (failure-issue
+  steps on the deploy workflows), `kit-tidy` (the ratchet and kit CI). `routines/REGISTRY.md` has the table.
 - **The portfolio is discovered, never listed.** Each consumer's manifest declares `kit.portfolioId` (an opaque
-  id, never a name) and `kit.routines`; a cross-repo routine reads the repositories attached to it, whatever
-  the owner (`kit-tidy` carries every consumer), and keeps the ones carrying the id. Nothing private is written anywhere in the kit.
+  id, never a name) and `kit.routines`; a session reads the repositories attached to it and keeps the ones carrying the id. Nothing private is written anywhere in the kit.
 
-`test/labels.test.mjs` and `test/routines.test.mjs` keep the set and the prompts in shape.
+`test/labels.test.mjs` and `test/routines.test.mjs` keep the set and the deprecated prompts in shape.
 
 ## The three-plugin rule
 
@@ -389,7 +380,7 @@ claude plugin validate skills --strict
 claude --plugin-dir .                # /shopify-app-kit:doctor should be listed
 ```
 
-See `/kit-dev` (.claude/skills/kit-dev/SKILL.md) for how to add hooks, skills, agents and routines, and
+See `/kit-dev` (.claude/skills/kit-dev/SKILL.md) for how to add hooks, skills, agents and workflows, and
 how to release. Any change under `skills/`, `agents/`, `hooks/`, `workflows/`, `schemas/`, `lessons/`
 or `.claude-plugin/` needs a version bump; CI checks it on PRs to `main`.
 

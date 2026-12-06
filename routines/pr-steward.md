@@ -1,7 +1,7 @@
 # pr-steward
 
 The daily pass over the open PRs an agent rung owns: bring each to a green, mergeable head; answer review
-threads; never merge.
+threads; never merge. **Deprecated in 0.23.15; deleted in 0.24.0.** Replaced by `/goal` in child sessions and `scripts/next.mjs`.
 
 - **Cadence:** daily (`19 7 * * *`, 07:19 UTC).
 - **Environment:** a fresh cloud session in the consumer repo's environment with the checkout, push access to

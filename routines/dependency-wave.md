@@ -1,7 +1,7 @@
 # dependency-wave
 
 The weekly audit of the lockfiles for High or Critical advisories and the list of deliberately deferred
-majors, kept as one open `dependencies` issue.
+majors, kept as one open `dependencies` issue. **Deprecated in 0.23.15; deleted in 0.24.0.** Replaced by Dependabot.
 
 - **Cadence:** weekly (`53 6 * * 3`, Wednesday 06:53 UTC).
 - **Environment:** a fresh cloud session in the consumer repo's environment with the checkout and the GitHub
