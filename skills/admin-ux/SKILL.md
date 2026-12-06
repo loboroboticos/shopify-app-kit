@@ -13,8 +13,8 @@ its requirement number, the quote, the URL, the date it was read and a `Reopen i
 ## Use
 
 1. Capture the screen at 390 px wide and at desktop width, in every state it has: default, empty, loading, error,
-   each modal or banner it can open, and a form with unsaved changes. The desktop capture includes the admin frame
-   (menu, app name and icon), which 4.1.3, 4.1.4 and 4.3.5 read. A state you did not capture is "not verified".
+   each modal or banner it can open, and a form with unsaved changes. The desktop capture is taken with the admin menu
+   pinned and includes the admin frame (menu, app name and icon), which 4.1.3, 4.1.4 and 4.3.5 read. A state you did not capture is "not verified".
 2. Read `${CLAUDE_SKILL_DIR}/references/checks.md` and answer every check per screen: yes, no or n/a (the screen has no
    such element). Where a screenshot cannot show it, read the DOM or the code and say which. The list at the end
    of that file holds what no still shows; report those parts as not verified.

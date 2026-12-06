@@ -134,7 +134,7 @@ Source: https://shopify.dev/docs/apps/launch/built-for-shopify/requirements, rea
 Reopen if: drops 4.3.6.
 
 ### 4.3.7 Gated features
-Check: Is a plan-gated feature both disabled in look and in function, labelled with its tier, and a Plus-only feature hidden from non-Plus stores?
+Check: Is a plan-gated feature both disabled in look and in function, and labelled with its tier?
 Quote: "A plan-gated feature is interactive and appears visually enabled."
 Source: https://shopify.dev/docs/apps/launch/built-for-shopify/requirements, read 2026-12-06
 Reopen if: drops 4.3.7 or its reasons.
@@ -146,4 +146,4 @@ A still capture cannot show these parts of the same requirements; report each as
 - 4.2.2, 4.2.3: onboarding UI that can be removed once complete; the app block or embed status; the homepage after every dismissible element is dismissed.
 - 4.2.4: an error that disappears by itself, and a field that shows an error before any interaction.
 - 4.3.3: a modal or popover that opens on load or a timer, and an animation that draws attention.
-- 4.3.6: dismissed promotional content that returns.
+- 4.3.6, 4.3.7: dismissed promotional content that returns; a Plus-only feature hidden from non-Plus stores.
