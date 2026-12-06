@@ -224,6 +224,33 @@ describe('templates/', () => {
     assert.match(text, /real charge/);
   });
 
+  test('the PR, release PR, commit and issue-form templates carry their fields', () => {
+    const pr = read('.github/pull_request_template.md');
+    for (const h of ['## What changed and why', 'Verified:', 'Not run:', 'Surprises:', 'Closes #__']) assert.ok(pr.includes(h), h);
+    const rel = read('.github/PULL_REQUEST_TEMPLATE/release.md');
+    const body = rel.replace(/<!--[\s\S]*?-->/, '').trim();
+    assert.match(body, /^Verdict:/, 'the verdict sentence comes first');
+    for (const h of ['Not run:', 'Roll back:', 'Cannot be undone:']) assert.ok(rel.includes(h), h);
+    const commit = read('.github/commit-template.txt');
+    assert.match(commit, /under 70 characters/);
+    assert.match(commit, /^Refs #__$/m);
+    const labelsOf = (f) => [...read(f).matchAll(/^ {6}label: (.+)$/gm)].map((m) => m[1]);
+    const common = ['Outcome', 'Acceptance criteria', 'Test plan', 'Done when', 'Lane', 'Required capabilities', 'Touches', 'Blocked by', 'Out of scope', 'Sources'];
+    const work = labelsOf('.github/ISSUE_TEMPLATE/work-item.yml');
+    assert.deepEqual(work, common);
+    const ui = labelsOf('.github/ISSUE_TEMPLATE/ui-item.yml');
+    for (const l of [...common, 'Screen', 'Merchant job', 'Primary action', 'States', 'Mobile acceptance criteria', 'Exact copy', 'Owner has seen it']) assert.ok(ui.includes(l), `ui-item.yml: ${l}`);
+    for (const f of ['work-item.yml', 'ui-item.yml']) assert.match(read(`.github/ISSUE_TEMPLATE/${f}`), /^name: .+\ndescription: .+\nbody:\n/m, f);
+  });
+
+  test('work-item.md is deprecated in the README and the CHANGELOG', () => {
+    assert.match(readme, /`\.github\/ISSUE_TEMPLATE\/work-item\.md` \| Deprecated/);
+    const log = fs.readFileSync(path.join(kitRoot, 'CHANGELOG.md'), 'utf8');
+    const at = log.indexOf('## 0.23.2');
+    const dep = log.slice(log.indexOf('### Deprecated', at), log.indexOf('### Budget', at));
+    assert.match(dep, /ISSUE_TEMPLATE\/work-item\.md/);
+  });
+
   test('.env.example holds placeholders only and marks every variable', () => {
     const text = read('.env.example');
     const assignments = text.split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l));
