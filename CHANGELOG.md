@@ -5,6 +5,20 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.9
+
+`templates/.claude/settings.json` denies `prisma migrate reset`, `--accept-data-loss`, `--force-reset`, `prisma db
+execute` and `shopify app deploy`, `release` and `config use` by permission rule, which holds before any hook runs and
+behind `npx` and `pnpm exec`; sync adds `gh workflow run` and the REST dispatch path for each
+`deploy.protectedWorkflows` entry. `templates/setup-script.sh` is the environment setup script: `npm ci
+--ignore-scripts` (or pnpm) per existing `packageManagers` directory, then the kit at `v<kit.version>`; sync prints it
+for approval. Evidence: a consumer audit found the shell guards bypassed in three releases and the plugin missing from
+fresh containers.
+
+### Budget
+
+- `templates/` +54 lines, `test/` +46 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
+
 ## 0.23.8
 
 `scripts/ratchet.mjs` holds every size ceiling in `ratchets.json` and replaces `test/budget.json` and

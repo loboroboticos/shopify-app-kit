@@ -335,7 +335,8 @@ describe('scripts/apply-overlay.mjs variants and arguments', () => {
     assert.equal(fs.readFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), 'utf8'), 'name: template ci\non: push\n');
     assert.ok(fs.existsSync(path.join(dir, '.github', 'workflows', 'ci.yml.shopify-app-kit')));
     const s = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8'));
-    assert.deepEqual(s.permissions, { allow: ['Bash(ls *)'] });
+    assert.deepEqual(s.permissions.allow, ['Bash(ls *)']);
+    assert.ok(s.permissions.deny.includes('Bash(*shopify app deploy*)'), 'the template deny rules merge beside the existing allow list');
     assert.equal(s.enabledPlugins['other@x'], true);
     assert.equal(s.enabledPlugins['shopify-app-kit@shopify-app-kit'], true);
     assert.ok(s.hooks.PreToolUse.some((h) => h.hooks.some((x) => x.command.includes('guard-shopify-cli.sh'))));
