@@ -57,7 +57,7 @@ export const seenLink = (issue, repo) => Number(new RegExp(`${repoUrl(repo)}(?:i
 
 // ** spans directories, * and ? stay in one segment; a plain path also covers what is under it.
 export function globToRegExp(glob) {
-  const g = String(glob).replace(/^\.\//, '').replace(/\/+$/, '');
+  const g = String(glob).replace(/^\.\//, '').replace(/\/+$/, '').replace(/(?:\*\*\/)+/g, '**/'); // runs of **/ collapse: they backtrack exponentially
   const re = g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, (t) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[t]);
   return new RegExp(/[*?]/.test(g) ? `^${re}$` : `^${re}(?:/.*)?$`);
 }
@@ -68,6 +68,12 @@ export const issueLane = (issue) => {
   const f = section(issue?.body, 'Lane').split(/\s/)[0].toLowerCase().replace(/^lane:/, '');
   return LANES.includes(f) ? f : null;
 };
+
+// A comment that counts as the maintainer's (a review.approvers login, not via an app, unedited, no Claude Code footer),
+// and one whose first line is `ok <7 or more hex of head>`.
+export const approves = (review, c) => Boolean(c) && (review?.approvers ?? []).some((a) => String(a).toLowerCase() === String(c.user?.login).toLowerCase())
+  && c.performed_via_github_app == null && c.updated_at === c.created_at && !FOOTER.test(c.body ?? '');
+export const okAt = (review, head, c) => approves(review, c) && head.startsWith(/^ok ([0-9a-f]{7,40})$/.exec(firstLine(c.body))?.[1] ?? '-');
 
 // ctx: { manifest, repo 'owner/name', pull (GET pulls/{n}), commits (GET pulls/{n}/commits), files (changed paths;
 // null over CAP), issue (the linked issue or null), comments (the PR's conversation comments, oldest first), seen (the
@@ -115,8 +121,7 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
   }
 
   const approvers = (review.approvers ?? []).map((a) => String(a).toLowerCase());
-  const counts = (c) => Boolean(c) && approvers.includes(String(c.user?.login).toLowerCase()) && c.performed_via_github_app == null
-    && c.updated_at === c.created_at && !FOOTER.test(c.body ?? '');
+  const counts = (c) => approves(review, c);
   const who = approvers.length ? `a review.approvers login (${approvers.join(', ')})` : 'a login listed in review.approvers (the list is empty)';
   if (lane && !['trivial', 'release'].includes(lane)) {
     const mark = comments.map((c) => MARKER.exec(firstLine(c.body))).filter((m) => m && m[1] === head).pop();
@@ -125,7 +130,7 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
   if (lane === 'ui' && !(seenLink(issue, repo) && counts(seen))) {
     fail('lane:ui has no yes from the maintainer', `${who} comments after seeing the screens and copy, unedited, and the issue's "Owner has seen it" field links that comment`);
   }
-  if (['guarded', 'release'].includes(lane) && !comments.some((c) => counts(c) && head.startsWith(/^ok ([0-9a-f]{7,40})$/.exec(firstLine(c.body))?.[1] ?? '-'))) {
+  if (['guarded', 'release'].includes(lane) && !comments.some((c) => okAt(review, head, c))) {
     fail(`${lane === 'release' ? 'the release' : 'lane:guarded'} has no \`ok ${short}\``, `${who} comments a new, unedited comment whose first line is \`ok ${short}\`; a push needs a new one`);
   }
   return { state: errors.length ? 'failure' : 'success', lane, errors };
