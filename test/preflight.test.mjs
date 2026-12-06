@@ -160,7 +160,7 @@ describe('the kit-version and single-repo probes', () => {
     const vendoredCopy = path.join(fs.mkdtempSync(path.join(tmp, 'vendored-')), 'preflight.mjs');
     fs.copyFileSync(script, vendoredCopy);
     const root = withKit({ schemaVersion: 1, version: '10.0.0' }); // the stub claude lists shopify-app-kit 9.9.9
-    const r = run(process.execPath, [vendoredCopy, '--json', '--root', root], { env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PLUGIN_ROOT: '' } });
+    const r = run(process.execPath, [vendoredCopy, '--json', '--root', root], { env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PLUGIN_ROOT: '', GITHUB_ACTIONS: '' } });
     assert.match(cap(r, 'kit-version').evidence, /plugin is v9\.9\.9, older than the manifest's kit\.version 10\.0\.0/);
   });
 
