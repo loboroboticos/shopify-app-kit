@@ -70,6 +70,20 @@ describe('skills parity', () => {
         const text = fs.readFileSync(refPath, 'utf8');
         assert.ok(!text.startsWith('---'), `references/${ref} has no frontmatter`);
         assert.match(text, /^# /m, `references/${ref} has a title`);
+        // A references file of source-checked checks (`### 4.1.2 Title` blocks) carries each check's own source.
+        if (/^### \d/m.test(text)) {
+          const blocks = text.split(/^(?=#{2,3} )/m).filter((b) => /^### /.test(b));
+          const ids = new Set(blocks.map((b) => b.match(/^### (\d+\.\d+\.\d+) /)?.[1]));
+          if (dir === 'admin-ux') for (const id of ['4.1.1', '4.1.2', '4.1.3', '4.1.4', '4.1.5', '4.1.6', '4.2.1', '4.2.2', '4.2.3', '4.2.4', '4.2.5', '4.2.6', '4.3.1', '4.3.2', '4.3.3', '4.3.4', '4.3.5', '4.3.6', '4.3.7']) assert.ok(ids.has(id), `${ref}: a check for requirement ${id}`);
+          for (const b of blocks) {
+            const id = b.split('\n')[0];
+            assert.match(b, /^Check: .+\?$/m, `${ref} ${id}: a Check line that is a yes/no question`);
+            assert.match(b, /^Quote: ".+"$/m, `${ref} ${id}: a Quote line`);
+            assert.match(b, /^Source: https:\/\/\S+, read \d{4}-\d{2}-\d{2}$/m, `${ref} ${id}: a Source line with a URL and the date read`);
+            assert.match(b, /^Reopen if: .+/m, `${ref} ${id}: a Reopen if line`);
+          }
+          continue;
+        }
         const last = text.trimEnd().split(/\r?\n/).pop();
         assert.match(last, /^Sources: /, `references/${ref} ends with a "Sources:" line`);
         // Labels are the words left after the parenthesised descriptions go: `app-1 (…); p-7 (…).` or `app-2, app-3.`
