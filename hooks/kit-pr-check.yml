@@ -1,23 +1,22 @@
 # .github/workflows/kit-pr-check.yml: vendored by /shopify-app-kit:sync with .github/kit/pr-check.mjs; never edit here.
 # shopify-app-kit v0.23.3
 # Posts the commit status "shopify-app-kit/pr-check" on a PR's head: failure, with each fix, while its text, lane,
-# review, hold or the maintainer's typed `ok` is wrong. Make that context the required check on branches.default and
-# promotion.to. The rules are in the script's header; a new review or comment re-runs it, so the maintainer's comment clears it.
+# review, hold or the maintainer's typed `ok` is wrong, or when an API call fails. Require that context, with GitHub
+# Actions as its source, on branches.default and promotion.to. The rules and limits are in the script's header; a new
+# comment re-runs it, so the maintainer's comment clears it.
 #
-# Base-branch code only: the one job checks out the default branch, sparse and without credentials, and runs the
-# script from there; nothing checks out, installs or runs PR code, and no event text reaches a run line (the script
-# reads the payload and re-fetches the PR). pull_request_review takes this file from the PR's merge ref and a fork's
-# token cannot write statuses, so a fork's review leaves the status as it was; a comment or label change re-runs it.
-# Why a commit status and not this job's check: a PR can add a workflow with a job of the same name.
+# Base-branch code only: both triggers take this file from the base branch (pull_request_review would take it from
+# the PR, so it is not one), and the one job checks out the default branch, sparse and without credentials, and runs
+# the script from there; nothing checks out, installs or runs PR code, and no event text reaches a run line (the
+# script reads the payload and re-fetches the PR). A PR that adds its own workflow can still post this status from
+# Actions, so the check binds mistakes and sessions that follow instructions, not a hostile one.
 name: kit-pr-check
 
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
   issue_comment:
-    types: [created, edited, deleted]
+    types: [created]
 
 permissions: {}
 

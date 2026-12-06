@@ -384,12 +384,14 @@ describe('templates/', () => {
   });
 
   // hooks/kit-pr-check.yml is vendored beside these templates; test/pr-check.test.mjs dry-runs its script.
-  test('kit-pr-check.yml: three triggers, one job, drafts skipped, default-branch code only, statuses the sole write', () => {
+  test('kit-pr-check.yml: two triggers, one job, drafts skipped, default-branch code only, statuses the sole write', () => {
     const file = 'hooks/kit-pr-check.yml';
     const text = fs.readFileSync(path.join(kitRoot, file), 'utf8');
     checkYaml(text, file);
     const on = text.slice(text.indexOf('\non:\n'), text.indexOf('\npermissions:'));
-    assert.deepEqual([...on.matchAll(/^  ([a-z_]+):$/gm)].map((m) => m[1]), ['pull_request_target', 'pull_request_review', 'issue_comment']);
+    assert.deepEqual([...on.matchAll(/^  ([a-z_]+):$/gm)].map((m) => m[1]), ['pull_request_target', 'issue_comment'], 'both take the workflow file from the base branch');
+    assert.match(on, /^  issue_comment:\n    types: \[created\]$/m);
+    assert.match(text, /^    if: \(github\.event\.pull_request \|\| github\.event\.issue\.pull_request\)/m, 'comments on PRs only');
     assert.match(text, /^permissions: \{\}$/m, 'no workflow-level permissions');
     const jobs = text.slice(text.indexOf('\njobs:\n'));
     assert.deepEqual([...jobs.matchAll(/^  ([a-z-]+):$/gm)].map((m) => m[1]), ['check'], 'one job');
