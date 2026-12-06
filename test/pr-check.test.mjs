@@ -55,7 +55,13 @@ describe('pr-check: work PR text', () => {
     fails(check({ pull: pull({ body: workBody.replace('Closes #12', fence('Closes #12')) }) }), /has 0 issue links/, /outside a code fence/);
     passes(check({ pull: pull({ body: workBody.replace('Closes #12', 'Part of #12') }) }));
     passes(check({ pull: pull({ body: workBody.replace('Closes #12', `Closes https://github.com/${REPO}/issues/12`) }) }));
-    assert.deepEqual(p.issueLinks(`Closes https://github.com/other/repo/issues/4\nFixes #5\n<!-- Closes #6 -->`, REPO), []);
+    assert.deepEqual(p.issueLinks(`Closes https://github.com/other/repo/issues/4\nFixes #5\n<!-- Closes #6 -->`, REPO), [5]);
+  });
+  test('every keyword GitHub closes on counts as a link, with an optional colon', () => {
+    const ks = ['close', 'closes', 'closed', 'fix', 'fixes', 'fixed', 'resolve', 'resolves', 'resolved', 'Closes:', 'FIXES:'];
+    for (const k of ks) assert.deepEqual(p.issueLinks(`${k} #12`, REPO), [12], k);
+    for (const k of ['closing', 'fixup', 'Refs', 'See']) assert.deepEqual(p.issueLinks(`${k} #12`, REPO), [], k);
+    passes(check({ pull: pull({ body: workBody.replace('Closes #12', 'Fixes: #12') }) }));
   });
 });
 
@@ -104,9 +110,89 @@ describe('pr-check: issue, lane and hold', () => {
     fails(check({ files: null }), /below the lane:guarded floor/, /relabel/);
     passes(check({ files: ['app/lib/stock.ts'], issue: lane('complex'), comments: [marker()] }));
   });
+  test('review.guardedExcept leaves the guarded floor, read from the base manifest; the manifest itself is always guarded', () => {
+    const c = (files, guardedExcept, l = 'trivial') => check({ manifest: manifest({ guardedExcept }), files, issue: lane(l), comments: [marker()] });
+    const below = /lane:\w+ is below the lane:guarded floor/;
+    passes(c(['app/billing/plan.test.ts'], ['**/*.test.ts']));
+    for (const ex of [undefined, []]) fails(c(['app/billing/plan.test.ts'], ex), below, /relabel the issue lane:guarded/);
+    fails(c(['app/billing/plan.test.ts', 'app/billing/plan.ts'], ['**/*.test.ts']), below, /relabel the issue lane:guarded/);
+    for (const ex of [undefined, ['**'], ['.claude/**']]) fails(c(['.claude/shopify-app.json'], ex, 'complex'), below, /relabel the issue lane:guarded/);
+    passes(c(['app/billing/plan.ts', 'app/lib/stock.ts'], ['**']));
+    fails(c(['app/routes/app.stock.tsx'], ['**'], 'complex'), /below the lane:ui floor/, /relabel the issue lane:ui/);
+    fails(c(null, ['**']), below, /relabel/);
+    const src = fs.readFileSync(path.join(kitRoot, 'hooks', 'pr-check.mjs'), 'utf8');
+    for (const f of ['.claude/shopify-app.json', '.Claude/Shopify-App.JSON', '.github/kit/pr-check.mjs', '.GitHub/kit/next.mjs', '.github/workflows/kit-pr-check.yml']) {
+      for (const ex of [['**'], ['**/*.mjs', '**/*.yml', '**/*.json']]) {
+        fails(c([f], ex), /lane:trivial is below the lane:guarded floor of .*always-guarded \.claude\/shopify-app\.json, \.github\/kit, \.github\/workflows\/kit-pr-check\.yml/, /relabel the issue lane:guarded/);
+      }
+    }
+    passes(c(['.github/workflows/ci.yml', '.github/kitchen.md'], ['**']));
+    assert.doesNotMatch(src, /\/contents\//, 'the manifest is the checkout of the default branch, never read from the PR');
+  });
   test('hold on the PR or on its issue', () => {
     fails(check({ pull: pull({ labels: [{ name: 'hold' }] }) }), /PR is labelled hold/, /removes the label/);
     fails(check({ issue: issue({ labels: [{ name: 'lane:trivial' }, { name: 'hold' }] }) }), /#12 is labelled hold/, /removes the label/);
+  });
+});
+
+describe('pr-check: a batch of issues', () => {
+  const body = (...refs) => workBody.replace('Closes #12', refs.join('\n'));
+  const it = (n, l = 'trivial', o = {}) => lane(l, { number: n, ...o });
+  const b = (refs, issues, o = {}) => check({ pull: pull({ body: body(...refs) }), issues, ...o });
+  const two = ['Closes #12', 'Closes #13'];
+  test('two to five `Closes` of trivial issues pass at lane:trivial with no marker; one standard issue needs it', () => {
+    const r = b(two, [it(12), it(13)]); passes(r); assert.equal(r.lane, 'trivial');
+    passes(b([12, 13, 14, 15, 16].map((n) => `Closes #${n}`), [12, 13, 14, 15, 16].map((n) => it(n))));
+    fails(b(two, [it(12), it(13, 'standard')]), /lane:standard has no kit-review marker/, /review workflow/);
+    const s = b(two, [it(12), it(13, 'standard')], { comments: [marker()] }); passes(s); assert.equal(s.lane, 'standard');
+    passes(b(['Closes #12', `Closes https://github.com/${REPO}/issues/13`], [it(12), it(13)]));
+  });
+  test('a complex, ui or guarded issue, or a file at the guarded or ui floor, is split out', () => {
+    for (const l of ['complex', 'ui', 'guarded']) fails(b(two, [it(12), it(13, l)], { comments: [marker()] }), new RegExp(`issue #13 is lane:${l}, which cannot share a PR`), /split #13 into its own PR/);
+    for (const [f, floor] of [[['app/billing/plan.ts'], 'guarded'], [['app/routes/app.x.tsx'], 'ui'], [['.claude/shopify-app.json'], 'guarded'], [null, 'guarded']]) {
+      fails(b(two, [it(12), it(13)], { files: f }), new RegExp(`the batch changes files at the lane:${floor} floor`), /split those files and their issue into their own PR/);
+    }
+  });
+  test('more than five issues, or `Part of` among several links, fails', () => {
+    fails(b([1, 2, 3, 4, 5, 6].map((n) => `Closes #${n}`), []), /the body links 6 issues/, /PRs of at most 5 `Closes #<n>` lines/);
+    fails(b(['Closes #12', 'Part of #13'], [it(12), it(13)]), /the body has 2 issue links/, /exactly one `Closes #<n>` or `Part of #<n>`, or two to five `Closes #<n>` lines/);
+    fails(b(['Part of #12', 'Closes #12', 'Closes #13'], [it(12), it(13)]), /the body has 3 issue links/, /two to five `Closes #<n>` lines/);
+    fails(b(['Closes #12', 'Part of #12'], [it(12)]), /the body has 2 issue links/, /exactly one/);
+  });
+  test('a batch counts and reads every closing keyword; excepted files alone keep it off the floor', () => {
+    fails(b([...two, 'Fixes #17'], [it(12), it(13), it(17, 'trivial', { labels: [{ name: 'lane:trivial' }, { name: 'hold' }] })]), /issue #17 is labelled hold/, /removes the label/);
+    passes(b(['Closes #12', 'Resolved: #13'], [it(12), it(13)]));
+    passes(b(two, [it(12), it(13)], { manifest: manifest({ guardedExcept: ['**/*.test.ts'] }), files: ['app/billing/plan.test.ts'] }));
+  });
+  test('each issue keeps the one-issue rules: acceptance criteria, no hold, a lane, an issue', () => {
+    fails(b(two, [it(12), it(13, 'trivial', { body: '### Lane\n\ntrivial' })]), /issue #13 has no Acceptance criteria/, /`### Acceptance criteria` section/);
+    fails(b(two, [it(12), it(13, 'trivial', { labels: [{ name: 'lane:trivial' }, { name: 'hold' }] })]), /issue #13 is labelled hold/, /removes the label/);
+    fails(b(two, [it(12), it(13, 'trivial', { labels: [], body: '### Acceptance criteria\n\n1. x' })]), /issue #13 has no lane/, /one lane:\* label/);
+    fails(b(two, [it(12), it(13, 'trivial', { pull_request: {} })]), /#13 is not an issue/, /link the issue/);
+    passes(b(two, [it(12), it(13, 'trivial', { state: 'closed' })]));
+  });
+  test('the same issue twice, a fenced `Closes` and another repository count as one link, checked as today', () => {
+    for (const refs of [['Closes #12', `Closes https://github.com/${REPO}/issues/12`], ['Closes #12', fence('Closes #13')], ['Closes #12', 'Closes https://github.com/other/repo/issues/4']]) {
+      assert.deepEqual(p.links(body(...refs), REPO), [12]); passes(b(refs, [it(12)]));
+    }
+    fails(check({ pull: pull({ body: body('Closes #12', 'Closes #12') }), files: ['app/billing/plan.ts'] }), /lane:trivial is below the lane:guarded floor/, /relabel the issue lane:guarded/);
+  });
+});
+
+describe('pr-check: the review workflow reads a batch', () => {
+  test('workflows/review.js takes every linked issue\'s criteria, not the first', () => {
+    const src = fs.readFileSync(path.join(kitRoot, 'workflows', 'review.js'), 'utf8');
+    assert.match(src, /every number in the PR body's link lines .*one to five .*each issue's \\`### Acceptance criteria\\` section verbatim, headed/);
+    assert.match(src, /issue: \{ type: 'string' \}/);
+  });
+});
+
+describe('pr-check: long bodies', () => {
+  test('unclosed HTML comments are stripped in linear time', () => {
+    const junk = '<!-- '.repeat(12000); const t = Date.now();
+    const r = check({ pull: pull({ body: `${workBody}\n${junk}` }), issue: issue({ body: `${issue().body}\n${junk}` }) });
+    assert.ok(Date.now() - t < 400, `${Date.now() - t} ms`); assert.match(r.errors.join(), /body is \d+ words/);
+    passes(check({ pull: pull({ body: `${workBody}\n<!-- a -->\n<!-- b\n-->` }) }));
   });
 });
 
@@ -125,17 +211,30 @@ describe('pr-check: the review marker', () => {
 
 describe('pr-check: the maintainer\'s yes and ok', () => {
   const link = (id) => `### Acceptance criteria\n\n1. x\n\n### Owner has seen it\n\n- [X] agreed: https://github.com/${REPO}/issues/12#issuecomment-${id}`;
+  const on = (n, r = REPO) => ({ issue_url: `https://api.github.com/repos/${r}/issues/${n}` });
+  const seenBy = (login, body, o = {}) => by(login, body, { ...on(12), ...o });
   const ui = (seen, body = link(55)) => check({ files: ['app/routes/app.stock.tsx'], issue: lane('ui', { body }), comments: [marker()], seen });
   test('lane:ui needs the comment the issue\'s "Owner has seen it" field links, by an approver, by hand', () => {
     fails(ui(null), /lane:ui has no yes/, /"Owner has seen it" field links that comment/);
-    fails(ui(by('maint', 'Seen it, yes.'), '### Acceptance criteria\n\n1. x\n\n### Owner has seen it\n\n- [X] agreed'), /no yes/, /field links/);
-    fails(ui(by('dev', 'yes')), /no yes/, /review.approvers login \(maint\)/);
-    fails(ui(by('maint', 'yes', { performed_via_github_app: { slug: 'claude' } })), /no yes/, /field links/);
-    fails(ui(by('maint', 'yes', { updated_at: '2026-01-02T00:00:00Z' })), /no yes/, /unedited/);
-    fails(ui(by('maint', 'yes\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_')), /no yes/, /field links/);
-    passes(ui(by('Maint', 'Seen the screens and copy; yes.')));
+    fails(ui(seenBy('maint', 'Seen it, yes.'), '### Acceptance criteria\n\n1. x\n\n### Owner has seen it\n\n- [X] agreed'), /no yes/, /field links/);
+    fails(ui(seenBy('dev', 'yes')), /no yes/, /review.approvers login \(maint\)/);
+    fails(ui(seenBy('maint', 'yes', { performed_via_github_app: { slug: 'claude' } })), /no yes/, /field links/);
+    fails(ui(seenBy('maint', 'yes', { updated_at: '2026-01-02T00:00:00Z' })), /no yes/, /unedited/);
+    fails(ui(seenBy('maint', 'yes\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_')), /no yes/, /field links/);
+    passes(ui(seenBy('Maint', 'yes')));
     assert.equal(p.seenLink(lane('ui', { body: link(55) }), REPO), 55);
     assert.equal(p.seenLink(lane('ui', { body: link(55).replace(REPO, 'other/repo') }), REPO), null);
+  });
+  test('the yes counts on the UI issue or this PR only, by where the fetched comment sits, never the link text', () => {
+    passes(ui(seenBy('maint', 'yes', on(12)))); passes(ui(seenBy('maint', 'yes', on(7))));
+    for (const o of [on(99), on(8), on(12, 'other/repo'), { issue_url: undefined }]) fails(ui(seenBy('maint', 'yes', o)), /no yes/, /on issue #12 or this PR.*a comment on this PR or a push re-runs the check/);
+    passes(ui(seenBy('maint', 'yes', on(12)), link(55).replace('issues/12#', 'issues/99#')));
+  });
+  test('the yes counts only when `yes` is the first word of its first line', () => {
+    for (const b of ['yes', 'Yes', 'YES.', 'yes, ship it', ' yes', 'yes!\nThe copy reads right.']) passes(ui(seenBy('maint', b)));
+    for (const b of ['yesterday…', 'yes-man', 'yes/no', 'ok', '', '> yes', 'Seen the screens and copy; yes.', 'Looks good.\nyes']) {
+      fails(ui(seenBy('maint', b)), /lane:ui has no yes/, /whose first line is `yes`/);
+    }
   });
   test('lane:guarded needs a first-line `ok <7+ hex of head>` from an approver, unedited, by hand', () => {
     const g = (comments) => check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker(), ...comments] });
@@ -189,6 +288,29 @@ describe('pr-check CLI', () => {
     const s = posted(r.stdout);
     assert.deepEqual([s.path, s.state, s.context], [`/statuses/${HEAD}`, 'failure', p.CONTEXT]);
     assert.match(s.description, /^1 to fix: lane:guarded has no `ok abcdef1`/);
+  });
+
+  test('a batch reads every linked issue; an unreadable one posts a failure', () => {
+    const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
+    rec['/pulls/7'].body = rec['/pulls/7'].body.replace('Closes #12', 'Closes #12\nCloses #13');
+    rec['/issues/13'] = { ...rec['/issues/12'], number: 13, labels: [{ name: 'lane:trivial' }] };
+    const file = path.join(dir, 'batch.json'); fs.writeFileSync(file, JSON.stringify(rec));
+    const r = cli(path.join(fixtures, 'issue-comment-event.json'), file);
+    assert.equal(r.status, 1); assert.match(r.stdout, /::error::issue #12 is lane:guarded, which cannot share a PR; split #12/);
+    delete rec['/issues/13']; fs.writeFileSync(file, JSON.stringify(rec));
+    assert.match(posted(cli(path.join(fixtures, 'issue-comment-event.json'), file).stdout).description, /could not read the PR; re-run it: GET \/issues\/13/);
+  });
+
+  test('a Dependabot or release PR never reads the issues its body names', () => {
+    const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
+    Object.assign(rec['/pulls/7'], { user: { login: 'dependabot[bot]' }, body: 'Bumps x.\n\nCloses #901\nCloses #902' });
+    rec['/pulls/7/commits?per_page=100&page=1'] = [{ author: { login: 'dependabot[bot]' } }];
+    const file = path.join(dir, 'bot.json'); fs.writeFileSync(file, JSON.stringify(rec));
+    const r = cli(path.join(fixtures, 'issue-comment-event.json'), file);
+    assert.equal(r.status, 0, r.stdout); assert.equal(posted(r.stdout).state, 'success');
+    assert.deepEqual(['release', 'bot', 'work', null].map((x) => x), [
+      p.kind(manifest(), pull({ base: { ref: 'prod' }, head: { ref: 'main' } }), []), p.kind(manifest(), pull({ user: { login: 'dependabot[bot]' } }), [{ author: { login: 'dependabot[bot]' } }]),
+      p.kind(manifest(), pull(), commits), p.kind(manifest(), pull({ base: { ref: 'prod' } }), [])]);
   });
 
   test('a failing API call posts a failure with the reason, never leaves the old status', () => {
