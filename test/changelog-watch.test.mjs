@@ -295,7 +295,7 @@ test('more than 50 posts lists 50 and says how many were left out', async () => 
 
 test('the script carries the kit version header and sync vendors it to .github/kit/', () => {
   assert.equal(fs.readFileSync(path.join(kitRoot, 'scripts', 'changelog-watch.mjs'), 'utf8').split('\n')[1], `// shopify-app-kit v${KIT_VERSION}`);
-  assert.match(fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8'), /`scripts\/changelog-watch\.mjs` and `scripts\/ratchet\.mjs` \(as `ratchet\.mjs`\) to `<root>\/\.github\/kit\/`/);
+  assert.match(fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8'), /`scripts\/changelog-watch\.mjs` and `scripts\/\{ratchet,next\}\.mjs` \(as `ratchet\.mjs`, `next\.mjs`\) to `<root>\/\.github\/kit\/`/);
   assert.match(fs.readFileSync(path.join(kitRoot, 'skills', 'sync', 'SKILL.md'), 'utf8'), /`changelog-watch\.mjs`[^\n]*`issues: write` and `contents: read`/);
 });
 

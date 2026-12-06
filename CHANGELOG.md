@@ -18,6 +18,22 @@ to an issue, and a missed deadline.
 
 - `scripts/`, `test/` and this file grow by the script, its tests and saved feed, and this section (issue 196).
 
+## 0.23.10
+
+`scripts/next.mjs` tells a dispatcher session which open issues it can start (one `lane:*` label, acceptance criteria,
+no open blocker, no `hold`, no open PR naming it, no Touches overlap with an open PR's files, `preflight.mjs --can`
+exits 0) and the first reason for each other one. `--owner` lists what waits on the maintainer; `rework <base>..<head>`
+prints review rounds, reverts, fix-the-fix PRs, reopened issues and words per thread beside a baseline file. It reads
+GitHub through `gh api` only and imports pr-check's section, lane and approval parsing (pr-check now exports
+`approves` and `okAt`); a Touches line matches by its literal prefix, never a pattern built from issue text; sync vendors it to
+`.github/kit/next.mjs`. Evidence: a consumer's hand-written queue issue stated a wrong release state for more than 10
+days, and colliding PRs cost one milestone 18 PRs and 69 commits.
+
+### Budget
+
+- `dir/scripts` 193 to 390, `dir/test` 5059 to 5274 and `file/CHANGELOG.md` 972 to 988 hold `next.mjs`, its test and
+  this entry; `dir/hooks` 2868 to 2873 and `file/hooks/pr-check.mjs` 193 to 198 hold the exported approval predicate (https://github.com/loboroboticos/shopify-app-kit/issues/193).
+
 ## 0.23.9
 
 `templates/.claude/settings.json` denies `prisma migrate reset`, `--accept-data-loss`, `--force-reset`, `prisma db

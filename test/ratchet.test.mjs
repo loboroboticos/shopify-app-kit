@@ -31,7 +31,7 @@ describe('the kit', () => {
 
   test('the script carries the kit version header on line 2 and ships to consumers as ratchet.mjs', () => {
     assert.equal(read('scripts', 'ratchet.mjs').split('\n')[1], `// shopify-app-kit v${KIT_VERSION}`);
-    assert.match(read('skills', 'sync', 'SKILL.md'), /`scripts\/ratchet\.mjs` \(as `ratchet\.mjs`\) to `<root>\/\.github\/kit\/`/);
+    assert.match(read('skills', 'sync', 'SKILL.md'), /`scripts\/\{ratchet,next\}\.mjs` \(as `ratchet\.mjs`, `next\.mjs`\) to `<root>\/\.github\/kit\/`/);
   });
 
   test('CI runs --check, and --check --base on a pull request', () => {
