@@ -1,53 +1,81 @@
-# The child's prompt and each lane's legs
+# The prompts, each lane's legs and the review calls
 
-A child works in legs. Each leg ends on a condition you state in the prompt in plain words; the child then stops and
-says so in one line, and you start the next leg with `send_message` to the same session.
+A child works in legs. Each leg ends on a condition you state in its prompt in plain words; the child then stops and
+says so in one line, and you start its next leg with `send_message` to the same session, in the same parts.
 
-## The prompt
+## The child's prompt
 
-Fill this in and send it as the first message of `create_session`, opening with words, never `/`:
+Send this as the first message of `create_session`, opening with words, never `/`:
 
-> You are working <full issue link> (lane <lane>) on branch `claude/<n>-<slug>` in <owner/repo>. Invoke
-> `/shopify-app-kit:writing` before your first pull request, issue or comment. <this leg's steps, below>. Your work
-> on this leg ends when <its end condition, below>; then stop and say in one line what you did and where it is.
-> Open the pull request as a draft against the default branch, its body from `.github/pull_request_template.md`
-> under the writing skill's caps, with `Closes #<n>` only when the issue's Done when is "merged to beta", else
-> `Part of #<n>` (a batch: one `Closes #<n>` per issue). Do not run the review workflow, mark the pull request
-> ready or merge it: the dispatcher does. If you delete or weaken a test, name it and say why in the body.
+> You are working <full issue link, or for a batch each issue's link> (lane <lane>) on branch `claude/<n>-<slug>`
+> in <owner/repo>. Invoke `/shopify-app-kit:writing` before your first pull request, issue or comment. This leg:
+> <its steps, below>. It ends when <its end condition, below>; then stop and say in one line what you did and where
+> it is. Do not run the review workflow, mark a pull request ready or merge: the dispatcher does. If you delete or
+> weaken a test, name it and say why.
 
-When the lane is raised mid-work, send the new lane's next leg with the same parts.
+Add this paragraph only to a leg that opens the pull request:
+
+> Open one draft pull request against the default branch, its body from `.github/pull_request_template.md` under the
+> writing skill's caps, with `Closes #<n>` for each issue whose Done when is "merged to beta" and `Part of #<n>` for
+> one that is not (a batch: one `Closes #<n>` line per issue).
 
 ## Legs per lane
 
-- trivial and standard: one leg: implement, push, open the draft. It ends when CI is green at the draft's head, or
-  on a blocker the child names. You then review (standard) and report.
-- complex: leg 1: post on the issue one comment with a check for each acceptance criterion, as the hermetic test
-  that will prove it (no network, no real store, no wall clock); for code that decides from issue, pull request or
-  comment text, a table of inputs and expected results. Push no code. It ends when the comment is posted. You agree
-  the checks yourself in a reply on the issue, or send corrections for the child to repost. Take them to the
-  maintainer, and wait for an answer, only when they change what a merchant or shopper sees. Leg 2, after your
-  agreement: implement with each check as a test, push, open the draft; it ends when CI is green at its head.
-- ui: leg 1: build the change on the local branch, push nothing, render it, and post on the issue one comment
-  with pictures of every changed screen at 390 px and desktop width (commit the PNGs alone to branch
-  `claude/<n>-<slug>-screens` and link them) and the exact strings, word for word. It ends when the comment is
-  posted. You ask the maintainer for a yes: a comment on that issue whose first word is `yes`; then put its link in
-  the issue's "Owner has seen it" field. Leg 2, after that link is in: push, open the draft; it ends when CI is green
-  at its head. Pass the picture links to the review as `screenshots`.
-- guarded: one leg: implement, push, open the draft; it ends when CI is green at its head. Review with lane guarded:
-  the workflow adds the security reviewer and the independent pass only then. After it passes, start the cold
-  session below. Send its evidenced Blocks-merge findings to the child as the one fix round, then run round 2 with
-  them as `findings` and start a new cold session on the new head. When both pass at one head, ask the maintainer to
-  type `ok <head sha>`; pr-check counts it only from a `review.approvers` login, and a new head needs a new one.
+- trivial and standard: one leg, which opens the pull request: implement, push, open the draft. It ends when the
+  draft is open and pushed, or on a blocker the child names.
+- complex: leg 1: post on the issue one comment with a check for each acceptance criterion, as the hermetic test that
+  will prove it (no network, no real store, no wall clock); for code that decides from issue, pull request or comment
+  text, a table of inputs and expected results. No code is pushed and no pull request opened. It ends when the
+  comment is posted. You agree the checks yourself in a reply on the issue, or send corrections for the child to
+  repost; you take them to the maintainer, and wait, only when they change what a merchant or shopper sees. Leg 2,
+  which opens the pull request: implement each check as a test, push, open the draft; it ends when the draft is open.
+- ui: leg 1: build the change locally and render it. No code is pushed and no pull request opened. The pictures of
+  every changed screen at 390 px and desktop width go, as PNG files alone, on branch `claude/<n>-<slug>-screens`;
+  the child posts on the issue one comment linking each by its `https://github.com/<owner>/<repo>/blob/...` URL,
+  which opens on a phone, with the exact strings word for word. It ends when the comment is posted. You ask the
+  maintainer for a yes: a comment on that issue whose first word is `yes`; you put its link in the issue's "Owner has
+  seen it" field. Leg 2, after that, opens the pull request: push the code, open the draft. Pass the picture links to
+  the review as `screenshots`.
+- guarded: one leg, which opens the pull request, as trivial. The review runs with lane guarded, which adds the
+  independent pass (the security reviewer also runs on complex and ui when server files change). After it passes,
+  start the cold session; when both pass at one head, ask the maintainer to type `ok <head sha>`.
 
 ## The cold session (guarded)
 
 `create_session` with the same `source_url`, no `outcome_branch`, `model` `opus`, and this prompt:
 
-> Review <full pull request link> cold. You have not seen its plan or any other review. Read its diff, its linked
-> issue and the repository's CLAUDE.md and `.claude/rules/`; assume the change is wrong and try to break it. Invoke
-> `/shopify-app-kit:writing`, then post one comment on the pull request: each finding as "Blocks merge" or "Note"
-> with its evidence, or "No findings". Change no file and push nothing. Your work ends when the comment is posted.
+> Review <full pull request link> cold, at head <sha>. You have not seen its plan or any other review. Read its diff,
+> its linked issue and the repository's CLAUDE.md and `.claude/rules/`; assume the change is wrong and try to break
+> it. Invoke `/shopify-app-kit:writing`, then post one comment on the pull request naming the head sha you read: each
+> finding as "Blocks merge" or "Note" with its file, line and evidence, or "No findings". Change no file and push
+> nothing. Your work ends when the comment is posted.
 
-Archive it once its comment is read.
+Its Blocks-merge findings join the review's in the one fix round: convert each to `{ level, rule, file, line, claim,
+evidence }` for the verify's `findings`. A comment naming another sha does not count. Archive it once read.
+
+## The review calls
+
+Run `${CLAUDE_PLUGIN_ROOT}/workflows/review.js` with the Workflow tool (`scriptPath`). Round 1: `{ pr, lane, repo,
+models }`, `models` being the manifest's `review.models`, plus `screenshots` on lane ui. The verify: `{ pr, lane,
+repo, models, round: 2, findings, reviewedSha }`, `findings` the round-1 findings you sent the child (and the cold
+session's) and `reviewedSha` the head round 1 read. Post the returned `comment` unchanged with `gh api -X POST
+repos/{owner}/{repo}/issues/<pr>/comments -F body=@<file>`.
+
+The comment's last line is `Not verified on Shopify: <name>: <text> <name>: <text> ...`, one entry per reviewer
+with no separator; the names are those on its `Ran:` line, so split the line at each `<name>: `. Any entry other
+than `nothing` means a run against a real store is owed: add the label with `gh api -X POST
+repos/{owner}/{repo}/issues/<pr>/labels -f 'labels[]=live-run-owed'` and report it under what was not run. The pull
+request may still merge; pr-check fails a release range that holds it until the maintainer (or a session the
+maintainer asks) runs it on a real store and removes the label. A later push does not clear it.
+
+## Ready and the report
+
+1. Read the check runs (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`) and, off the trivial lane, the
+   latest marker comment for that sha. Both pass, or do not go on.
+2. Mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
+   session), then read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`.
+3. If pr-check fails only on the maintainer's `ok` (guarded) or yes (ui), that is the button to press: leave it
+   ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`) and act on the reason.
+4. The button is exact: "Squash and merge on <link>", or "comment `ok <7 hex>` on <link>, then merge".
 
 Sources: app-1 (a dispatcher's day of child sessions and reviews on a beta/main promotion model).
