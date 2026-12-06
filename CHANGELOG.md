@@ -5,6 +5,21 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.10
+
+`scripts/next.mjs` tells a dispatcher session which open issues it can start (one `lane:*` label, acceptance criteria,
+no open blocker, no `hold`, no open PR naming it, no Touches overlap with an open PR's files, `preflight.mjs --can`
+exits 0) and the first reason for each other one. `--owner` lists what waits on the maintainer; `rework <base>..<head>`
+prints review rounds, reverts, fix-the-fix PRs, reopened issues and words per thread beside a baseline file. It reads
+GitHub through `gh api` only and imports pr-check's section, lane and glob parsing; sync vendors it to
+`.github/kit/next.mjs`. Evidence: a consumer's hand-written queue issue stated a wrong release state for more than 10
+days, and colliding PRs cost one milestone 18 PRs and 69 commits.
+
+### Budget
+
+- `dir/scripts` 176 to 338, `dir/test` 4943 to 5038 and `file/CHANGELOG.md` 957 to 972 hold `next.mjs`, its test and
+  this entry (https://github.com/loboroboticos/shopify-app-kit/issues/193).
+
 ## 0.23.8
 
 `scripts/ratchet.mjs` holds every size ceiling in `ratchets.json` and replaces `test/budget.json` and
