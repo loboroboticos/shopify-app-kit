@@ -283,17 +283,17 @@
       }
     },
     "preflight": {
-      "description": "What a session or CI must be able to do, probed by hooks/preflight.mjs (vendored to .github/kit/preflight.mjs) at SessionStart, in CI and on demand. Additive: absent means preflight prints one line and exits 0.",
+      "description": "What a session or CI must be able to do, probed by hooks/preflight.mjs (vendored to .github/kit/preflight.mjs) at SessionStart, in CI and on demand. Additive: absent means only the built-in kit-version and single-repo probes run.",
       "type": "object",
       "properties": {
         "capabilities": {
-          "description": "One entry per capability, keyed by its name. Each names one probe and that probe's fields: tool { bin, min }, env { names } (values never printed), file { path }, plugin { name }, guards {}, single-repo {}, kit-version {}, host { url, expect }, command { run, cwd, timeout }.",
+          "description": "One entry per capability, keyed by its name. Each names one probe and that probe's fields: tool { bin, min }, env { names } (values never printed), file { path }, plugin { name }, guards {}, host { url, expect }, command { run, cwd, timeout }.",
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "required": ["probe"],
             "properties": {
-              "probe": { "type": "string", "enum": ["tool", "env", "file", "plugin", "guards", "single-repo", "kit-version", "host", "command"] },
+              "probe": { "type": "string", "enum": ["tool", "env", "file", "plugin", "guards", "host", "command"] },
               "tier": { "description": "fast runs every time; full only with --full. Default: full for host and command, fast otherwise.", "type": "string", "enum": ["fast", "full"] },
               "required": { "description": "A failing required capability makes preflight exit 1. Default true.", "type": "boolean" },
               "surfaces": { "description": "Where the capability applies; elsewhere it is n/a. Default: both.", "type": "array", "items": { "type": "string", "enum": ["session", "ci"] } },

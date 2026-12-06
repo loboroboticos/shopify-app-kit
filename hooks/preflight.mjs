@@ -3,7 +3,7 @@
 // preflight.mjs: probes what this surface (a session or CI) can actually run, from the manifest's `preflight` section,
 // before a task finds a blocker halfway. Vendored by /shopify-app-kit:sync to .github/kit/preflight.mjs; registered
 // as a SessionStart hook (the consumer's settings, and the plugin's with --parent-only) and run as one CI step.
-// Probes run at once; in --hook each is capped at 5 s and the whole run at 20 s.
+// kit-version and single-repo are built in and run on every manifest. Probes run at once; in --hook each is capped at 5 s and the whole run at 20 s.
 // Zero dependencies; node 20+. Never throws: a broken probe is a `fail` with the error as its evidence.
 //   node preflight.mjs [--full] [--json] [--hook] [--parent-only] [--can <lane>] [--only <cap,cap>] [--root <dir>]
 // Exit: 0 no required capability failed, 1 one did, 2 usage or an unreadable manifest. --can: 0 runnable, 1 not, 2 an
@@ -18,6 +18,7 @@ const HOOK_CAP = 1500;
 const MANIFEST = path.join('.claude', 'shopify-app.json');
 const FULL_BY_DEFAULT = ['host', 'command'];
 const PROBE_MS = 5000, HOOK_MS = 20000; // in --hook each probe is capped at PROBE_MS and the whole run at HOOK_MS
+const BUILT_IN = ['kit-version', 'single-repo'];
 const FIX = { 'kit-version': 'run /shopify-app-kit:sync, or update the plugin when it is the older side', 'single-repo': 'start a session with one repository' };
 const NEEDS = { tool: ['bin'], env: ['names', 'array'], file: ['path'], plugin: ['name'], host: ['url'], command: ['run'] }; // required probe fields
 const ci = process.env.GITHUB_ACTIONS === 'true';
@@ -170,9 +171,9 @@ const PROBES = {
 async function check(consumer, opts, sessionDir) {
   let m;
   try { m = JSON.parse(fs.readFileSync(consumer.manifest, 'utf8')); } catch (e) { return { ...consumer, error: `cannot read ${consumer.manifest}: ${e.message}` }; }
-  const pf = m?.preflight;
-  if (!pf || typeof pf !== 'object') return { ...consumer, none: true };
-  const caps = Object.entries(pf.capabilities ?? {}).filter(([name]) => !opts.only || opts.only.includes(name));
+  const pf = m?.preflight && typeof m.preflight === 'object' ? m.preflight : {};
+  const own = Object.entries(pf.capabilities ?? {}); // kit-version and single-repo are built in: they run whether or not the manifest declares them
+  const caps = [...own, ...BUILT_IN.filter((b) => !own.some(([, c]) => c?.probe === b)).map((b) => [b, { probe: b }])].filter(([name]) => !opts.only || opts.only.includes(name));
   const results = await Promise.all(caps.map(([name, raw]) => {
     const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const tier = c.tier ?? (FULL_BY_DEFAULT.includes(c.probe) ? 'full' : 'fast');
@@ -268,9 +269,8 @@ async function main() {
   if (opts.only && !reports.some((r) => r.capabilities?.length)) { console.error(`preflight: no capability named ${opts.only.join(', ')}`); return opts.hook ? 0 : 2; }
   const code = Math.max(0, ...reports.map((r) => (r.error ? 2 : r.summary?.requiredFail ? 1 : 0)));
   if (opts.json) { console.log(JSON.stringify({ surface, tier: opts.full ? 'full' : 'fast', exit: code, consumers: reports.map(({ manifest, ...r }) => r) }, null, 2)); return code; }
-  const live = reports.filter((r) => !r.none);
-  if (opts.hook) { if (live.length) console.log(hookText(live, opts)); return 0; }
-  console.log(reports.map((r) => (r.error ? `preflight ${r.label}: ${r.error}` : r.none ? `preflight ${r.label}: the manifest has no preflight section; nothing to probe.` : table(r, opts))).join('\n\n'));
+  if (opts.hook) { console.log(hookText(reports, opts)); return 0; }
+  console.log(reports.map((r) => (r.error ? `preflight ${r.label}: ${r.error}` : table(r, opts))).join('\n\n'));
   return code;
 }
 
