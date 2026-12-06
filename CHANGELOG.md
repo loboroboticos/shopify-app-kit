@@ -5,6 +5,23 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.16
+
+`workflows/canary.js` proves, after a sync or an environment change, that a child session on the consumer repository can
+run `preflight.mjs --full`, open a draft PR from an empty commit on `claude/canary-<yyyymmdd>[-<run>]`, get its required checks
+green, pass the review workflow (run nested) and `pr-check`, and clean up: the PR closed, the branch deleted once (a
+refusal is named, not retried) and the child session archived whatever failed. Each stage returns `{stage, ok, seconds,
+evidence}` with the repository and every issue or PR number scrubbed; a failed stage stops the run and names the
+`preflight.capabilities` entry to add. It first checks the issue the consumer keeps for the canary (this repository,
+lane standard, criteria an empty commit meets) and stops before any session starts otherwise; it marks ready or closes a
+PR only after a read shows the canary branch as its head. Every stage, and the review, runs on `models.mechanical`. Evidence: a consumer recorded one proving
+run by hand and nothing repeated it.
+
+### Budget
+
+- `dir/workflows`, `dir/test` and `file/CHANGELOG.md` hold the canary, its stub-stage tests and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/198).
+
+
 ## 0.23.15
 
 A consumer runs no kit-defined scheduled agent: README and the new-app skill no longer tell a consumer to create a
