@@ -5,6 +5,20 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.14
+
+`skills/lane/SKILL.md` is the dispatcher's procedure from a ready issue to a reviewed pull request: `next.mjs` first, one
+`create_session` child per issue on the consumer repository with a named model and a `/goal`, each lane's steps, two lane
+floors (a test deleted or weakened is at least standard; code deciding from issue, PR or comment text is at least
+complex), batches of up to five trivial or standard issues, one fix round and one verify pass, a merged-heads check before
+reporting PRs together, and a short report read from the head commit. Evidence: a consumer audit found 67 PRs reworked
+after decisions changed, a trivial change deleted 73 tests with no review, and two green PRs went red together.
+
+### Budget
+
+- `dir/skills` 3294 to 3354, `always-loaded` 17102 to 17346, `dir/test` 5274 to 5284 and `file/CHANGELOG.md` 988 to
+  1002 hold the lane skill, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
+
 ## 0.23.10
 
 `scripts/next.mjs` tells a dispatcher session which open issues it can start (one `lane:*` label, acceptance criteria,

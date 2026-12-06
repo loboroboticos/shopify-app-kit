@@ -80,3 +80,13 @@ describe('skills parity', () => {
     });
   }
 });
+
+// The lane skill names the five lanes pr-check knows, the files it points to, and the writing skill for itself and each child.
+test('skills/lane names every lane, its sources and the writing skill twice', () => {
+  const lane = fs.readFileSync(path.join(skillsDir, 'lane', 'SKILL.md'), 'utf8');
+  const pr = fs.readFileSync(path.join(kitRoot, 'hooks', 'pr-check.mjs'), 'utf8');
+  for (const l of JSON.parse(/const LANES = (\[[^\]]*\])/.exec(pr)[1].replace(/'/g, '"'))) assert.match(lane, new RegExp(`^- ${l}: `, 'm'), `lane ${l} has its steps`);
+  for (const f of ['scripts/next.mjs', 'workflows/review.js', 'hooks/pr-check.mjs']) assert.ok(fs.existsSync(path.join(kitRoot, f)) && lane.includes(f.split('/')[1]), `${f} exists and is named`);
+  for (const w of ['create_session', '/goal', 'archive_session', 'live-run-owed']) assert.ok(lane.includes(w), `names ${w}`);
+  assert.equal(lane.match(/\/shopify-app-kit:writing/g)?.length, 2, 'the dispatcher and every child prompt invoke the writing skill');
+});
