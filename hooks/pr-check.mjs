@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.9
+// shopify-app-kit v0.23.10
 // pr-check.mjs: the required check. Vendored by /shopify-app-kit:sync to .github/kit/pr-check.mjs and run by
 // .github/workflows/kit-pr-check.yml from the default branch; it reads the PR, its linked issue, labels, commits and
 // conversation comments over REST as data only, never runs PR code, and posts the commit status
@@ -69,6 +69,12 @@ export const issueLane = (issue) => {
   return LANES.includes(f) ? f : null;
 };
 
+// A comment that counts as the maintainer's (a review.approvers login, not via an app, unedited, no Claude Code footer),
+// and one whose first line is `ok <7 or more hex of head>`.
+export const approves = (review, c) => Boolean(c) && (review?.approvers ?? []).some((a) => String(a).toLowerCase() === String(c.user?.login).toLowerCase())
+  && c.performed_via_github_app == null && c.updated_at === c.created_at && !FOOTER.test(c.body ?? '');
+export const okAt = (review, head, c) => approves(review, c) && head.startsWith(/^ok ([0-9a-f]{7,40})$/.exec(firstLine(c.body))?.[1] ?? '-');
+
 // ctx: { manifest, repo 'owner/name', pull (GET pulls/{n}), commits (GET pulls/{n}/commits), files (changed paths;
 // null over CAP), issue (the linked issue or null), comments (the PR's conversation comments, oldest first), seen (the
 // comment the issue's "Owner has seen it" field links, or null), owed (live-run-owed PRs merged in a release range),
@@ -115,8 +121,7 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
   }
 
   const approvers = (review.approvers ?? []).map((a) => String(a).toLowerCase());
-  const counts = (c) => Boolean(c) && approvers.includes(String(c.user?.login).toLowerCase()) && c.performed_via_github_app == null
-    && c.updated_at === c.created_at && !FOOTER.test(c.body ?? '');
+  const counts = (c) => approves(review, c);
   const who = approvers.length ? `a review.approvers login (${approvers.join(', ')})` : 'a login listed in review.approvers (the list is empty)';
   if (lane && !['trivial', 'release'].includes(lane)) {
     const mark = comments.map((c) => MARKER.exec(firstLine(c.body))).filter((m) => m && m[1] === head).pop();
@@ -125,7 +130,7 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
   if (lane === 'ui' && !(seenLink(issue, repo) && counts(seen))) {
     fail('lane:ui has no yes from the maintainer', `${who} comments after seeing the screens and copy, unedited, and the issue's "Owner has seen it" field links that comment`);
   }
-  if (['guarded', 'release'].includes(lane) && !comments.some((c) => counts(c) && head.startsWith(/^ok ([0-9a-f]{7,40})$/.exec(firstLine(c.body))?.[1] ?? '-'))) {
+  if (['guarded', 'release'].includes(lane) && !comments.some((c) => okAt(review, head, c))) {
     fail(`${lane === 'release' ? 'the release' : 'lane:guarded'} has no \`ok ${short}\``, `${who} comments a new, unedited comment whose first line is \`ok ${short}\`; a push needs a new one`);
   }
   return { state: errors.length ? 'failure' : 'success', lane, errors };
