@@ -77,10 +77,12 @@ does not clear it.
 
 1. Read the check runs (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`) and, off the trivial lane, the
    latest marker comment for that sha (on guarded, the cold pass at that sha too). All pass, or do not go on.
-2. Mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
-   session), then read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`.
-3. If pr-check fails only on the maintainer's `ok` (guarded), that is the button to press: leave it ready. On any
-   other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`) and act on the reason.
+2. Run SKILL.md step 11 when it applies. Then mark the pull request ready (`gh api -X POST
+   repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud session), then read `gh api
+   repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`.
+3. If pr-check fails only on the maintainer's `ok` (guarded, its review and cold pass at this head), that is the
+   button to press: leave it ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
+   and act on the reason.
 4. The button is exact: "Squash and merge on <link>", or "comment `ok <7 hex>` on <link>, then merge".
 5. Step 11's test commands are the `run:` steps of the workflows under `.github/workflows/` that run on pull
    requests.

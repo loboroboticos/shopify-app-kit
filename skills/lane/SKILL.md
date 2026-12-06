@@ -35,16 +35,15 @@ Merge rules: `.github/kit/pr-check.mjs`; review: `${CLAUDE_PLUGIN_ROOT}/workflow
 
 ## Review (you run it, never the child)
 
-6. Before any review run, round 1 or the verify, every check run at the head has completed with success (read again
-   while any is pending). Post each run's comment. Trivial runs none, and pr-check asks it for no marker.
-7. On `fix`, send the findings to the same child for its one fix round, then run the verify (`round: 2`). A verify
-   that does not pass ends that review. If what it left is a line or two, the same child fixes it and that head gets a
-   new review from round 1; anything larger first needs the issue corrected (a dated Change notes line, when the spec
-   was the cause) or the maintainer's answer, which the same child takes as its next leg. If the new review's verify
-   fails too, the maintainer decides, and the child waits.
+6. Before any review run, round 1 or the verify, every check run at the head (all of them; the pr-check status is not
+   one) has completed with success; read again while any is pending. Post each run's comment. Trivial runs none.
+7. Each review is round 1, one fix round by the same child, then the verify (`round: 2`); a verify that does not pass
+   ends that review. If what it left is a line or two, the same child fixes it and that head gets one new review, all
+   three parts; anything larger first needs the issue corrected (a dated Change notes line, if the spec was the cause)
+   or the maintainer's answer, the same child's next leg. If that review's verify fails too, the maintainer decides.
 8. The marker and the `ok` name one sha: any push after a pass (a typo too) restarts at round 1 on the new head and,
-   on lane guarded, a new cold session and a new `ok`; return a ready one to draft and say on it that an `ok` you
-   asked for is void.
+   on lane guarded, a new cold session and a new `ok`; return a ready one to draft until the new head passes, and say
+   on it that an `ok` you asked for is void.
 9. A `Not verified on Shopify:` entry other than `nothing` sets the `live-run-owed` label (the reference says how).
 
 ## Report
@@ -52,9 +51,10 @@ Merge rules: `.github/kit/pr-check.mjs`; review: `${CLAUDE_PLUGIN_ROOT}/workflow
 10. Ready means only the maintainer's action is left (an `ok`, then a merge): check runs green, off trivial a pass
     marker at the head (guarded: the cold pass too), and step 11 passed. Then mark it ready and read pr-check (the
     reference says when it goes back to draft).
-11. When one is about to be ready while another open one is ready or awaits only the maintainer, merge their current
-    heads on a local throwaway branch (never pushed) from the default branch and run the PR workflows' test commands;
-    one that cannot run here is reported as not run. A failure is reported as that combination, none of them as ready.
+11. When one is about to be ready while another open pull request is ready, about to be, or awaits only an `ok` (read
+    its head now), merge their current heads on a local throwaway branch (never pushed) from the default branch and
+    run the PR workflows' test commands; one that cannot run here is reported as not run. A failure is reported as
+    that combination, none of them as ready.
 12. Per pull request: the full link, what it does in plain words, its size (lines changed, words of docs), what was
     checked and by whom, what was not run (with `live-run-owed`), and the exact button. Archive a child with
     `archive_session` once its pull request merges or closes, or the maintainer drops the issue.
