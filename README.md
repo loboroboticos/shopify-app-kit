@@ -349,7 +349,7 @@ body says what closing it needs.
   exemption").
 - **`routines/`** (deprecated in 0.23.15, deleted in 0.24.0) holds prompt texts nobody schedules any more; the
   work moves into sessions, scripts and CI: `triage` (`scripts/next.mjs`), `nuclear-review` (per-PR review),
-  `pr-steward` (`/goal` in child sessions and `next.mjs`), `kit-health` (the `kit-version` probe and the changelog
+  `pr-steward` (the lane skill's child sessions and `next.mjs`), `kit-health` (the `kit-version` probe and the changelog
   watch), `graphify-refresh` (deprecated in 0.23.0), `dependency-wave` (Dependabot), `dev-parity` (failure-issue
   steps on the deploy workflows), `kit-tidy` (the ratchet and kit CI). `routines/REGISTRY.md` has the table.
 - **The portfolio is discovered, never listed.** Each consumer's manifest declares `kit.portfolioId` (an opaque

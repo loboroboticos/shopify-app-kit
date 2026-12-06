@@ -14,7 +14,7 @@ public issue text while holding push access.
 
 ### Deprecated
 
-- `routines/pr-steward.md`, replaced by `/goal` in child sessions and `scripts/next.mjs`; deprecated in 0.23.15 (deleted in 0.24.0).
+- `routines/pr-steward.md`, replaced by the lane skill's child sessions and `scripts/next.mjs`; deprecated in 0.23.15 (deleted in 0.24.0).
 - `routines/nuclear-review.md`, replaced by per-PR review; deprecated in 0.23.15 (deleted in 0.24.0).
 - `routines/dev-parity.md`, replaced by failure-issue steps on the deploy workflows; deprecated in 0.23.15 (deleted in 0.24.0).
 - `routines/kit-health.md`, replaced by the `kit-version` preflight probe and the changelog watch
