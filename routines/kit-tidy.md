@@ -58,8 +58,7 @@ step pointing at it.
 
 Step 4, the size trend. Run `node scripts/ratchet.mjs --check` and read each ceiling in `ratchets.json` against its measure; run `git fetch
 --tags --quiet` (the checkout carries no tags) and compute the insert:delete ratio since the last tag (`git log
-<last tag>..HEAD --shortstat`). Both go into the summary as one line each. An issue only when a ceiling is within
-2% of its measure: `kit-tidy: <id> is at <n> of <cap>`, `code only`, `p3`, listing the three largest files in it.
+<last tag>..HEAD --shortstat`). Both go into the summary as one line each. The summary names any ceiling `--check` fails; no issue is filed for one.
 
 Step 5, docs that restate a test. A sentence in the README, a `SKILL.md` or a reference that enumerates what a
 test already asserts, or that states a number a constant defines, and that `test/docs-mirror.test.mjs` does not

@@ -17,7 +17,7 @@ days, and colliding PRs cost one milestone 18 PRs and 69 commits.
 
 ### Budget
 
-- `dir/scripts` 176 to 338, `dir/test` 4943 to 5038 and `file/CHANGELOG.md` 957 to 972 hold `next.mjs`, its test and
+- `dir/scripts` 193 to 355, `dir/test` 4998 to 5093 and `file/CHANGELOG.md` 958 to 973 hold `next.mjs`, its test and
   this entry (https://github.com/loboroboticos/shopify-app-kit/issues/193).
 
 ## 0.23.8
@@ -31,8 +31,9 @@ grew from 1,070 to 2,575 lines over nine raises and nine kit issues only said a 
 
 ### Budget
 
-- Every ceiling now equals its measured use (`ratchets.json`); `CHANGELOG.md` and `.claude/rules/kit.md` carry the
-  lines this section and the rule add.
+- Every ceiling now equals its measured use (`ratchets.json`), so `scripts/` 70 -> 193 and `test/` 4910 -> 4998
+  carry the script and its tests, and `CHANGELOG.md` and `.claude/rules/kit.md` the lines this section and
+  the rule add.
 
 ## 0.23.7
 
