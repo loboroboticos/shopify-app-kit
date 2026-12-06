@@ -30,14 +30,14 @@ Add this paragraph only to a leg that opens the pull request:
   repost; you take them to the maintainer, and wait, when they change what a merchant or shopper sees or you cannot
   tell whether they do. Leg 2,
   which opens the pull request: implement each check as a test, push, open the draft; it ends when the draft is open.
-- ui: leg 1: build the change locally and render it. The code stays local: `claude/<n>-<slug>` is not pushed and
-  no pull request is opened. The one push is the pictures of every changed screen at 390 px and desktop width, as PNG
-  files alone, on branch `claude/<n>-<slug>-screens`; the child posts on the issue one comment linking each by its
-  `https://github.com/<owner>/<repo>/blob/...` URL, which opens on a phone, with the exact strings word for word. It
-  ends when the comment is posted. Open each picture and check it against the criteria and the strings; send back
-  what is wrong. Then ask the maintainer, in your report, for a comment on that issue whose first word is `yes`; put
-  its link in the issue's "Owner has seen it" field. Leg 2, after that, opens the pull request: push the code, open
-  the draft. Pass the picture links to the review as `screenshots`.
+- ui: leg 1: build the change locally and render it. The code stays local: `claude/<n>-<slug>` (the `outcome_branch`,
+  which leg 2 pushes) is not pushed and no pull request is opened. The one push is the pictures of every changed
+  screen at 390 px and desktop width, as PNG files alone, on branch `claude/<n>-<slug>-screens`; the child posts on
+  the issue one comment linking each by its `https://github.com/<owner>/<repo>/blob/...` URL, which opens on a phone,
+  with the exact strings word for word. It ends when the comment is posted. Open each picture and check it against the
+  criteria and the strings; send back what is wrong. Then ask the maintainer, in your report, for a comment on that
+  issue whose first word is `yes`; put its link in the issue's "Owner has seen it" field. Leg 2, after that, opens the
+  pull request: push the code, open the draft. Pass the picture links to the review as `screenshots`.
 - guarded: one leg, which opens the pull request, as trivial. The review runs with lane guarded, which adds the
   independent pass (the security reviewer also runs on complex and ui when server files change). After it passes,
   start the cold session; only when both pass at one head is it ready, and you ask the maintainer to type
