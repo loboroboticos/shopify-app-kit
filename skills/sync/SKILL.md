@@ -35,6 +35,8 @@ doctor and preflight. This skill copies hooks, never edits their logic, and outs
    `hooks.PreToolUse` does not already register the guards (the doctor reports this): one entry per `guard-*.sh`
    copied under `Bash`, the GitHub MCP entry and preflight under `SessionStart`; none for `lib.sh`. An upgrade
    adds new entries and `"onFailure": "block"` (Claude Code 2.1.295+) by hand; the doctor reports what is missing.
+   Add each template `permissions.deny` rule not already there (keep every existing entry); per `deploy.protectedWorkflows` entry `<w>`
+   add `Bash(*gh workflow run*<w>*)` and, for a file name or path, `Bash(*actions/workflows/<base>/dispatches*)` (`<base>` is the name without its directory; a display name or id gets only the first rule). Print `templates/setup-script.sh` for approval.
 
    ```json
    { "hooks": { "SessionStart": [ { "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.github/kit/preflight.mjs\" --hook" } ] } ], "PreToolUse": [
@@ -48,13 +50,11 @@ doctor and preflight. This skill copies hooks, never edits their logic, and outs
    ] } }
    ```
 
-6. **Verify.** Feed each vendored guard a blocked and an allowed case as tool-call JSON, e.g.
-   `printf '{"tool_name":"Bash","tool_input":{"command":"%s"},"cwd":"%s"}' "shopify app deploy" "<root>" | bash "<root>/.claude/hooks/kit/guard-shopify-cli.sh"; echo "exit $?"`
-   (2 blocked, 0 allowed). Blocked, then allowed: `shopify app deploy` (config-required deploy policy), `npm run
-   build`; `git push origin <protected>`, `git status`; `pnpm install` in an `npm` directory, its own manager's
-   install; `npx prisma migrate reset`, `npx prisma migrate status`. MCP: `{"tool_name":"mcp__github__merge_pull_request",
-   "tool_input":{"owner":"o","repo":"r","pullNumber":1},"cwd":"<root>"}` through `guard-protected-branch.sh` exits 2. Then run the
-   `doctor` skill and confirm it reports no drift.
+6. **Verify.** The deny rules refuse any command whose text holds a denied phrase, so build one from parts. Feed each
+   vendored guard a blocked and an allowed case as tool-call JSON, e.g. `a=deploy; printf '{"tool_name":"Bash","tool_input":{"command":"%s"},"cwd":"%s"}' "shopify app $a" "<root>" | bash "<root>/.claude/hooks/kit/guard-shopify-cli.sh"; echo "exit $?"`
+   (2 blocked, 0 allowed). Blocked, then allowed: `shopify app $a` with `a=deploy`, `npm run build`; `git push origin
+   <protected>`, `git status`; `pnpm install` in an `npm` directory, its own manager's install; `npx prisma migrate $r`
+   with `r=reset`, then `r=status`. MCP: `{"tool_name":"mcp__github__merge_pull_request",
+   "tool_input":{"owner":"o","repo":"r","pullNumber":1},"cwd":"<root>"}` through `guard-protected-branch.sh` exits 2. Then run `doctor`: no drift.
 7. **Commit** `.claude/hooks/kit/`, `.github/kit/`, the `kit-*.yml` workflows, the manifest and settings (`chore: sync
-   shopify-app-kit v<version> hooks`); open a PR to `branches.default`, with `/shopify-app-kit:independent-review`
-   while the deprecated gate is required.
+   shopify-app-kit v<version> hooks`); open a PR to `branches.default` (`/shopify-app-kit:independent-review` while the gate is required).
