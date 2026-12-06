@@ -597,14 +597,14 @@ describe('canary under a stub runtime', () => {
   const STAGES = ['issue', 'session', 'preflight', 'draft-pr', 'required-checks', 'review', 'pr-check', 'cleanup'];
   const ISSUE = { found: true, startedAt: 1000, endedAt: 1010, repositoryUrl: 'https://api.github.com/repos/acme-co/widget-app', isPullRequest: false, state: 'open',
     labels: ['lane:standard'], body: '### Acceptance criteria\n1. A canary PR opens, passes its checks and closes unmerged.\n' };
-  const pass = (label) => ({ ok: true, endedAt: 1000 + 10 * (STAGES.indexOf(label) + 1), evidence: `${label} fine at https://github.com/acme-co/widget-app/pull/41 (#41, PR 41, session_abc)`,
+  const pass = (label) => ({ ok: true, endedAt: 1000 + 10 * (STAGES.indexOf(label) + 1), evidence: `${label} fine at https://github.com/acme-co/widget-app/pull/41 (#41, PR 41, session_abc, closed PR 41.)`,
     ...(label === 'session' ? { sessionId: 'session_x' } : {}), ...(label === 'draft-pr' ? { pr: 41 } : {}) });
-  const prRead = (label) => ({ found: true, number: 41, headRef: branch, headSha: sha, draft: true, autoMerge: false, state: label === 'pr-state:closed' ? 'closed' : 'open' });
+  const prRead = (label) => ({ found: true, number: 41, headRef: branch, headRepo: 'Acme-Co/Widget-App', headSha: sha, draft: true, autoMerge: false, state: label === 'pr-state:closed' ? 'closed' : 'open' });
   const go = async ({ args = {}, outs = {}, review = { result: 'pass', comment: `<!-- kit-review v2 sha=${sha} mode=standard verdict=pass open=0 -->\nReview`, findings: [] } } = {}) => {
     const calls = []; const nested = []; const logs = [];
     const agent = async (prompt, opts) => {
       calls.push({ prompt, opts });
-      if (opts.label in outs) return outs[opts.label];
+      if (opts.label in outs) { if (outs[opts.label] instanceof Error) throw outs[opts.label]; return outs[opts.label]; }
       if (opts.label === 'issue') return ISSUE;
       return opts.label.startsWith('pr-state:') ? prRead(opts.label) : pass(opts.label);
     };
@@ -624,7 +624,7 @@ describe('canary under a stub runtime', () => {
     assert.deepEqual(nested, [{ n: 'shopify-app-kit:review', a: { pr: 41, lane: 'standard', repo: 'acme-co/widget-app', models: { default: 'haiku', mechanical: 'haiku' } } }], 'the review runs on the cheapest model');
     const table = JSON.stringify(out.stages);
     assert.doesNotMatch(table, /acme|widget|41|session_/);
-    assert.match(table, /<repo>\/pull\/<n> \(#<n>, PR <n>, <session>\)/);
+    assert.match(table, /<repo>\/pull\/<n> \(#<n>, PR <n>, <session>, closed PR <n>\.\)/);
     assert.match(prompt('session'), /source_url "https:\/\/github\.com\/acme-co\/widget-app" \(this repository only\)/);
     assert.match(prompt('session'), /Do only the steps the parent session sends you/);
     assert.match(prompt('draft-pr'), /claude\/canary-20261206[\s\S]*draft=true[\s\S]*safe to close[\s\S]*Part of #7[\s\S]*lane:standard/);
@@ -667,7 +667,7 @@ describe('canary under a stub runtime', () => {
   test('a close that does not read back as closed fails cleanup', async () => {
     const { out } = await go({ outs: { 'pr-state:closed': { ...prRead('x'), state: 'open' } } });
     assert.deepEqual([out.stages.at(-1).stage, out.stages.at(-1).ok, out.ok], ['cleanup', false, false]);
-    assert.match(out.stages.at(-1).evidence, /still reads open after the close/);
+    assert.match(out.stages.at(-1).evidence, /PR <n> is not shown closed \(its read: open\)/);
   });
 
   for (const [why, issue, want] of [
@@ -705,9 +705,61 @@ describe('canary under a stub runtime', () => {
     assert.deepEqual(Object.keys(post.out.add), ['github-push']);
   });
 
+  for (const [why, read] of [['not found', { found: false }], ['null', null], ['on another branch', { found: true, number: 41, headRef: 'feature/x', headRepo: 'acme-co/widget-app', state: 'open' }],
+    ['from a fork', { ...prRead('x'), headRepo: 'someone/widget-app' }], ['in an unknown state', { ...prRead('x'), state: 'merged?' }]]) {
+    test(`a full pass whose cleanup read is ${why} ends with cleanup failed and the PR named`, async () => {
+      const { out, logs, prompt } = await go({ outs: { 'pr-state:cleanup': read } });
+      assert.match(prompt('cleanup'), /Close nothing/);
+      assert.deepEqual([out.stages.at(-1).stage, out.stages.at(-1).ok, out.ok], ['cleanup', false, false]);
+      assert.match(out.stages.at(-1).evidence, /PR <n> is not shown closed/);
+      assert.ok(logs.includes('cleanup could not show PR 41 closed; close it by hand'));
+    });
+  }
+
+  test('the PR state is compared without regard to case; a PR already closed passes cleanup', async () => {
+    const upper = await go({ outs: { 'pr-state:cleanup': { ...prRead('x'), state: 'OPEN' }, 'pr-state:closed': { ...prRead('x'), state: 'CLOSED' } } });
+    assert.match(upper.prompt('cleanup'), /pulls\/41 -f state=closed/);
+    assert.equal(upper.out.ok, true);
+    const already = await go({ outs: { 'pr-state:cleanup': { ...prRead('x'), state: 'closed' } } });
+    assert.deepEqual([already.out.ok, already.labels.includes('pr-state:closed')], [true, false]);
+  });
+
+  test('a fork branch of the same name is never the canary PR', async () => {
+    const { out, calls } = await go({ outs: { 'pr-state:draft-pr': { ...prRead('x'), headRepo: 'someone/widget-app' }, 'pr-state:cleanup': { found: false } } });
+    assert.equal(out.stages[3].ok, false);
+    assert.ok(!calls.some((c) => /ready_for_review|-f state=closed/.test(c.prompt)));
+  });
+
+  for (const stage of ['session', 'preflight', 'draft-pr', 'pr-state:draft-pr', 'required-checks', 'review', 'pr-state:pr-check', 'pr-check']) {
+    test(`a throw in ${stage} is that stage's failure and cleanup still runs`, async () => {
+      const { out, labels } = await go({ outs: { [stage]: new Error('API overloaded') } });
+      const name = stage.replace('pr-state:', '');
+      const failed = out.stages.find((s) => !s.ok);
+      assert.deepEqual([failed.stage, failed.evidence], [name, `the ${name} stage threw: API overloaded`]);
+      assert.ok(labels.includes('cleanup'), 'cleanup runs');
+      assert.equal(out.stages.at(-1).stage, 'cleanup');
+    });
+  }
+  test('a throw in cleanup itself is reported with the PR to close', async () => {
+    const { out, logs } = await go({ outs: { 'pr-state:cleanup': new Error('boom') } });
+    assert.deepEqual([out.stages.at(-1).ok, out.stages.at(-1).evidence], [false, 'the cleanup stage threw: boom; PR <n> is not shown closed, close it by hand']);
+    assert.ok(logs.includes('cleanup threw; close PR 41 by hand'));
+  });
+  test('a throw reading the issue stops before any session starts', async () => {
+    const { out, labels } = await go({ outs: { issue: new Error('HTTP 502') } });
+    assert.deepEqual([labels, out.stages[0].evidence], [['issue'], 'the issue read threw: HTTP 502']);
+  });
+
+  test('a session id of an unexpected shape fails the stage and is reported, not dropped', async () => {
+    const { out, logs } = await go({ outs: { session: { ...pass('session'), sessionId: 'session x;rm' } } });
+    assert.equal(out.stages[1].ok, false);
+    assert.match(out.stages[1].evidence, /unexpected shape; it is not archived: archive it by hand/);
+    assert.ok(logs.some((l) => l.includes('"session x;rm"')));
+  });
+
   test('bad args throw; junk model names fall back; a run suffix names the branch; nothing merges or deploys', async () => {
     for (const [a, re] of [[{ repo: 'nope' }, /args\.repo/], [{ repo: 'acme/..' }, /args\.repo/], [{ repo: 'a/b/c' }, /args\.repo/], [{ issue: '7; rm' }, /args\.issue/],
-      [{ issue: 0 }, /args\.issue/], [{ date: '2026-12-06' }, /args\.date/], [{ run: 'A B' }, /args\.run/], [{ environmentId: 'env x"' }, /args\.environmentId/]]) await assert.rejects(go({ args: a }), re);
+      [{ issue: 0 }, /args\.issue/], [{ date: '2026-12-06' }, /args\.date/], [{ run: 'A B' }, /args\.run/], [{ run: 0 }, /args\.run/], [{ run: null }, /args\.run/], [{ run: false }, /args\.run/], [{ environmentId: 'env x"' }, /args\.environmentId/]]) await assert.rejects(go({ args: a }), re);
     const junk = await go({ args: { models: { mechanical: 'haiku" --x', session: 42 }, run: 'r2' } });
     for (const c of junk.calls) assert.equal(c.opts.model, 'haiku');
     assert.match(junk.prompt('draft-pr'), /create claude\/canary-20261206-r2,/);

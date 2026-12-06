@@ -38,7 +38,7 @@ if (!/^\d{1,9}$/.test(String(opts.issue ?? '')) || Number(opts.issue) <= 0) thro
 const issue = Number(opts.issue)
 const date = String(opts.date || '')
 if (!/^\d{8}$/.test(date)) throw new Error('args.date must be yyyymmdd; a workflow script cannot read the clock')
-if (opts.run !== undefined && !/^[a-z0-9]{1,8}$/.test(String(opts.run))) throw new Error('args.run must be 1 to 8 of [a-z0-9]')
+if (opts.run !== undefined && !(typeof opts.run === 'string' && /^[a-z0-9]{1,8}$/.test(opts.run))) throw new Error('args.run must be 1 to 8 of [a-z0-9]')
 if (opts.environmentId !== undefined && !/^[\w-]{1,64}$/.test(String(opts.environmentId))) throw new Error('args.environmentId must be an environment id')
 const models = opts.models && typeof opts.models === 'object' ? opts.models : {}
 const own = (k) => (Object.prototype.hasOwnProperty.call(models, k) && typeof models[k] === 'string' && TOKEN.test(models[k]) ? models[k] : '')
@@ -67,7 +67,7 @@ const word = (s) => new RegExp(`(?<![\\w.-])${esc(s)}(?![\\w-])`, 'gi')
 const scrub = (s) => {
   let t = String(s ?? '').replace(new RegExp(esc(repo), 'gi'), '<repo>').replace(word(owner), '<owner>').replace(word(name), '<repo>')
     .replace(/\/(pull|issues)\/\d+/g, '/$1/<n>').replace(/#\d+/g, '#<n>').replace(/\bsession_\w+/g, '<session>')
-  for (const n of [issue, pr]) if (n) t = t.replace(new RegExp(`(?<![\\w.])${n}(?![\\w.])`, 'g'), '<n>')
+  for (const n of [issue, pr]) if (n) t = t.replace(new RegExp(`(?<![\\w.])${n}(?!\\w|\\.\\d)`, 'g'), '<n>')
   return t.slice(0, 400)
 }
 // Scrubbed once the run's PR number is known, so evidence from before the PR existed loses it too.
@@ -93,6 +93,7 @@ const PR_SCHEMA = {
     found: { type: 'boolean' },
     number: { type: 'integer' },
     headRef: { type: 'string' },
+    headRepo: { type: 'string' },
     headSha: { type: 'string' },
     draft: { type: 'boolean' },
     autoMerge: { type: 'boolean' },
@@ -138,9 +139,11 @@ const run = (stage, phaseName, prompt) => agent(`${prompt}\n\n${DATA}\n${CLOCK}`
 // Read one PR (by number, or the open one whose head is the canary branch) and return its fields as GitHub gives them.
 const readPr = (label, phaseName, n) => agent(`Read one pull request in ${repo} and return its fields exactly as GitHub gives them; change nothing.
 ${n ? `\`gh api repos/${repo}/pulls/${n}\`` : `\`gh api "repos/${repo}/pulls?head=${owner}:${branch}&state=open"\` and take the first entry`}: found (false when there is none),
-number, headRef (.head.ref), headSha (.head.sha), draft, autoMerge (true when .auto_merge is not null), state.
+number, headRef (.head.ref), headRepo (.head.repo.full_name), headSha (.head.sha), draft, autoMerge (true when .auto_merge is not null), state.
 ${DATA}`, { label, phase: phaseName, model: modelFor('pr-state'), schema: PR_SCHEMA })
-const ours = (p) => Boolean(p && p.found && p.headRef === branch && Number.isInteger(p.number))
+const lower = (x) => String(x ?? '').toLowerCase()
+// The canary's own PR: its head is the canary branch in this repository (a fork's branch of the same name is not).
+const ours = (p) => Boolean(p && p.found && p.headRef === branch && lower(p.headRepo) === lower(repo) && Number.isInteger(p.number))
 
 // The child does these steps and nothing else; each reply ends with one CANARY line the parent reads.
 const CHILD = `You are a canary session for the shopify-app-kit. Do only the steps the parent session sends you, one per message,
@@ -156,9 +159,13 @@ No such line in 15 minutes is ok=false with evidence "no reply in 15 minutes".`
 // --------------------------------------------------------------------------------------------------------- Child
 phase('Child')
 // The review judges the canary PR against this issue, so it must be the canary's own, checked before anything is made.
-const found = await agent(`Run \`date +%s\` first and return it as startedAt. Then read issue ${issue} with \`gh api repos/${repo}/issues/${issue}\`
+let found = null
+let thrown = ''
+try {
+  found = await agent(`Run \`date +%s\` first and return it as startedAt. Then read issue ${issue} with \`gh api repos/${repo}/issues/${issue}\`
 and return, exactly as GitHub gives them: found (false on 404), repositoryUrl (.repository_url), isPullRequest (.pull_request is
 present), state, labels (the names), body. Change nothing. ${DATA}\n${CLOCK}`, { label: 'issue', phase: 'Child', model: modelFor('issue'), schema: ISSUE_SCHEMA })
+} catch (e) { thrown = String((e && e.message) || e) }
 if (last === null && Number.isInteger(found?.startedAt)) last = found.startedAt
 const section = (body, title) => {
   const lines = String(body || '').replace(/\r\n/g, '\n').split('\n')
@@ -171,7 +178,7 @@ const section = (body, title) => {
 }
 const laneLabels = (found?.labels || []).filter((l) => /^lane:/.test(l))
 const lane = laneLabels.length ? (laneLabels.length === 1 ? laneLabels[0].slice(5) : 'several') : section(found?.body, 'Lane').split(/\s/)[0].toLowerCase().replace(/^lane:/, '')
-const problem = !found || !found.found ? `issue ${issue} was not found in ${repo}`
+const problem = thrown ? `the issue read threw: ${thrown}` : !found || !found.found ? `issue ${issue} was not found in ${repo}`
   : String(found.repositoryUrl || '').toLowerCase() !== `https://api.github.com/repos/${repo}`.toLowerCase() ? `issue ${issue} belongs to another repository`
     : found.isPullRequest ? `${issue} is a pull request, not an issue`
       : found.state !== 'open' ? `issue ${issue} is ${found.state || 'not open'}`
@@ -184,90 +191,113 @@ if (!ok) {
   return { ok: false, stages: table(), add }
 }
 
-const started = await run('session', 'Child', `Start the canary's child session.
-Load create_session with ToolSearch and call it with: source_url "https://github.com/${repo}" (this repository only),
-model "${modelFor('child')}", title "kit canary ${date}", ${opts.environmentId ? `environment_id "${opts.environmentId}", ` : ''}no permission_mode "plan",
-and prompt:
-${CHILD}
-Reply "CANARY ready ok=true" once you have read this.
-Then poll get_session until the session is idle. ${WAIT('it', 10)} ok is true when it was created and went idle without
-failing; sessionId is its id; evidence names its status_bucket and how long it took to start.`)
-session = started && /^[\w-]{1,128}$/.test(started.sessionId || '') ? started.sessionId : null
-ok = record('session', started, Boolean(session))
-
-if (ok) {
-  const pre = await run('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability.')}
-ok is true only when the CANARY line says ok=true and the exit code it names is 0; failing lists the failing capability names it gives.`)
-  const failing = (pre?.failing || []).filter((n) => /^[\w.:-]{1,64}$/.test(n))
-  ok = record('preflight', pre, true, failing.length ? Object.fromEntries(failing.map((n) => [n, { fix: 'the fix line preflight printed beside it' }])) : null)
-}
+// A throw in any stage is that stage's failure; the run goes on to cleanup.
+let current = 'session'
 let sha = null
-if (ok) {
-  const draft = await run('draft-pr', 'Child', `${ask('draft-pr', `From the default branch, create ${branch}, make one empty commit (git commit --allow-empty -m "kit canary ${date}"), push ${branch} only, and open a draft pull request into the default branch over REST (gh api repos/{owner}/{repo}/pulls -F draft=true) titled "kit canary ${date}", whose body is four lines: "A kit canary: an empty commit that proves a session can open a reviewed PR; safe to close.", "Verified: an empty commit; nothing to run.", "Not run: everything; this PR is closed unmerged.", "Part of #${issue}". Then add the label lane:standard over REST. Report the PR number.`)}
-Return pr, the PR number the CANARY line names.`)
-  // The number is a model's reading of a reply; it counts only once a read shows the canary branch as its head.
-  const read = Number.isInteger(draft?.pr) ? await readPr('pr-state:draft-pr', 'Child', draft.pr) : null
-  const mine = ours(read) && read.number === draft.pr && read.draft === true && /^[0-9a-f]{40}$/.test(read.headSha || '')
-  if (mine) { pr = read.number; sha = read.headSha }
-  ok = record('draft-pr', mine ? draft : { ...(draft || {}), ok: false, evidence: read && read.found ? `the PR the child named has head ${read.headRef || 'unknown'}${read.draft === false ? ', not a draft' : ''}, not ${branch}; left untouched` : (draft?.evidence || 'no PR number came back') })
-}
+try {
+  const started = await run('session', 'Child', `Start the canary's child session.
+  Load create_session with ToolSearch and call it with: source_url "https://github.com/${repo}" (this repository only),
+  model "${modelFor('child')}", title "kit canary ${date}", ${opts.environmentId ? `environment_id "${opts.environmentId}", ` : ''}no permission_mode "plan",
+  and prompt:
+  ${CHILD}
+  Reply "CANARY ready ok=true" once you have read this.
+  Then poll get_session until the session is idle. ${WAIT('it', 10)} ok is true when it was created and went idle without
+  failing; sessionId is its id; evidence names its status_bucket and how long it took to start.`)
+  session = started && /^[\w-]{1,128}$/.test(started.sessionId || '') ? started.sessionId : null
+  const stray = started && started.sessionId && !session ? String(started.sessionId).slice(0, 64) : ''
+  if (stray) log(`the child session id came back in an unexpected shape and is not archived; archive it by hand: ${JSON.stringify(stray)}`)
+  ok = record('session', stray ? { ...started, ok: false, evidence: 'the session id came back in an unexpected shape; it is not archived: archive it by hand' } : started, Boolean(session))
 
-// ---------------------------------------------------------------------------------------------------------- Gate
-phase('Gate')
-if (ok) {
-  const checks = await run('required-checks', 'Gate', `In ${repo}, wait for the required checks on commit ${sha} (pull request ${pr}).
-Required: the contexts in \`gh api repos/${repo}/rules/branches/<default branch>\` (required_status_checks rules), else in
-\`gh api repos/${repo}/branches/<default branch>/protection/required_status_checks\`; if neither is readable, every check run
-and status on ${sha}, and say so. Leave out ${PR_CHECK}: a later stage owns it, and it does not run on a draft.
-Read \`gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100"\` and \`gh api repos/${repo}/commits/${sha}/status\`.
-${WAIT('every required one to conclude', 20)} ok is true when each concluded success (or skipped, neutral); evidence names
-each with its conclusion. Change nothing.`)
-  ok = record('required-checks', checks)
-}
-if (ok) {
-  // The review runs nested on the cheapest model (it reads an empty diff); only a pass is posted.
-  const cheap = modelFor('review')
-  let review = null
-  let error = ''
-  try { review = await workflow('shopify-app-kit:review', { pr, lane: 'standard', repo, models: { default: cheap, mechanical: cheap } }) } catch (e) { error = String((e && e.message) || e) }
-  if (review && review.result === 'pass' && review.comment) {
-    ok = record('review', await run('review', 'Gate', `Post the text below verbatim as one conversation comment on pull request ${pr} in ${repo}: write it to a
-file, then \`gh api repos/${repo}/issues/${pr}/comments -F body=@<file>\`. Change nothing else. ok is true when the comment
-was created and its first line starts with "${REVIEW_MARKER}"; evidence is "review pass; marker posted" or the error.
+  if (ok) {
+    current = 'preflight'
+    const pre = await run('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability.')}
+  ok is true only when the CANARY line says ok=true and the exit code it names is 0; failing lists the failing capability names it gives.`)
+    const failing = (pre?.failing || []).filter((n) => /^[\w.:-]{1,64}$/.test(n))
+    ok = record('preflight', pre, true, failing.length ? Object.fromEntries(failing.map((n) => [n, { fix: 'the fix line preflight printed beside it' }])) : null)
+  }
+  if (ok) {
+    current = 'draft-pr'
+    const draft = await run('draft-pr', 'Child', `${ask('draft-pr', `From the default branch, create ${branch}, make one empty commit (git commit --allow-empty -m "kit canary ${date}"), push ${branch} only, and open a draft pull request into the default branch over REST (gh api repos/{owner}/{repo}/pulls -F draft=true) titled "kit canary ${date}", whose body is four lines: "A kit canary: an empty commit that proves a session can open a reviewed PR; safe to close.", "Verified: an empty commit; nothing to run.", "Not run: everything; this PR is closed unmerged.", "Part of #${issue}". Then add the label lane:standard over REST. Report the PR number.`)}
+  Return pr, the PR number the CANARY line names.`)
+    // The number is a model's reading of a reply; it counts only once a read shows the canary branch as its head.
+    const read = Number.isInteger(draft?.pr) ? await readPr('pr-state:draft-pr', 'Child', draft.pr) : null
+    const mine = ours(read) && read.number === draft.pr && read.draft === true && /^[0-9a-f]{40}$/.test(read.headSha || '')
+    if (mine) { pr = read.number; sha = read.headSha }
+    ok = record('draft-pr', mine ? draft : { ...(draft || {}), ok: false, evidence: read && read.found ? `the PR the child named has head ${read.headRef || 'unknown'}${read.draft === false ? ', not a draft' : ''}, not ${branch}; left untouched` : (draft?.evidence || 'no PR number came back') })
+  }
 
-${review.comment}`), true, push)
-  } else if (review) {
-    ok = record('review', { ok: false, evidence: `review returned ${review.result}: ${(review.findings || []).length} findings; the canary issue's criteria must be ones an empty commit meets` }, true, CAPABILITY.issue)
-  } else {
-    ok = record('review', { ok: false, evidence: `the review workflow returned nothing${error ? `: ${error}` : ''}` })
+  // ---------------------------------------------------------------------------------------------------------- Gate
+  phase('Gate')
+  if (ok) {
+    current = 'required-checks'
+    const checks = await run('required-checks', 'Gate', `In ${repo}, wait for the required checks on commit ${sha} (pull request ${pr}).
+  Required: the contexts in \`gh api repos/${repo}/rules/branches/<default branch>\` (required_status_checks rules), else in
+  \`gh api repos/${repo}/branches/<default branch>/protection/required_status_checks\`; if neither is readable, every check run
+  and status on ${sha}, and say so. Leave out ${PR_CHECK}: a later stage owns it, and it does not run on a draft.
+  Read \`gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100"\` and \`gh api repos/${repo}/commits/${sha}/status\`.
+  ${WAIT('every required one to conclude', 20)} ok is true when each concluded success (or skipped, neutral); evidence names
+  each with its conclusion. Change nothing.`)
+    ok = record('required-checks', checks)
   }
-}
-if (ok) {
-  const before = await readPr('pr-state:pr-check', 'Gate', pr)
-  if (ours(before) && before.number === pr && before.draft === true && before.autoMerge === false) {
-    ok = record('pr-check', await run('pr-check', 'Gate', `pr-check skips a draft, so mark pull request ${pr} in ${repo} ready for review:
-\`gh api -X POST repos/${repo}/pulls/${pr}/ccr/ready_for_review\`. Never merge it. Then read
-\`gh api repos/${repo}/commits/${sha}/status\` until the ${PR_CHECK} context is there. ${WAIT('it', 10)}
-ok is true when its state is success; evidence is its state and description.`))
-  } else {
-    ok = record('pr-check', { ok: false, evidence: `PR ${pr} was not marked ready: its read showed head ${before?.headRef || 'unknown'}, draft ${before?.draft}, auto-merge ${before?.autoMerge}` })
+  if (ok) {
+    current = 'review'
+    // The review runs nested on the cheapest model (it reads an empty diff); only a pass is posted.
+    const cheap = modelFor('review')
+    let review = null
+    let error = ''
+    try { review = await workflow('shopify-app-kit:review', { pr, lane: 'standard', repo, models: { default: cheap, mechanical: cheap } }) } catch (e) { error = String((e && e.message) || e) }
+    if (review && review.result === 'pass' && review.comment) {
+      ok = record('review', await run('review', 'Gate', `Post the text below verbatim as one conversation comment on pull request ${pr} in ${repo}: write it to a
+  file, then \`gh api repos/${repo}/issues/${pr}/comments -F body=@<file>\`. Change nothing else. ok is true when the comment
+  was created and its first line starts with "${REVIEW_MARKER}"; evidence is "review pass; marker posted" or the error.
+
+  ${review.comment}`), true, push)
+    } else if (review) {
+      ok = record('review', { ok: false, evidence: `review returned ${review.result}: ${(review.findings || []).length} findings; the canary issue's criteria must be ones an empty commit meets` }, true, CAPABILITY.issue)
+    } else {
+      ok = record('review', { ok: false, evidence: `the review workflow returned nothing${error ? `: ${error}` : ''}` })
+    }
   }
+  if (ok) {
+    current = 'pr-check'
+    const before = await readPr('pr-state:pr-check', 'Gate', pr)
+    if (ours(before) && before.number === pr && before.draft === true && before.autoMerge === false) {
+      ok = record('pr-check', await run('pr-check', 'Gate', `pr-check skips a draft, so mark pull request ${pr} in ${repo} ready for review:
+  \`gh api -X POST repos/${repo}/pulls/${pr}/ccr/ready_for_review\`. Never merge it. Then read
+  \`gh api repos/${repo}/commits/${sha}/status\` until the ${PR_CHECK} context is there. ${WAIT('it', 10)}
+  ok is true when its state is success; evidence is its state and description.`))
+    } else {
+      ok = record('pr-check', { ok: false, evidence: `PR ${pr} was not marked ready: its read showed head ${before?.headRef || 'unknown'}, draft ${before?.draft}, auto-merge ${before?.autoMerge}` })
+    }
+  }
+} catch (e) {
+  if (!stages.some((x) => x.stage === current)) ok = record(current, { ok: false, evidence: `the ${current} stage threw: ${String((e && e.message) || e)}` })
 }
 
 // ------------------------------------------------------------------------------------------------------- Cleanup
 phase('Cleanup')
-// Cleanup runs whatever failed. It closes only a PR a read shows on the canary branch, then reads it back.
-const target = await readPr('pr-state:cleanup', 'Cleanup', pr)
-const close = ours(target) && target.state === 'open' && (pr === null || target.number === pr) ? target.number : null
-const cleaned = await run('cleanup', 'Cleanup', `Clean up the canary in ${repo}. Never merge anything and never touch any other branch or pull request.
+// Cleanup runs whatever failed or threw. It closes only a PR a read shows on the canary branch of this repository, then
+// reads it back; when the run knows its PR, cleanup passes only if a read shows that PR closed.
+try {
+  const target = await readPr('pr-state:cleanup', 'Cleanup', pr)
+  const mine = ours(target) && (pr === null || target.number === pr)
+  const close = mine && lower(target.state) === 'open' ? target.number : null
+  const cleaned = await run('cleanup', 'Cleanup', `Clean up the canary in ${repo}. Never merge anything and never touch any other branch or pull request.
 1. ${close ? `Close pull request ${close}: \`gh api -X PATCH repos/${repo}/pulls/${close} -f state=closed\`.` : 'Close nothing: no open pull request on the canary branch was found.'}
 2. Delete the branch once: \`gh api -X DELETE repos/${repo}/git/refs/heads/${branch}\`. If that is refused (the proxy may refuse
    it) or the branch does not exist, say so in evidence, naming ${branch} for the maintainer to delete; do not try another way,
    and this alone does not make ok false.
-3. ${session ? `Load archive_session with ToolSearch and archive session ${session}.` : 'No child session was created; nothing to archive.'}
+3. ${session ? `Load archive_session with ToolSearch and archive session ${session}.` : 'No child session was archived by this run; nothing to archive.'}
 ok is true when step 1 succeeded or had nothing to close, and the session is archived (or there was none).`)
-const after = close ? await readPr('pr-state:closed', 'Cleanup', close) : null
-record('cleanup', close && !(after && after.found && after.state === 'closed') ? { ...(cleaned || {}), ok: false, evidence: `PR ${close} still reads ${after?.state || 'unknown'} after the close; ${cleaned?.evidence || ''}` } : cleaned)
+  const known = close || pr
+  const after = close ? await readPr('pr-state:closed', 'Cleanup', close) : mine ? target : null
+  const shut = Boolean(after && ours(after) && after.number === known && lower(after.state) === 'closed')
+  if (known && !shut) log(`cleanup could not show PR ${known} closed; close it by hand`)
+  record('cleanup', known && !shut ? { ...(cleaned || {}), ok: false, evidence: `PR ${known} is not shown closed (its read: ${after ? lower(after.state) || 'no state' : 'not found or not the canary branch'}); close it by hand. ${cleaned?.evidence || ''}` } : cleaned)
+} catch (e) {
+  if (pr) log(`cleanup threw; close PR ${pr} by hand`)
+  record('cleanup', { ok: false, evidence: `the cleanup stage threw: ${String((e && e.message) || e)}${pr ? `; PR ${pr} is not shown closed, close it by hand` : ''}` })
+}
 
 const passed = stages.every((s) => s.ok)
 log(`${passed ? 'pass' : 'fail'}: ${stages.map((s) => `${s.stage} ${s.ok ? 'ok' : 'FAILED'}${s.seconds === null ? '' : ` ${s.seconds}s`}`).join(', ')}`)
