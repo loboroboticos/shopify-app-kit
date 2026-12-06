@@ -20,7 +20,7 @@ const HEADER_FIELDS = ['Cadence', 'Environment', 'Tools', 'May touch', 'Never'];
 // kit's own files instead.
 const KIT_SCOPED = new Set(['kit-tidy.md']);
 const CONSUMER_READS = ['.claude/shopify-app.json', 'branches.default', 'branches.protected', 'deploy.protectedWorkflows', 'labels.json', 'git remote'];
-const KIT_READS = ['not a consumer', 'labels.json', 'git remote', '.claude/rules/kit.md', 'npm test', 'test/budget', 'kit.portfolioId', 'never pushes to `main`'];
+const KIT_READS = ['not a consumer', 'labels.json', 'git remote', '.claude/rules/kit.md', 'npm test', 'ratchets.json', 'kit.portfolioId', 'never pushes to `main`'];
 const NEVER_CLOSES = 'never closes a `human:*` issue';
 const NO_KEYWORD = 'never with a closing keyword';
 // GitHub also reads a colon after the keyword and a cross-repository reference (`Closes: #N`, `fixes owner/repo#N`).

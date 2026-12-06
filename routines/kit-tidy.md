@@ -8,7 +8,7 @@ opens one PR per run for the purely mechanical drift a test already defines as w
 - **Environment:** a fresh cloud session in the kit's own environment with the checkout, `node`, the `claude` CLI
   and the GitHub MCP tools; for the portfolio step, each consumer repository attached to the routine beside the kit.
 - **Tools:** `npm test`, the three `claude plugin validate` commands, git (read, plus one branch for the PR),
-  `test/budget.json`, each attached consumer's manifest (read only), issues and comments.
+  `ratchets.json`, each attached consumer's manifest (read only), issues and comments.
 - **May touch:** new `kit-tidy:` issues (one of them `kit-tidy: deprecation candidates`), comments on open ones,
   one PR per run to `main` limited to mechanical drift (a drifted enumeration a mirror test names, a README row for
   a file that exists).
@@ -56,10 +56,10 @@ people); a fixture no test reads, by name or by listing its directory; a skill, 
 routine, rule seed or README row names; a reference file linked only from its own skill's index line with no
 step pointing at it.
 
-Step 4, the size trend. Run `node --test test/budget.test.mjs` and read the headroom diagnostics; run `git fetch
+Step 4, the size trend. Run `node scripts/ratchet.mjs --check` and read each ceiling in `ratchets.json` against its measure; run `git fetch
 --tags --quiet` (the checkout carries no tags) and compute the insert:delete ratio since the last tag (`git log
-<last tag>..HEAD --shortstat`). Both go into the summary as one line each. An issue only when a directory is within
-2% of its ceiling: `kit-tidy: <dir> is at <n> of <cap>`, `code only`, `p3`, listing the three largest files in it.
+<last tag>..HEAD --shortstat`). Both go into the summary as one line each. An issue only when a ceiling is within
+2% of its measure: `kit-tidy: <id> is at <n> of <cap>`, `code only`, `p3`, listing the three largest files in it.
 
 Step 5, docs that restate a test. A sentence in the README, a `SKILL.md` or a reference that enumerates what a
 test already asserts, or that states a number a constant defines, and that `test/docs-mirror.test.mjs` does not

@@ -29,6 +29,14 @@ jobs:
       - name: Unit tests (node:test, zero dependencies)
         run: node --test "test/**/*.test.mjs"
 
+      - name: Size ceilings (ratchets.json)
+        run: |
+          node scripts/ratchet.mjs --check
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch --no-tags origin "$GITHUB_BASE_REF"
+            node scripts/ratchet.mjs --check --base "origin/$GITHUB_BASE_REF"
+          fi
+
       - name: Install the Claude Code CLI
         run: |
           # The CLI version is pinned; the release checklist (.claude/skills/kit-dev/references/release.md) bumps it.

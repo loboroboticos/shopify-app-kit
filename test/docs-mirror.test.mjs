@@ -146,7 +146,7 @@ describe('docs mirror their sources', () => {
   });
 
   test('kit-dev states the skill cap and the parity constants as the tests define them', () => {
-    const cap = JSON.parse(read('test', 'budget.json')).classes.skill;
+    const cap = JSON.parse(read('ratchets.json')).ratchets['class/skill'].max;
     assert.ok(read('.claude', 'skills', 'kit-dev', 'SKILL.md').includes(`at most ${cap} lines`), `kit-dev/SKILL.md says "at most ${cap} lines"`);
     const add = read('.claude', 'skills', 'kit-dev', 'references', 'add.md');
     assert.ok(add.includes(`Every SKILL.md stays at or under ${cap} lines`), `add.md says "Every SKILL.md stays at or under ${cap} lines"`);

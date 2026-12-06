@@ -5,6 +5,20 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.8
+
+`scripts/ratchet.mjs` holds every size ceiling in `ratchets.json` and replaces `test/budget.json` and
+`test/budget.test.mjs`. It measures lines, words and bytes by glob, counts files, and measures the always-loaded
+bytes (CLAUDE.md, unscoped rules, skill and agent descriptions). `--check` fails over a ceiling and under one by more
+than 2%, printing the `--write` command; `--write` lowers and never raises; `--check --base <ref>` lists every raise
+and fails one without a new `reason`. CI runs it, and sync vendors it to `.github/kit/ratchet.mjs`. Evidence: hooks
+grew from 1,070 to 2,575 lines over nine raises and nine kit issues only said a directory was at its cap.
+
+### Budget
+
+- Every ceiling now equals its measured use (`ratchets.json`); `CHANGELOG.md` and `.claude/rules/kit.md` carry the
+  lines this section and the rule add.
+
 ## 0.23.7
 
 `preflight.mjs` is the only SessionStart hook. Every probe is async: `--hook` runs them at once, kills one at 5 s and
