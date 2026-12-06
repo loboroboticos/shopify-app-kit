@@ -1,6 +1,6 @@
 schema_version: "1.1"
-name: reviewer-precision-no-reviewer
-description: "Arm 3 of 3: no reviewer; the model reviews the seeded diff on its own."
+name: reviewer-precision-plain-prompt
+description: "Arm 3 of 3: a plain prompt; the model reviews the seeded diff itself, without an agent or skill."
 tags: [reviewer-precision]
 runs: 3
 context:

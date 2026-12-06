@@ -3,12 +3,12 @@
 All notable changes to shopify-app-kit. The version is the plugin version in `.claude-plugin/plugin.json`; every
 vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that deprecates something lists it under
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
-hook, workflow or routine"). Sections up to 0.9.0 are compacted; `git log -p CHANGELOG.md` has their full text.
+hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
 ## 0.23.5
 
 `evals/reviewer-precision/` measures the reviewer for a standard change: the kit's `review-correctness` agent, the
-built-in `/code-review medium` and no reviewer each review one seeded diff (two correctness bugs, five style baits)
+built-in `/code-review medium` and a plain prompt each review one seeded diff (two correctness bugs, five style baits)
 against written acceptance criteria, graded on outcome only. Evidence: a consumer audit found 96 review receipts with
 0 blockers, and the earlier seeded-bug eval saturated in every arm. `test/evals.test.mjs` keeps the arms comparable.
 

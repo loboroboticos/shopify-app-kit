@@ -1,5 +1,3 @@
-// The points ledger. Production backs this with the database, where ids are text columns, so every id is stored
-// as a string. Timestamps are milliseconds since the epoch, as Date.now() returns them.
 const entries = [];
 
 export function addEntry({ customerId, orderId, points, earnedAt, expiresAt }) {

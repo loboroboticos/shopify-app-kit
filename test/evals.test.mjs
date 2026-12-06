@@ -1,5 +1,5 @@
 // evals/reviewer-precision is one measurement in three arms (the kit's review-correctness agent, the built-in
-// /code-review, no reviewer) on one seeded fixture. These checks keep the arms comparable: same fixture, same
+// /code-review, a plain prompt) on one seeded fixture. These checks keep the arms comparable: same fixture, same
 // graders, same report contract, and a fixture whose tests pass while both seeded bugs are live.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { kitRoot, walk, read } from './lib/fs.mjs';
 
 const dir = path.join(kitRoot, 'evals', 'reviewer-precision');
-const ARMS = ['kit-reviewer', 'code-review', 'no-reviewer'];
+const ARMS = ['kit-reviewer', 'code-review', 'plain-prompt'];
 const yaml = (arm) => read('evals', 'reviewer-precision', arm, 'case.yaml');
 const field = (text, key) => text.match(new RegExp(`^\\s*${key}: (.+)$`, 'm'))?.[1];
 const prompt = (arm) => yaml(arm).split(/^ {2}prompt: \|\n/m)[1].replace(/^ {4}/gm, '');
@@ -50,7 +50,7 @@ describe('reviewer-precision eval', () => {
     assert.match(prompt('kit-reviewer'), /shopify-app-kit:review-correctness/);
     assert.ok(fs.existsSync(path.join(kitRoot, 'agents', 'review-correctness.md')), 'the kit arm names an agent the kit ships');
     assert.match(prompt('code-review'), /\/code-review medium/);
-    assert.match(yaml('no-reviewer'), /^ {2}disallowed_tools: \[Agent, Skill\]$/m);
+    assert.match(yaml('plain-prompt'), /^ {2}disallowed_tools: \[Agent, Skill\]$/m);
   });
 
   test('the fixture keeps four criteria, both seeded bugs and all five style baits', () => {

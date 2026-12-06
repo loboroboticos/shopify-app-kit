@@ -7,7 +7,7 @@ criteria, three runs each:
 |---|---|
 | `kit-reviewer` | the kit's `shopify-app-kit:review-correctness` agent, launched as the `review` skill launches it |
 | `code-review` | the built-in `/code-review medium` |
-| `no-reviewer` | none: the model reviews on its own, with `Agent` and `Skill` disallowed |
+| `plain-prompt` | a plain prompt: the model reviews against the criteria itself, with `Agent` and `Skill` disallowed |
 
 `fixture/build.sh` (every arm's `scaffold.sh` runs it) builds an invented app: `main` from `fixture/base/`, then the
 branch `feature/loyalty-points` with `fixture/change/` on top. `ISSUE.md` holds four acceptance criteria. The change
