@@ -10,8 +10,8 @@ Send this as the first message of `create_session`, opening with words, never `/
 > You are working <full issue link, or for a batch each issue's link> (lane <lane>) on branch `claude/<n>-<slug>`
 > in <owner/repo>. Invoke `/shopify-app-kit:writing` before your first pull request, issue or comment. This leg:
 > <its steps, below>. It ends when <its end condition, below>; then stop and say in one line what you did and where
-> it is. Do not run the review workflow, mark a pull request ready or merge: the dispatcher does. If you delete or
-> weaken a test, name it and say why.
+> it is. Do not run the review workflow or mark a pull request ready (the dispatcher does), and never merge (only
+> the maintainer does). If you delete or weaken a test, name it and say why.
 
 Add this paragraph only to a leg that opens the pull request:
 
@@ -27,18 +27,21 @@ Add this paragraph only to a leg that opens the pull request:
   will prove it (no network, no real store, no wall clock); for code that decides from issue, pull request or comment
   text, a table of inputs and expected results. No code is pushed and no pull request opened. It ends when the
   comment is posted. You agree the checks yourself in a reply on the issue, or send corrections for the child to
-  repost; you take them to the maintainer, and wait, only when they change what a merchant or shopper sees. Leg 2,
+  repost; you take them to the maintainer, and wait, when they change what a merchant or shopper sees or you cannot
+  tell whether they do. Leg 2,
   which opens the pull request: implement each check as a test, push, open the draft; it ends when the draft is open.
-- ui: leg 1: build the change locally and render it. No code is pushed and no pull request opened. The pictures of
-  every changed screen at 390 px and desktop width go, as PNG files alone, on branch `claude/<n>-<slug>-screens`;
-  the child posts on the issue one comment linking each by its `https://github.com/<owner>/<repo>/blob/...` URL,
-  which opens on a phone, with the exact strings word for word. It ends when the comment is posted. You ask the
-  maintainer for a yes: a comment on that issue whose first word is `yes`; you put its link in the issue's "Owner has
-  seen it" field. Leg 2, after that, opens the pull request: push the code, open the draft. Pass the picture links to
-  the review as `screenshots`.
+- ui: leg 1: build the change locally and render it. The code stays local: `claude/<n>-<slug>` is not pushed and
+  no pull request is opened. The one push is the pictures of every changed screen at 390 px and desktop width, as PNG
+  files alone, on branch `claude/<n>-<slug>-screens`; the child posts on the issue one comment linking each by its
+  `https://github.com/<owner>/<repo>/blob/...` URL, which opens on a phone, with the exact strings word for word. It
+  ends when the comment is posted. Open each picture and check it against the criteria and the strings; send back
+  what is wrong. Then ask the maintainer, in your report, for a comment on that issue whose first word is `yes`; put
+  its link in the issue's "Owner has seen it" field. Leg 2, after that, opens the pull request: push the code, open
+  the draft. Pass the picture links to the review as `screenshots`.
 - guarded: one leg, which opens the pull request, as trivial. The review runs with lane guarded, which adds the
   independent pass (the security reviewer also runs on complex and ui when server files change). After it passes,
-  start the cold session; when both pass at one head, ask the maintainer to type `ok <head sha>`.
+  start the cold session; only when both pass at one head is it ready, and you ask the maintainer to type
+  `ok <head sha>`.
 
 ## The cold session (guarded)
 
@@ -64,9 +67,10 @@ repos/{owner}/{repo}/issues/<pr>/comments -F body=@<file>`.
 The comment's last line is `Not verified on Shopify: <name>: <text> <name>: <text> ...`, one entry per reviewer
 with no separator; the names are those on its `Ran:` line, so split the line at each `<name>: `. Any entry other
 than `nothing` means a run against a real store is owed: add the label with `gh api -X POST
-repos/{owner}/{repo}/issues/<pr>/labels -f 'labels[]=live-run-owed'` and report it under what was not run. The pull
-request may still merge; pr-check fails a release range that holds it until the maintainer (or a session the
-maintainer asks) runs it on a real store and removes the label. A later push does not clear it.
+repos/{owner}/{repo}/issues/<pr>/labels -f 'labels[]=live-run-owed'` and report it under what was not run. The
+label does not hold the merge, so the pull request can still be ready; pr-check fails a release range that holds it
+until the maintainer (or a session the maintainer asks) runs it on a real store and removes the label. A later push
+does not clear it.
 
 ## Ready and the report
 
@@ -74,8 +78,8 @@ maintainer asks) runs it on a real store and removes the label. A later push doe
    latest marker comment for that sha. Both pass, or do not go on.
 2. Mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
    session), then read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`.
-3. If pr-check fails only on the maintainer's `ok` (guarded) or yes (ui), that is the button to press: leave it
-   ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`) and act on the reason.
+3. If pr-check fails only on the maintainer's `ok` (guarded), that is the button to press: leave it ready. On any
+   other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`) and act on the reason.
 4. The button is exact: "Squash and merge on <link>", or "comment `ok <7 hex>` on <link>, then merge".
 
 Sources: app-1 (a dispatcher's day of child sessions and reviews on a beta/main promotion model).
