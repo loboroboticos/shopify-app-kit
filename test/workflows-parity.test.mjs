@@ -67,14 +67,17 @@ describe('workflows parity', () => {
       for (const m of body.matchAll(/\bphase:\s*'([^']+)'/g)) used.add(m[1]);
       assert.deepEqual([...used].sort(), [...titles].sort(), 'phase() calls and phase: options match meta.phases');
 
-      // Every plugin agent it launches exists.
-      const agents = new Set([...body.matchAll(/shopify-app-kit:\$\{[^}]*\}|shopify-app-kit:([a-z0-9-]+)/g)].map((m) => m[1]).filter(Boolean));
+      // Every plugin agent it launches exists (a `/shopify-app-kit:<skill>` in prose and a nested workflow are not agents).
+      const agents = new Set([...body.matchAll(/shopify-app-kit:\$\{[^}]*\}|(?<![/\w]|workflow\(\s*')shopify-app-kit:([a-z0-9-]+)/g)].map((m) => m[1]).filter(Boolean));
       const roster = [...body.matchAll(/\{\s*name:\s*'([a-z0-9-]+)'/g)].map((m) => m[1]);
       roster.push(...JSON.parse((body.match(/^const SPECIALISTS = (\[.*\])$/m)?.[1] ?? '[]').replace(/'/g, '"')));
       for (const a of [...agents, ...roster]) {
         assert.ok(fs.existsSync(path.join(agentsDir, `${a}.md`)), `launches shopify-app-kit:${a}, but agents/${a}.md does not exist`);
       }
-      assert.ok(agents.size + roster.length > 0, 'launches at least one kit agent');
+      // A nested kit workflow (workflow('shopify-app-kit:<name>')) exists under workflows/ and counts as a kit launch.
+      const nested = [...body.matchAll(/\bworkflow\(\s*'shopify-app-kit:([a-z0-9-]+)'/g)].map((m) => m[1]);
+      for (const w of nested) assert.ok(fs.existsSync(path.join(workflowsDir, `${w}.js`)), `runs shopify-app-kit:${w}, but workflows/${w}.js does not exist`);
+      assert.ok(agents.size + roster.length + nested.length > 0, 'launches at least one kit agent or kit workflow');
 
       for (const re of FORBIDDEN) assert.doesNotMatch(body, re, `uses ${re} which the Workflow runtime forbids`);
     });

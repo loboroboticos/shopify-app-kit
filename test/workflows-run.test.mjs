@@ -1,4 +1,4 @@
-// Runs workflows/pre-pr-review.js, workflows/release-readiness.js and workflows/plan-review.js under a stub of
+// Runs workflows/pre-pr-review.js, release-readiness.js, plan-review.js, review.js and canary.js under a stub of
 // the Workflow runtime (agent/parallel/phase/log/args) with canned reviewer output, so each script's own logic is
 // tested offline: roster or dimension selection from the scope, dedupe of findings on the same spot or section,
 // a refuted finding demoted to a note, a reviewer that returns nothing recorded as failed, and the verdict.
@@ -6,7 +6,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './lib/fs.mjs';
 
-const scripts = Object.fromEntries(['pre-pr-review', 'release-readiness', 'plan-review', 'review'].map((n) => [n, read('workflows', `${n}.js`)]));
+const scripts = Object.fromEntries(['pre-pr-review', 'release-readiness', 'plan-review', 'review', 'canary'].map((n) => [n, read('workflows', `${n}.js`)]));
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
 // The runtime wraps the body in an async function (top-level `return` is allowed); mirror that.
@@ -586,5 +586,79 @@ describe('review under a stub runtime', async () => {
     assert.doesNotMatch(scripts.review, /-X POST|--method POST|\/reviews|gh pr |git checkout|git switch/);
     for (const n of ['pre-pr-review', 'release-readiness', 'plan-review']) assert.match(scripts[n], /^ {2}description: 'Deprecated /m, n);
     for (const n of ['review', 'independent-review']) assert.match(split(read('skills', n, 'SKILL.md')).fm.description, /^Deprecated: /, n);
+  });
+});
+
+// workflows/canary.js (#198): seven stubbed stages, the table it returns, and a failed stage that stops the run.
+describe('canary under a stub runtime', () => {
+  const sha = 'd'.repeat(40);
+  const STAGES = ['session', 'preflight', 'draft-pr', 'required-checks', 'review', 'pr-check', 'cleanup'];
+  const pass = (label, i) => ({ ok: true, endedAt: 1000 + 10 * (i + 1), evidence: `${label} fine at https://github.com/acme-co/widget-app/pull/41 (#41)`,
+    ...(label === 'session' ? { sessionId: 'session_x', startedAt: 1000 } : {}), ...(label === 'draft-pr' ? { pr: 41, sha } : {}) });
+  const go = async ({ args = {}, outs = {}, review = { result: 'pass', comment: `<!-- kit-review v2 sha=${sha} mode=standard verdict=pass open=0 -->\nReview`, findings: [] } } = {}) => {
+    const calls = []; const nested = []; const logs = [];
+    const agent = async (prompt, opts) => {
+      calls.push({ prompt, opts });
+      return opts.label in outs ? outs[opts.label] : pass(opts.label, STAGES.indexOf(opts.label));
+    };
+    const workflow = async (n, a) => { nested.push({ n, a }); if (review instanceof Error) throw review; return review; };
+    const body = scripts.canary.replace(/^export const meta/, 'const meta');
+    const out = await new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', 'workflow', body)(
+      agent, null, null, () => {}, (m) => logs.push(m), { repo: 'acme-co/widget-app', issue: 7, date: '20261206', ...args }, null, workflow);
+    return { out, calls, nested, logs, labels: calls.map((c) => c.opts.label) };
+  };
+
+  test('every stage passes: the table, the seconds, the models and a table free of the repository', async () => {
+    const { out, calls, nested, labels } = await go({ args: { models: { mechanical: 'haiku', default: 'opus', 'pr-check': 'sonnet' } } });
+    assert.deepEqual(labels, STAGES);
+    assert.deepEqual(out.stages.map((s) => [s.stage, s.ok, s.seconds]), STAGES.map((s) => [s, true, 10]));
+    assert.deepEqual([out.ok, out.add], [true, null]);
+    for (const c of calls) assert.equal(c.opts.model, c.opts.label === 'pr-check' ? 'sonnet' : 'haiku', `${c.opts.label} names its model`);
+    assert.deepEqual(nested, [{ n: 'shopify-app-kit:review', a: { pr: 41, lane: 'standard', repo: 'acme-co/widget-app', models: { mechanical: 'haiku', default: 'opus', 'pr-check': 'sonnet' } } }]);
+    const table = JSON.stringify(out.stages);
+    assert.doesNotMatch(table, /acme|widget|#41|\/41\b/);
+    assert.match(table, /<repo>\/pull\/<n> \(#<n>\)/);
+    const [session] = calls;
+    assert.match(session.prompt, /source_url "https:\/\/github\.com\/acme-co\/widget-app" \(this repository only\)/);
+    assert.match(session.prompt, /Do only the steps the parent session sends you/);
+    assert.match(calls[2].prompt, /claude\/canary-20261206[\s\S]*draft=true[\s\S]*Part of #7[\s\S]*lane:standard/);
+    assert.match(calls[4].prompt, /kit-review v2 sha=d{40}/, 'the review stage posts the marker the workflow returned');
+    const cleanup = calls.at(-1).prompt;
+    assert.match(cleanup, /pulls\/41 -f state=closed/);
+    assert.match(cleanup, /do not try another way/);
+    assert.match(cleanup, /archive session session_x/);
+  });
+
+  test('a failed stage stops the run, prints the capability to add, and cleanup still runs', async () => {
+    const { out, labels, nested, logs } = await go({ outs: { 'required-checks': { ok: false, endedAt: 1100, evidence: 'ci failed on acme-co/widget-app' } } });
+    assert.deepEqual(labels, ['session', 'preflight', 'draft-pr', 'required-checks', 'cleanup']);
+    assert.equal(nested.length, 0, 'the review never runs');
+    assert.deepEqual(out.stages.map((s) => [s.stage, s.ok]), [['session', true], ['preflight', true], ['draft-pr', true], ['required-checks', false], ['cleanup', true]]);
+    assert.equal(out.ok, false);
+    assert.ok(out.add['default-branch-green'], 'the capability for the failed stage');
+    assert.match(logs.find((l) => l.startsWith('required-checks failed')), /preflight\.capabilities: \{"default-branch-green"/);
+    assert.equal(out.stages[3].evidence, 'ci failed on <repo>');
+  });
+
+  test('no session id fails the first stage; cleanup has nothing to archive', async () => {
+    const { out, calls, labels } = await go({ outs: { session: { ok: true, endedAt: 1, evidence: 'created' } } });
+    assert.deepEqual([labels, out.stages[0].ok, Object.keys(out.add)], [['session', 'cleanup'], false, ['remote-sessions']]);
+    assert.match(calls[1].prompt, /nothing to archive/);
+  });
+
+  test('a review other than pass fails its stage without posting; a thrown review is evidence', async () => {
+    const fix = await go({ review: { result: 'fix', comment: 'x', findings: [{}] } });
+    assert.deepEqual(fix.labels, ['session', 'preflight', 'draft-pr', 'required-checks', 'cleanup']);
+    assert.match(fix.out.stages[4].evidence, /review returned fix: 1 findings/);
+    const threw = await go({ review: new Error('unknown workflow') });
+    assert.match(threw.out.stages[4].evidence, /returned nothing: unknown workflow/);
+    assert.ok(threw.out.add['kit-plugin']);
+  });
+
+  test('bad args throw; the script never merges, deploys or touches the default branch', async () => {
+    await assert.rejects(go({ args: { repo: 'nope' } }), /args\.repo/);
+    await assert.rejects(go({ args: { issue: 0 } }), /args\.issue/);
+    await assert.rejects(go({ args: { date: '2026-12-06' } }), /args\.date/);
+    assert.doesNotMatch(scripts.canary, /\/merge\b|-X PUT|gh workflow run|\/dispatches|git push origin (main|HEAD)/);
   });
 });

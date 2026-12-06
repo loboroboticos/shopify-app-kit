@@ -5,6 +5,20 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.16
+
+`workflows/canary.js` proves, after a sync or an environment change, that a child session on the consumer repository can
+run `preflight.mjs --full`, open a draft PR from an empty commit on `claude/canary-<yyyymmdd>`, get its required checks
+green, pass the review workflow (run nested) and `pr-check`, and clean up: the PR closed, the branch deleted once (a
+refusal is named, not retried) and the child session archived whatever failed. Each stage returns `{stage, ok, seconds,
+evidence}` with the repository and every issue or PR number scrubbed; a failed stage stops the run and names the
+`preflight.capabilities` entry to add. Every stage runs on `models.mechanical`. Evidence: a consumer recorded one proving
+run by hand and nothing repeated it.
+
+### Budget
+
+- `dir/workflows`, `dir/test` and `file/CHANGELOG.md` hold the canary, its stub-stage tests and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/198).
+
 ## 0.23.10
 
 `scripts/next.mjs` tells a dispatcher session which open issues it can start (one `lane:*` label, acceptance criteria,
