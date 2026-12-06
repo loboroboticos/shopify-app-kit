@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shopify-app-kit v0.23.10
+# shopify-app-kit v0.23.11
 # Deprecated: replaced by preflight.mjs (the kit-version and single-repo probes); no longer registered; deleted in 0.24.0.
 # hooks/doctor.sh: SessionStart briefing for a consumer repo. Validates .claude/shopify-app.json structurally
 # (required keys, enums, patterns of schema v1), prints one paragraph of facts to stdout, reports vendored-hook
