@@ -40,8 +40,8 @@ Add this paragraph only to a leg that opens the pull request:
   pull request: push the code, open the draft. Pass the picture links to the review as `screenshots`.
 - guarded: one leg, which opens the pull request, as trivial. The review runs with lane guarded, which adds the
   independent pass (the security reviewer also runs on complex and ui when server files change). After it passes,
-  start the cold session; only when both pass at one head is it ready, and you ask the maintainer to type
-  `ok <head sha>`.
+  start the cold session; only when both pass at one head is it ready, and you ask the maintainer to comment
+  `ok <7 hex of the head sha>`.
 
 ## The cold session (guarded)
 
@@ -75,11 +75,13 @@ does not clear it.
 ## Ready and the report
 
 1. Read the check runs (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`) and, off the trivial lane, the
-   latest marker comment for that sha. Both pass, or do not go on.
+   latest marker comment for that sha (on guarded, the cold pass at that sha too). All pass, or do not go on.
 2. Mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
    session), then read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`.
 3. If pr-check fails only on the maintainer's `ok` (guarded), that is the button to press: leave it ready. On any
    other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`) and act on the reason.
 4. The button is exact: "Squash and merge on <link>", or "comment `ok <7 hex>` on <link>, then merge".
+5. Step 11's test commands are the `run:` steps of the workflows under `.github/workflows/` that run on pull
+   requests.
 
 Sources: app-1 (a dispatcher's day of child sessions and reviews on a beta/main promotion model).
