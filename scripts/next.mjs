@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.16
+// shopify-app-kit v0.23.17
 // next.mjs: what a dispatcher session can start, what waits on the maintainer, and a release range's rework. Reads
 // GitHub through REST only (`gh api`), writes nothing. Zero dependencies; node 20+. Vendored by /shopify-app-kit:sync
 // to .github/kit/next.mjs, beside pr-check.mjs and preflight.mjs, whose issue-section, lane and approval parsing it imports.
@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const beside = (name) => [path.join(here, name), path.join(here, '..', 'hooks', name)].find((f) => fs.existsSync(f));
-const { section, issueLane, issueLinks, links, maxLane, seenLink, okAt, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
+const { section, issueLane, issueLinks, links, maxLane, seenLink, okAt, kind, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
 
 const names = (x) => (x?.labels ?? []).map((l) => (typeof l === 'string' ? l : l?.name));
 const words = (s) => String(s ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\s+/).filter(Boolean).length;
@@ -81,7 +81,7 @@ export function owner(data, repo, review, comments) {
   for (const { pull, lane, problem } of data.pulls) {
     if (!pull.draft && problem) out.push({ kind: 'PR', number: pull.number, why: problem });
     else if (!pull.draft && ['guarded', 'release'].includes(lane) && !(comments[pull.number] ?? []).some((c) => okAt(review, pull.head.sha, c))) {
-      out.push({ kind: 'PR', number: pull.number, why: `${lane} PR awaiting \`ok ${pull.head.sha.slice(0, 7)}\`` });
+      out.push({ kind: 'PR', number: pull.number, why: `${lane} PR awaiting \`ok ${pull.head.sha.slice(0, 12)}\`` });
     }
   }
   return out;
@@ -168,10 +168,10 @@ async function main(argv) {
   const pulls = pages('/pulls?state=open').map((pull) => ({ pull, lane: null, ...softly(() => ({ files: pages(`/pulls/${pull.number}/files`).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)) }), (e) => ({ files: null, error: e.message })) }));
   const data = { repo: o.repo, issues, pulls };
   if (o.owner) {
-    const comments = {}; const promo = manifest.branches?.promotion;
+    const comments = {};
     for (const p of pulls) {
       try {
-        if (promo && p.pull.head.ref === promo.from && p.pull.base.ref === promo.to) p.lane = 'release';
+        if (kind(manifest, p.pull, []) === 'release') p.lane = 'release'; // pr-check's rule: any branch into promotion.to
         else {
           const linked = links(p.pull.body, o.repo); let at; // pr-check's reading: one link, or a batch of up to five, the highest lane
           if (!linked.length || linked.length > 5) { p.problem = `${linked.length} closing links in the body; pr-check needs one to five, so its lane is unknown`; continue; }

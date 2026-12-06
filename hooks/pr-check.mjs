@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.16
+// shopify-app-kit v0.23.17
 // pr-check.mjs: the required check. Vendored by /shopify-app-kit:sync to .github/kit/pr-check.mjs and run by
 // .github/workflows/kit-pr-check.yml from the default branch; it reads the PR, its linked issue, labels, commits and
 // conversation comments over REST as data only, never runs PR code, and posts the commit status
@@ -9,15 +9,15 @@
 //   outside a code fence; each issue has Acceptance criteria and a lane (one lane:* label, else its `### Lane` field).
 //   The lane, a batch's highest, is at or above the floor of the review.ui paths and the guarded ones (review.guarded
 //   less review.guardedExcept, and always ALWAYS); a batch takes only trivial and standard issues and no floor path.
-//   Release PR (promotion.from into promotion.to): <= 500 words, an opening `Verdict:` line naming the head commit,
+//   Release PR (any branch into promotion.to): <= 500 words, an opening `Verdict:` line naming the head commit,
 //   `Not run:`, `Roll back:` and `Cannot be undone:`, no live-run-owed PR in the range, a range small enough to read.
 //   Any PR: no `hold` label on it or its issue; a lane other than trivial needs the latest MARKER comment at the head
 //   to say verdict=pass; lane:ui needs the maintainer's yes: the comment the issue's "Owner has seen it" field links,
 //   on that issue or this PR, whose first word is `yes`; lane:guarded and release need his comment whose first line
-//   is `ok <7 or more hex of the head sha>`. Signals come from conversation comments only, never reviews; the yes and
+//   is `ok <12 or more hex of the head sha>`. Signals come from conversation comments only, never reviews; the yes and
 //   the ok count only from a review.approvers login, with performed_via_github_app null, never edited, and no Claude
-//   Code footer. Dependabot skips the text, issue and lane rules when it authored the PR and every commit. Any API
-//   error posts a failure with the reason.
+//   Code footer. Dependabot skips the text, issue and lane rules when it authored the PR and every commit, each one
+//   verified by GitHub. A PR into any other base gets no status. Any API error posts a failure with the reason.
 // Limits: require the status with GitHub Actions as its source. Any session can write the pass marker, and a PR that
 // adds or edits a workflow could post this status from Actions, so the check binds mistakes and sessions that follow
 // instructions, not a hostile one.
@@ -43,7 +43,7 @@ const words = (s) => text(s).split(/\s+/).filter(Boolean).length;
 const hasLine = (s, key) => new RegExp(`^${key}[ \\t]*\\S`, 'm').test(prose(s));
 const firstLine = (s) => String(s ?? '').replace(/\r\n/g, '\n').split('\n')[0].trim();
 const labels = (x) => (x?.labels ?? []).map((l) => (typeof l === 'string' ? l : l?.name));
-const repoUrl = (repo) => `https://github\\.com/${String(repo).replace(/[.\\]/g, '\\$&')}/`;
+const esc = (repo) => String(repo).replace(/[.\\]/g, '\\$&'); // owner/name from GITHUB_REPOSITORY, never PR text
 
 // The body of an issue form's `### <name>` section, '' when absent or left as GitHub's "_No response_".
 export function section(body, name) {
@@ -57,20 +57,20 @@ export function section(body, name) {
 }
 
 // Every link outside a code fence: a keyword GitHub closes on (close, fix, resolve and their forms) or `Part of`, an
-// optional colon, then #N or a same-repo issue URL; kind CLOSE keeps the closing ones. links: the distinct numbers.
-const CLOSE = 'close[sd]?|fix(?:e[sd])?|resolve[sd]?';
-export const issueLinks = (body, repo, kind = `${CLOSE}|part of`) => [...prose(body).matchAll(new RegExp(`\\b(?:${kind}):?[ \\t]+(?:#|${repoUrl(repo)}issues/)(\\d+)\\b`, 'gi'))].map((m) => Number(m[1]));
+// optional colon, then #N, owner/repo#N or a same-repo http(s) or www issue URL; kind CLOSE keeps the closing ones.
+const CLOSE = 'close[sd]?|fix(?:e[sd])?|resolve[sd]?'; // links: the distinct numbers
+export const issueLinks = (body, repo, kind = `${CLOSE}|part of`) => [...prose(body).matchAll(new RegExp(`\\b(?:${kind}):?[ \\t]+(?:#|${esc(repo)}#|(?:https?://(?:www\\.)?|www\\.)github\\.com/${esc(repo)}/issues/)(\\d+)\\b`, 'gi'))].map((m) => Number(m[1]));
 export const links = (body, repo) => [...new Set(issueLinks(body, repo))];
 export const maxLane = (ls) => (ls.length && ls.every(Boolean) ? ls.reduce((a, b) => (LANES.indexOf(a) < LANES.indexOf(b) ? b : a)) : null);
 
-// The rules a PR gets: 'release', 'bot' (Dependabot authored it and every commit), 'work', or null (not checked).
-export const kind = (manifest, pull, commits) => { const promo = manifest?.branches?.promotion;
-  if (promo && pull.base?.ref === promo.to && pull.head?.ref === promo.from) return 'release';
+// The rules: 'release' (into a promotion.to other than default), 'bot' (Dependabot authored it and every verified commit), 'work', or null.
+export const kind = (manifest, pull, commits) => { const to = manifest?.branches?.promotion?.to;
+  if (to && to !== manifest?.branches?.default && pull.base?.ref === to) return 'release';
   if (pull.base?.ref !== manifest?.branches?.default) return null;
-  return pull.user?.login === BOT && commits.length > 0 && commits.every((c) => c.author?.login === BOT) ? 'bot' : 'work'; };
+  return pull.user?.login === BOT && commits.length > 0 && commits.every((c) => c.author?.login === BOT && c.commit?.verification?.verified === true) ? 'bot' : 'work'; };
 
 // The comment id the issue's "Owner has seen it" field links, or null.
-export const seenLink = (issue, repo) => Number(new RegExp(`${repoUrl(repo)}(?:issues|pull)/\\d+#issuecomment-(\\d+)`).exec(section(issue?.body, 'Owner has seen it'))?.[1]) || null;
+export const seenLink = (issue, repo) => Number(new RegExp(`https://github\\.com/${esc(repo)}/(?:issues|pull)/\\d+#issuecomment-(\\d+)`).exec(section(issue?.body, 'Owner has seen it'))?.[1]) || null;
 
 // ** spans directories, * and ? stay in one segment; a plain path also covers what is under it.
 export function globToRegExp(glob) {
@@ -87,10 +87,10 @@ export const issueLane = (issue) => {
 };
 
 // A comment that counts as the maintainer's (a review.approvers login, not via an app, unedited, no Claude Code footer),
-// and one whose first line is `ok <7 or more hex of head>`.
+// and one whose first line is `ok <12 or more hex of head>`.
 export const approves = (review, c) => Boolean(c) && (review?.approvers ?? []).some((a) => String(a).toLowerCase() === String(c.user?.login).toLowerCase())
   && c.performed_via_github_app == null && c.updated_at === c.created_at && !FOOTER.test(c.body ?? '');
-export const okAt = (review, head, c) => approves(review, c) && head.startsWith(/^ok ([0-9a-f]{7,40})$/.exec(firstLine(c.body))?.[1] ?? '-');
+export const okAt = (review, head, c) => approves(review, c) && head.startsWith(/^ok ([0-9a-f]{12,40})$/.exec(firstLine(c.body))?.[1] ?? '-');
 
 // ctx: { manifest, repo 'owner/name', pull (GET pulls/{n}), commits (GET pulls/{n}/commits), files (changed paths;
 // null over CAP), issues (GET issues/{n} for each of links(), in order; issue alone stands for one), comments (the
@@ -98,7 +98,7 @@ export const okAt = (review, head, c) => approves(review, c) && head.startsWith(
 // owed (live-run-owed PRs merged in a release range), rangeTotal (commits in a release range) }. Returns { state, lane, errors }.
 export function check({ manifest, repo, pull, commits = [], files = [], issue = null, issues = [issue], comments = [], seen = null, owed = [], rangeTotal = 0 }) {
   const errors = []; const fail = (rule, fix) => errors.push(`${rule}; ${fix}`);
-  const head = String(pull.head?.sha ?? ''); const short = head.slice(0, 7);
+  const head = String(pull.head?.sha ?? ''); const short = head.slice(0, 7); const ok = `\`ok ${head.slice(0, 12)}\``;
   const review = manifest?.review ?? {}; const k = kind(manifest, pull, commits); const release = k === 'release'; const bot = k === 'bot';
   if (!k) return { state: 'success', lane: null, errors, skip: 'not a PR into branches.default or a promotion' };
   const body = pull.body;
@@ -159,7 +159,7 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
     fail('lane:ui has no yes from the maintainer', `${who} comments on ${ui ? `issue #${ui.number}` : 'the one UI issue'} or this PR, after seeing the screens and copy, a new, unedited comment whose first line is \`yes\`, and the issue's "Owner has seen it" field links that comment; a comment on this PR or a push re-runs the check`);
   }
   if (['guarded', 'release'].includes(lane) && !comments.some((c) => okAt(review, head, c))) {
-    fail(`${lane === 'release' ? 'the release' : 'lane:guarded'} has no \`ok ${short}\``, `${who} comments a new, unedited comment whose first line is \`ok ${short}\`; a push needs a new one`);
+    fail(`${lane === 'release' ? 'the release' : 'lane:guarded'} has no ${ok}`, `${who} comments a new, unedited comment whose first line is ${ok}; a push needs a new one`);
   }
   return { state: errors.length ? 'failure' : 'success', lane, errors };
 }
@@ -192,16 +192,16 @@ async function main() {
     sha = pull.head.sha;
     if (pull.draft) { console.log('draft PR; checked when it is marked ready for review'); return 0; }
     const manifest = JSON.parse(fs.readFileSync('.claude/shopify-app.json', 'utf8'));
-    const commits = await pages(`/pulls/${n}/commits`);
-    const ids = kind(manifest, pull, commits) === 'work' ? links(pull.body, repo) : []; // only where the issue rules apply
+    const commits = await pages(`/pulls/${n}/commits`); const k = kind(manifest, pull, commits);
+    if (!k) { console.log('not into branches.default or promotion.to; no status'); return 0; }
+    const ids = k === 'work' ? links(pull.body, repo) : []; // only where the issue rules apply
     const issues = ids.length <= BATCH ? await Promise.all(ids.map((i) => call(`/issues/${i}`))) : [];
     const issue = ids.length === 1 ? issues[0] : null; const seenId = seenLink(issue, repo);
     const files = pull.changed_files > CAP ? null : (await pages(`/pulls/${n}/files`)).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
     const comments = await pages(`/issues/${n}/comments`);
     const seen = seenId ? await call(`/issues/comments/${seenId}`) : null;
     const owed = []; let rangeTotal = 0;
-    const promo = manifest.branches?.promotion;
-    if (promo && pull.base.ref === promo.to && pull.head.ref === promo.from) {
+    if (k === 'release') {
       const cmp = await call(`/compare/${pull.base.sha}...${pull.head.sha}`);
       rangeTotal = cmp.total_commits;
       const range = new Set(cmp.commits.map((c) => c.sha));

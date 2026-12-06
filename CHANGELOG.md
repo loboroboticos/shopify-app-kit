@@ -5,6 +5,20 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.17
+
+`pr-check` closes four ways past the maintainer's signal: an `ok` needs 12 to 40 hex of the head, and the failure
+prints the 12 to paste; a Dependabot PR gets the bot rules only when GitHub verifies every commit; a PR into
+`promotion.to` (when it is not `branches.default`) from any branch takes the release rules, and a PR into any other
+base gets no status; and `Fixes owner/repo#N`, or an `http://` or `www.` issue URL, naming this repository counts
+as a link. `next.mjs --owner` (same release rule) and the lane skill show the 12-hex `ok`. Evidence: a bypass hunt on `main`
+reproduced each gap before a consumer makes the check required (https://github.com/loboroboticos/shopify-app-kit/issues/224).
+
+### Budget
+
+- `dir/test` 6126 to 6195 holds a fixture per row of the issue's table, and this file 1084 to 1098 this entry;
+  `file/hooks/pr-check.mjs` holds at 226.
+
 ## 0.23.16
 
 `workflows/canary.js` proves, after a sync or an environment change, that a child session on the consumer repository can

@@ -42,7 +42,7 @@ Add this paragraph only to a leg that opens the pull request:
 - guarded: one leg, which opens the pull request, as trivial. Run round 1 with lane guarded, which adds the
   independent pass (the security reviewer also runs on complex and ui when server files change), and start the cold
   session on the same head at the same time. Only when the verify passes, with every cold finding fixed, is it ready;
-  then ask the maintainer to comment `ok <7 hex of the head sha>`.
+  then ask the maintainer to comment `ok <12 hex of the head sha>`.
 
 ## A raised lane, a failed check run
 
@@ -97,7 +97,7 @@ does not clear it.
 3. If pr-check fails only on the maintainer's `ok` (guarded, its review and cold pass at this head), that is the
    button to press: leave it ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
    and act on the reason.
-4. The button is exact: "Squash and merge on <link>", or "comment `ok <7 hex>` on <link>, then merge".
+4. The button is exact: "Squash and merge on <link>", or "comment `ok <12 hex>` on <link>, then merge".
 5. Step 11's test commands are the `run:` steps of the workflows under `.github/workflows/` that run on pull
    requests.
 
