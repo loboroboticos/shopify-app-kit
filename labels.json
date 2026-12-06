@@ -20,7 +20,7 @@
     { "name": "roi:1", "color": "e6f4e6", "description": "ROI bucket 1 of 5: lowest value per unit of effort" },
     { "name": "launch-gate", "color": "5319e7", "description": "Gating: must close before the first real install" },
     { "name": "blocked", "color": "000000", "description": "Gating: waiting on another issue; the body says which one (\"after #N\")" },
-    { "name": "review-gate:override", "color": "b60205", "description": "Gating: passes the review gate for the head a role-holder's override comment names" },
+    { "name": "review-gate:override", "color": "b60205", "description": "Deprecated in 0.23.3, gone in 0.24.0: pr-check replaces the review gate it overrides" },
     { "name": "deploy", "color": "0052cc", "description": "Gating: registration or deployment work" },
     { "name": "lane:trivial", "color": "c5def5", "description": "Lane: a change with no behavior to review beyond the diff" },
     { "name": "lane:standard", "color": "c5def5", "description": "Lane: the default path; the usual review roster" },

@@ -1,0 +1,204 @@
+// hooks/pr-check.mjs: one failing and one passing fixture per rule, each failure carrying its fix, against fake
+// PR, commit, issue and comment data; the CLI's dry run on a recorded payload and recorded API responses, and a
+// failing API call that still posts a failure. Zero dependencies.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { kitRoot } from './lib/fs.mjs';
+import { run } from './lib/kit.mjs';
+import * as p from '../hooks/pr-check.mjs';
+
+const HEAD = 'abcdef1'.padEnd(40, '0'); const OLD = '1234567'.padEnd(40, '0');
+const REPO = 'acme/widgets'; const T = '2026-01-01T00:00:00Z';
+const manifest = (review = {}) => ({ branches: { default: 'main', protected: ['main', 'prod'], promotion: { from: 'main', to: 'prod' } },
+  review: { approvers: ['maint'], guarded: ['app/billing/**'], ui: ['app/routes/app.*'], ...review } });
+const workBody = 'Adds the widget list so a merchant sees stock.\n\nVerified: npm test, 40 pass.\n\nNot run: nothing owed.\n\nSurprises: none.\n\nCloses #12';
+const pull = (o = {}) => ({ number: 7, title: 'Merchants see widget stock', body: workBody, draft: false, labels: [], user: { login: 'dev' },
+  base: { ref: 'main', sha: OLD }, head: { ref: 'claude/12-widgets', sha: HEAD }, ...o });
+const issue = (o = {}) => ({ number: 12, labels: [{ name: 'lane:trivial' }], body: '### Outcome\n\nStock.\n\n### Acceptance criteria\n\n1. The list shows stock.\n\n### Lane\n\ntrivial', ...o });
+const by = (login, body, o = {}) => ({ user: { login }, body, performed_via_github_app: null, created_at: T, updated_at: T, ...o });
+const marker = (verdict = 'pass', sha = HEAD) => by('dev', `<!-- kit-review v2 sha=${sha} mode=standard verdict=${verdict} open= -->\nNo findings.`);
+const commits = [{ author: { login: 'dev' } }];
+const check = (o = {}) => p.check({ manifest: manifest(), repo: REPO, pull: pull(), commits, files: ['app/lib/stock.ts'], issue: issue(), comments: [], ...o });
+const lane = (l, o = {}) => issue({ labels: [{ name: `lane:${l}` }], ...o });
+// Asserts exactly one failure, matching `rule`, whose fix (after the first "; ") matches `fix`.
+const fails = (res, rule, fix) => {
+  assert.equal(res.state, 'failure', 'fails');
+  assert.equal(res.errors.length, 1, res.errors.join(' | '));
+  assert.match(res.errors[0], rule); assert.match(res.errors[0].split('; ').slice(1).join('; '), fix);
+};
+const passes = (res) => assert.deepEqual([res.state, res.errors], ['success', []]);
+const fence = (s) => `\`\`\`\n${s}\n\`\`\``;
+
+describe('pr-check: work PR text', () => {
+  test('passes a work PR that keeps every rule', () => passes(check()));
+  test('title over 70 characters', () => {
+    fails(check({ pull: pull({ title: 'x'.repeat(71) }) }), /title is 71 characters/, /70 or fewer/);
+    passes(check({ pull: pull({ title: 'x'.repeat(70) }) }));
+  });
+  test('body over 200 words; HTML comments do not count', () => {
+    const pad = (n) => `${workBody}\n${'word '.repeat(n - workBody.split(/\s+/).length)}`;
+    fails(check({ pull: pull({ body: pad(201) }) }), /body is 201 words/, /cut it to 200/);
+    passes(check({ pull: pull({ body: `${pad(200)}\n<!-- ${'note '.repeat(300)} -->` }) }));
+  });
+  for (const k of ['Verified:', 'Not run:']) test(`no \`${k}\` line outside a code fence`, () => {
+    const re = new RegExp(`^${k}.*$`, 'm');
+    fails(check({ pull: pull({ body: workBody.replace(re, '') }) }), new RegExp(`no \`${k}\` line`), /outside a code fence \(the PR template\)/);
+    fails(check({ pull: pull({ body: workBody.replace(re, `${k} <!-- what you ran -->`) }) }), new RegExp(`no \`${k}\``), /PR template/);
+    fails(check({ pull: pull({ body: workBody.replace(re, fence(`${k} npm test`)) }) }), new RegExp(`no \`${k}\``), /outside a code fence/);
+  });
+  test('not exactly one `Closes #N` or `Part of #N` outside a code fence', () => {
+    fails(check({ pull: pull({ body: workBody.replace('Closes #12', '') }) }), /has 0 issue links/, /exactly one `Closes #<n>` or `Part of #<n>`/);
+    fails(check({ pull: pull({ body: `${workBody}\nPart of #13` }) }), /has 2 issue links/, /exactly one/);
+    fails(check({ pull: pull({ body: workBody.replace('Closes #12', fence('Closes #12')) }) }), /has 0 issue links/, /outside a code fence/);
+    passes(check({ pull: pull({ body: workBody.replace('Closes #12', 'Part of #12') }) }));
+    passes(check({ pull: pull({ body: workBody.replace('Closes #12', `Closes https://github.com/${REPO}/issues/12`) }) }));
+    assert.deepEqual(p.issueLinks(`Closes https://github.com/other/repo/issues/4\nFixes #5\n<!-- Closes #6 -->`, REPO), []);
+  });
+});
+
+describe('pr-check: release PR', () => {
+  const rel = `Verdict: go at ${HEAD.slice(0, 7)}: the range passed release-readiness.\n\nNot run: nothing owed.\n\nRoll back: revert the merge on prod.\n\nCannot be undone: nothing.\n\n## Range\n\n- https://github.com/acme/widgets/pull/7`;
+  const okHead = [by('maint', `ok ${HEAD.slice(0, 7)}`)];
+  const release = (o = {}, comments = okHead, extra = {}) => check({ pull: pull({ base: { ref: 'prod', sha: OLD }, head: { ref: 'main', sha: HEAD }, title: 'Release', body: rel, ...o }), issue: null, comments, rangeTotal: 3, ...extra });
+  test('passes a release that keeps every rule, with no issue or review marker', () => passes(release()));
+  test('over 500 words', () => fails(release({ body: `${rel}\n${'w '.repeat(500)}` }), /is \d+ words/, /cut it to 500/));
+  test('no opening verdict', () => fails(release({ body: `Intro.\n${rel}` }), /does not open with its verdict/, /first line `Verdict:/));
+  for (const k of ['Not run:', 'Roll back:', 'Cannot be undone:']) {
+    test(`no \`${k}\` line`, () => fails(release({ body: rel.replace(new RegExp(`^${k}.*$`, 'm'), '') }), new RegExp(`no \`${k}\` line`), /release PR template/));
+  }
+  test('a live-run-owed PR in the range', () => fails(release({}, okHead, { owed: [9] }), /#9 in the range is labelled live-run-owed/, /run it against the real store/));
+  test('a range larger than the script read is too large to verify', () => {
+    fails(release({}, okHead, { rangeTotal: 251 }), /too large to verify \(251 commits; the check reads 250\)/, /smaller steps/);
+    passes(release({}, okHead, { rangeTotal: 250 }));
+  });
+  test('the verdict names another commit, or none', () => {
+    fails(release({ body: rel.replace(HEAD.slice(0, 7), OLD.slice(0, 7)) }), /verdict names 1234567, not the head abcdef1/, /name it in the Verdict line/);
+    fails(release({ body: rel.replace(` at ${HEAD.slice(0, 7)}`, '') }), /verdict names no commit/, /name it in the Verdict line/);
+  });
+  test('no ok for the head', () => {
+    fails(release({}, []), /the release has no `ok abcdef1`/, /first line is `ok abcdef1`/);
+    fails(release({}, [by('maint', `ok ${OLD.slice(0, 7)}`)]), /no `ok abcdef1`/, /a push needs a new one/);
+  });
+  test('a PR into prod from another branch is not checked', () => {
+    const res = check({ pull: pull({ base: { ref: 'prod' } }) });
+    assert.equal(res.state, 'success'); assert.match(p.description(res), /^not checked/);
+  });
+});
+
+describe('pr-check: issue, lane and hold', () => {
+  test('the linked number is a pull request', () => fails(check({ issue: issue({ pull_request: {} }) }), /#12 is not an issue/, /link the issue/));
+  test('the issue lacks acceptance criteria', () => {
+    fails(check({ issue: issue({ body: '### Acceptance criteria\n\n_No response_\n\n### Lane\n\ntrivial' }) }), /no Acceptance criteria/, /`### Acceptance criteria` section/);
+  });
+  test('the issue lacks a lane; the issue form field stands in for the label', () => {
+    fails(check({ issue: issue({ labels: [], body: '### Acceptance criteria\n\n1. x' }) }), /#12 has no lane/, /one lane:\* label/);
+    fails(check({ issue: issue({ labels: [{ name: 'lane:trivial' }, { name: 'lane:ui' }] }) }), /has no lane/, /one lane:\* label/);
+    passes(check({ issue: issue({ labels: [] }) }));
+  });
+  test('the lane is below the review.guarded or review.ui floor', () => {
+    fails(check({ files: ['app/billing/plan.ts'] }), /lane:trivial is below the lane:guarded floor/, /relabel the issue lane:guarded/);
+    fails(check({ files: ['app/routes/app.stock.tsx'], issue: lane('complex'), comments: [marker()] }), /lane:complex is below the lane:ui floor/, /relabel the issue lane:ui/);
+    fails(check({ files: null }), /below the lane:guarded floor/, /relabel/);
+    passes(check({ files: ['app/lib/stock.ts'], issue: lane('complex'), comments: [marker()] }));
+  });
+  test('hold on the PR or on its issue', () => {
+    fails(check({ pull: pull({ labels: [{ name: 'hold' }] }) }), /PR is labelled hold/, /removes the label/);
+    fails(check({ issue: issue({ labels: [{ name: 'lane:trivial' }, { name: 'hold' }] }) }), /#12 is labelled hold/, /removes the label/);
+  });
+});
+
+describe('pr-check: the review marker', () => {
+  const std = (comments) => check({ issue: lane('standard'), comments });
+  test('a non-trivial lane needs the latest marker at the head to say verdict=pass', () => {
+    for (const l of ['standard', 'complex']) fails(check({ issue: lane(l) }), new RegExp(`lane:${l} has no kit-review marker with verdict=pass at abcdef1`), /run the review workflow on the head/);
+    fails(std([marker('pass', OLD)]), /no kit-review marker/, /review workflow/);
+    fails(std([marker('fix')]), /\(verdict=fix\)/, /review workflow/);
+    fails(std([marker('pass'), marker('stop')]), /\(verdict=stop\)/, /review workflow/);
+    fails(std([by('dev', `Note.\n${marker().body}`)]), /no kit-review marker/, /review workflow/);
+    passes(std([marker('fix'), marker('pass')]));
+    passes(check({ issue: lane('trivial') }));
+  });
+});
+
+describe('pr-check: the maintainer\'s yes and ok', () => {
+  const link = (id) => `### Acceptance criteria\n\n1. x\n\n### Owner has seen it\n\n- [X] agreed: https://github.com/${REPO}/issues/12#issuecomment-${id}`;
+  const ui = (seen, body = link(55)) => check({ files: ['app/routes/app.stock.tsx'], issue: lane('ui', { body }), comments: [marker()], seen });
+  test('lane:ui needs the comment the issue\'s "Owner has seen it" field links, by an approver, by hand', () => {
+    fails(ui(null), /lane:ui has no yes/, /"Owner has seen it" field links that comment/);
+    fails(ui(by('maint', 'Seen it, yes.'), '### Acceptance criteria\n\n1. x\n\n### Owner has seen it\n\n- [X] agreed'), /no yes/, /field links/);
+    fails(ui(by('dev', 'yes')), /no yes/, /review.approvers login \(maint\)/);
+    fails(ui(by('maint', 'yes', { performed_via_github_app: { slug: 'claude' } })), /no yes/, /field links/);
+    fails(ui(by('maint', 'yes', { updated_at: '2026-01-02T00:00:00Z' })), /no yes/, /unedited/);
+    fails(ui(by('maint', 'yes\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_')), /no yes/, /field links/);
+    passes(ui(by('Maint', 'Seen the screens and copy; yes.')));
+    assert.equal(p.seenLink(lane('ui', { body: link(55) }), REPO), 55);
+    assert.equal(p.seenLink(lane('ui', { body: link(55).replace(REPO, 'other/repo') }), REPO), null);
+  });
+  test('lane:guarded needs a first-line `ok <7+ hex of head>` from an approver, unedited, by hand', () => {
+    const g = (comments) => check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker(), ...comments] });
+    fails(g([]), /lane:guarded has no `ok abcdef1`/, /first line is `ok abcdef1`/);
+    fails(g([by('maint', `ok ${OLD.slice(0, 7)}`)]), /no `ok abcdef1`/, /a push needs a new one/);
+    fails(g([by('maint', 'ok abcdef')]), /no `ok abcdef1`/, /first line/);
+    fails(g([by('maint', `ok ${HEAD.slice(0, 7)}9`)]), /no `ok abcdef1`/, /first line/);
+    fails(g([by('maint', 'Read it.\nok abcdef1')]), /no `ok abcdef1`/, /first line/);
+    fails(g([by('maint', fence('ok abcdef1'))]), /no `ok abcdef1`/, /first line/);
+    fails(g([by('maint', 'ok abcdef1', { updated_at: '2026-01-02T00:00:00Z' })]), /no `ok abcdef1`/, /unedited/);
+    fails(g([by('maint', 'ok abcdef1', { performed_via_github_app: { slug: 'claude' } })]), /no `ok abcdef1`/, /first line/);
+    fails(g([by('maint', 'ok abcdef1\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_')]), /no `ok abcdef1`/, /first line/);
+    fails(g([by('dev', 'ok abcdef1')]), /no `ok abcdef1`/, /review.approvers/);
+    passes(g([by('maint', 'ok abcdef1')]));
+    passes(g([by('maint', `ok ${HEAD.slice(0, 12)}\nRead the billing path.`)]));
+  });
+  test('a review body or an approval is never read: check takes conversation comments only', () => {
+    const g = check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker()], reviews: [by('maint', 'ok abcdef1', { state: 'APPROVED' })] });
+    fails(g, /no `ok abcdef1`/, /comments/);
+    assert.doesNotMatch(fs.readFileSync(path.join(kitRoot, 'hooks', 'pr-check.mjs'), 'utf8'), /\/reviews/, 'the script never fetches reviews');
+  });
+});
+
+describe('pr-check: Dependabot', () => {
+  const bot = (o = {}) => pull({ user: { login: 'dependabot[bot]' }, title: 'x'.repeat(90), body: 'Bumps a thing.', ...o });
+  const botCommits = [{ author: { login: 'dependabot[bot]' } }];
+  test('skips the text, issue and lane rules when it authored the PR and every commit; hold still applies', () => {
+    passes(check({ pull: bot(), commits: botCommits, issue: null, files: ['app/billing/plan.ts'] }));
+    fails(check({ pull: bot({ labels: [{ name: 'hold' }] }), commits: botCommits, issue: null }), /labelled hold/, /removes the label/);
+  });
+  test('a commit by another author on a Dependabot PR brings the rules back', () => {
+    const res = check({ pull: bot(), commits: [...botCommits, { author: { login: 'dev' } }], issue: null });
+    assert.equal(res.state, 'failure');
+    assert.ok(res.errors.some((e) => /title is 90 characters/.test(e)) && res.errors.some((e) => /0 issue links/.test(e)), res.errors.join(' | '));
+  });
+});
+
+describe('pr-check CLI', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-check-'));
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'shopify-app.json'), JSON.stringify(manifest()));
+  const fixtures = path.join(kitRoot, 'test', 'fixtures', 'pr-check');
+  const cli = (event, recorded) => run(process.execPath, [path.join(kitRoot, 'hooks', 'pr-check.mjs')], { cwd: dir, env: { ...process.env,
+    GITHUB_EVENT_PATH: event, PR_CHECK_RECORDED: recorded, GITHUB_REPOSITORY: REPO, GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '1' } });
+  const posted = (stdout) => { const l = stdout.split('\n').find((x) => x.startsWith('POST ')); return { path: l.split(' ')[1], ...JSON.parse(l.slice(l.indexOf('{'))) }; };
+
+  test('dry run on a recorded payload: reads the recorded API, prints and would POST the status on the head', () => {
+    const r = cli(path.join(fixtures, 'issue-comment-event.json'), path.join(fixtures, 'recorded-api.json'));
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /::error::lane:guarded has no `ok abcdef1`; /);
+    const s = posted(r.stdout);
+    assert.deepEqual([s.path, s.state, s.context], [`/statuses/${HEAD}`, 'failure', p.CONTEXT]);
+    assert.match(s.description, /^1 to fix: lane:guarded has no `ok abcdef1`/);
+  });
+
+  test('a failing API call posts a failure with the reason, never leaves the old status', () => {
+    const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
+    delete rec['/pulls/7/commits?per_page=100&page=1'];
+    const file = path.join(dir, 'broken.json'); fs.writeFileSync(file, JSON.stringify(rec));
+    const r = cli(path.join(fixtures, 'issue-comment-event.json'), file);
+    assert.equal(r.status, 1);
+    const s = posted(r.stdout);
+    assert.deepEqual([s.path, s.state], [`/statuses/${HEAD}`, 'failure']);
+    assert.match(s.description, /could not read the PR; re-run it: GET \/pulls\/7\/commits/);
+  });
+});

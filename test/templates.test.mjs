@@ -383,6 +383,30 @@ describe('templates/', () => {
     for (const section of ['## Context', '## Decision', '## Consequences']) assert.ok(adr.includes(section), section);
   });
 
+  // hooks/kit-pr-check.yml is vendored beside these templates; test/pr-check.test.mjs dry-runs its script.
+  test('kit-pr-check.yml: two triggers, one job, drafts skipped, default-branch code only, statuses the sole write', () => {
+    const file = 'hooks/kit-pr-check.yml';
+    const text = fs.readFileSync(path.join(kitRoot, file), 'utf8');
+    checkYaml(text, file);
+    const on = text.slice(text.indexOf('\non:\n'), text.indexOf('\npermissions:'));
+    assert.deepEqual([...on.matchAll(/^  ([a-z_]+):$/gm)].map((m) => m[1]), ['pull_request_target', 'issue_comment'], 'both take the workflow file from the base branch');
+    assert.match(on, /^  issue_comment:\n    types: \[created\]$/m);
+    assert.match(text, /^    if: \(github\.event\.pull_request \|\| github\.event\.issue\.pull_request\)/m, 'comments on PRs only');
+    assert.match(text, /^permissions: \{\}$/m, 'no workflow-level permissions');
+    const jobs = text.slice(text.indexOf('\njobs:\n'));
+    assert.deepEqual([...jobs.matchAll(/^  ([a-z-]+):$/gm)].map((m) => m[1]), ['check'], 'one job');
+    assert.match(jobs, /^    if: .*!github\.event\.pull_request\.draft$/m, 'drafts skipped');
+    const perms = /^    permissions:\n((?:      .*\n)+)/m.exec(jobs)[1].trim().split(/\n\s*/);
+    assert.deepEqual(perms.filter((l) => !l.endsWith(': read')), ['statuses: write'], 'statuses: write is the only write');
+    assert.match(jobs, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/, 'checks out the default branch');
+    assert.match(jobs, /persist-credentials: false/);
+    assert.match(jobs, /sparse-checkout: \|\n\s+\.github\/kit\n\s+\.claude\/shopify-app\.json\n/);
+    assert.equal((jobs.match(/^\s+(?:- )?run: /gm) ?? []).length, 1);
+    assert.match(jobs, /^        run: node \.github\/kit\/pr-check\.mjs$/m, 'the run line holds no event text');
+    assert.doesNotMatch(jobs, /npm |npx |pnpm |install/, 'nothing installed');
+    for (const m of text.matchAll(/^\s+- uses: ([^\s]+)/gm)) assert.match(m[1], /@[0-9a-f]{40}$/, `${m[1]} pinned by SHA`);
+  });
+
   // Repo literals: test/no-repo-literals.test.mjs walks templates/ with the forbidden list.
   test('no substituted template keeps an unsubstituted placeholder', () => {
     for (const f of files) assert.equal(substitute(read(f)).match(PLACEHOLDER), null, `${f} keeps a placeholder the substitution table does not know`);
