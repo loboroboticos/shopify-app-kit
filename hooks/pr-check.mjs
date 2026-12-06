@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.13
+// shopify-app-kit v0.23.14
 // pr-check.mjs: the required check. Vendored by /shopify-app-kit:sync to .github/kit/pr-check.mjs and run by
 // .github/workflows/kit-pr-check.yml from the default branch; it reads the PR, its linked issue, labels, commits and
 // conversation comments over REST as data only, never runs PR code, and posts the commit status

@@ -5,6 +5,21 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.14
+
+`skills/lane/SKILL.md` is the dispatcher's procedure from a ready issue to a reviewed pull request: `next.mjs` first,
+one `create_session` child per issue on the consumer repository with a named model and a plain-words end condition,
+two lane floors (a test deleted or weakened is at least standard; code deciding from issue, PR or comment text is at
+least complex) beside pr-check's path floor, batches of two to five trivial or standard issues, the review and its
+one verify pass run by the dispatcher, a merged-heads check before reporting PRs together, and a short report read at
+the head. `references/lanes.md` holds the child's prompt, each lane's legs and the guarded lane's cold session.
+Evidence: a consumer audit found 67 PRs reworked after decisions changed, a trivial change deleted 73 tests with no
+review, and two green PRs went red together.
+
+### Budget
+
+- `dir/skills` 3476 to 3640, `always-loaded` 17451 to 17695, `dir/test` 5929 to 5943 and `file/CHANGELOG.md` 1033 to
+  1048 hold the lane skill, its reference, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
 ## 0.23.13
 
 `pr-check` takes a batch: two to five `Closes #n` lines whose issues are all trivial or standard, each with acceptance
