@@ -31,3 +31,7 @@ claude plugin eval . --tag reviewer-precision --ablation none --scaffold --allow
 
 `--ablation none` because the arms are the comparison; a no-plugin copy of each would only repeat the third arm.
 Results land in `evals/results/<timestamp>/` (ignored by git). It is billed per run; the summary prints the cost.
+
+## Runs
+
+`runs/` keeps the tool's `aggregate-result.json` for each recorded run, named by date and Claude Code version.
