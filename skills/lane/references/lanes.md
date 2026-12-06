@@ -58,8 +58,9 @@ blocker: report it and do not review.
 
 After a pass, read the diff from the passed head yourself. If it changes only comments or only test files, do not
 restart at round 1 and, on guarded, start no new cold session: run one verify (`round: 2`, `reviewedSha` the passed
-head) at the new head whose first line says the push is comment-only or test-only. On guarded the maintainer's `ok`
-is still asked for at the new head (pr-check compares it with the head). Any other push restarts as SKILL.md says.
+head) at the new head, and post its comment with one line added directly under its marker line saying the push is
+comment-only or test-only (the only edit allowed to the returned comment). On guarded the maintainer's `ok` is still
+asked for at the new head (pr-check compares it with the head). Any other push restarts as SKILL.md says.
 
 ## CI that skips drafts
 
@@ -104,7 +105,7 @@ does not clear it.
 1. Read the check runs (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`; each success or skipped, since the
    pr-check job skips on a draft) and, off the trivial lane, the latest marker comment for that sha (on guarded, also
    either a cold comment at that sha with no Blocks-merge finding or a verify at that sha that passed with the cold
-   findings in it). All pass, or do not go on (CI that skips drafts: see below).
+   findings in it). All pass, or do not go on (for CI that skips drafts, see "CI that skips drafts" above).
 2. Run SKILL.md step 11 when it applies; it passes when nothing failed, and what did not run is named in the report.
    Then mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
    session) and read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`, again until it
