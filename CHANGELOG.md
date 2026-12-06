@@ -5,6 +5,19 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.11
+
+`skills/admin-ux` holds 23 yes/no checks for Built for Shopify 4.1 to 4.3, each answerable from a 390 px and a
+desktop screenshot and carrying its quote, URL, date read and `Reopen if:` line; `ux-reviewer` reads them instead of
+restating UX rules, and `storefront-extension-reviewer` points to them. `test/skills-parity.test.mjs` fails a check
+missing any of the four source parts. Evidence: a consumer audit of 85 screen states found states with no main
+button and pages that scroll sideways on a phone.
+
+### Budget
+
+- Raised `dir/skills`, `dir/test`, `file/CHANGELOG.md` and `always-loaded` to the new measure for the admin-ux skill
+  (https://github.com/loboroboticos/shopify-app-kit/issues/195).
+
 ## 0.23.8
 
 `scripts/ratchet.mjs` holds every size ceiling in `ratchets.json` and replaces `test/budget.json` and
