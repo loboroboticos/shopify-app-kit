@@ -21,7 +21,7 @@ repositories loaded no settings, hooks or rules and said nothing, while the doct
 
 ### Budget
 
-- `hooks/` 2811 -> 2870 and `test/` 4810 -> 4900: the doctor sits beside its replacement until 0.24.0 deletes it.
+- `hooks/` 2811 -> 2870 and `test/` 4810 -> 4910: the doctor sits beside its replacement until 0.24.0 deletes it.
   `CHANGELOG.md` stays at 943: the 0.11.1 section is compacted.
 
 ## 0.23.6

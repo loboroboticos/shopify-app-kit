@@ -27,7 +27,7 @@ function consumer(preflight, { parent = tmp, name = `c${n++}`, raw } = {}) {
 const bin = path.join(tmp, 'bin');
 fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'curl'), '#!/bin/sh\nfor a; do u="$a"; done\ncase "$u" in *slow*) sleep 1; printf 200;; *ok*) printf 200;; *down*) printf 503;; *teapot*) printf 418;; *) printf 000; exit 7;; esac\n', { mode: 0o755 });
-fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho \'[{"id":"shopify-app-kit@shopify-app-kit","version":"9.9.9","enabled":true},{"id":"other@m","enabled":false}]\'\n', { mode: 0o755 });
+fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\n[ -n "$FAKE_CLAUDE_FAIL" ] && { echo "boom: no session" >&2; exit 3; }\necho \'[{"id":"shopify-app-kit@shopify-app-kit","version":"9.9.9","enabled":true},{"id":"other@m","enabled":false}]\'\n', { mode: 0o755 });
 const empty = fs.mkdtempSync(path.join(tmp, 'empty-'));
 
 function pf(args, { cwd = tmp, env = {}, input } = {}) {
@@ -164,6 +164,17 @@ describe('the kit-version and single-repo probes', () => {
     assert.match(cap(r, 'kit-version').evidence, /plugin is v9\.9\.9, older than the manifest's kit\.version 10\.0\.0/);
   });
 
+  test('a vendored copy says when it could not read the plugin or check the schema, never passing silently', () => {
+    const vendoredCopy = path.join(fs.mkdtempSync(path.join(tmp, 'vendored-')), 'preflight.mjs');
+    fs.copyFileSync(script, vendoredCopy);
+    const at = (kit, env) => cap(run(process.execPath, [vendoredCopy, '--json', '--root', withKit({ schemaVersion: 1, version: kit })], { env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, CLAUDE_PLUGIN_ROOT: '', GITHUB_ACTIONS: '', ...env } }), 'kit-version');
+    const ok = at('9.9.9', {});
+    assert.equal(ok.status, 'pass'); assert.match(ok.evidence, /schema not checked/);
+    const dead = at('9.9.9', { FAKE_CLAUDE_FAIL: '1' });
+    assert.equal(dead.status, 'fail'); assert.match(dead.evidence, /plugin version could not be read: claude plugin list failed: boom: no session/);
+    assert.match(at('9.9.9', { GITHUB_ACTIONS: 'true' }).evidence, /plugin not checked \(no plugins in CI\)/);
+  });
+
   test('single-repo fails with two consumer checkouts in the session directory, passes with one', () => {
     const parent = fs.mkdtempSync(path.join(tmp, 'two-'));
     const a = consumer(undefined, { parent, name: 'alpha-app' });
@@ -272,7 +283,8 @@ describe('preflight manifest resolution', () => {
     assert.equal(r.status, 0);
     assert.match(r.stdout, /^preflight alpha-app \(session, fast tier\): 1 pass, 2 fail/);
     assert.match(r.stdout, /guard hooks are inactive; fix \(agent\): start the session in the repository/);
-    assert.match(r.stdout, /preflight beta-app \(session, fast tier\): 1 pass, 1 fail[^]*single-repo: 2 consumer checkouts/, 'a child without the section gets the built-in probes');
+    assert.equal(r.stdout.split('single-repo: 2 consumer checkouts').length, 2, 'the shared failure prints once, not once per checkout');
+    assert.match(r.stdout, /preflight beta-app \(session, fast tier\): 1 pass, 1 fail/, 'a child without the section gets the built-in probes');
     const plain = pf([], { cwd: parent, env: { CLAUDE_PROJECT_DIR: parent } });
     assert.equal(plain.status, 1);
     assert.match(plain.stdout, /preflight beta-app \(session, fast tier\): 1 pass, 1 fail/);

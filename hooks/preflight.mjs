@@ -137,16 +137,19 @@ const PROBES = {
   },
   // The manifest, the loaded plugin and every vendored file's line-2 header agree on one kit version; the manifest fits the schema.
   async 'kit-version'(c, ctx) {
-    const want = ctx.manifest?.kit?.version, bad = [], pr = process.env.CLAUDE_PLUGIN_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), pj = path.join(pr, '.claude-plugin', 'plugin.json');
+    const want = ctx.manifest?.kit?.version, bad = [], skipped = [], pr = process.env.CLAUDE_PLUGIN_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), pj = path.join(pr, '.claude-plugin', 'plugin.json');
     let have = null;
-    if (fs.existsSync(pj)) {
-      have = JSON.parse(fs.readFileSync(pj, 'utf8')).version;
-      try { const s = JSON.parse(fs.readFileSync(path.join(pr, 'schemas', 'shopify-app.v1.schema.json'), 'utf8')); bad.push(...schemaErrors(ctx.manifest, s, s).slice(0, 3).map((e) => `manifest ${e}`)); } catch { /* no schema beside this copy */ }
-    } else have = (await listPlugins(ctx)).list?.find((p) => String(p.id).startsWith('shopify-app-kit@'))?.version ?? null;
+    if (fs.existsSync(pj)) have = JSON.parse(fs.readFileSync(pj, 'utf8')).version;
+    try { const s = JSON.parse(fs.readFileSync(path.join(pr, 'schemas', 'shopify-app.v1.schema.json'), 'utf8')); bad.push(...schemaErrors(ctx.manifest, s, s).slice(0, 3).map((e) => `manifest ${e}`)); } catch { skipped.push('schema not checked (not beside this copy)'); }
+    if (!fs.existsSync(pj)) {
+      const l = await listPlugins(ctx);
+      if (l.fail) bad.push(`the plugin version could not be read: ${l.fail}`); else if (l.na) skipped.push(`plugin not checked (${l.na})`);
+      have = l.list?.find((p) => String(p.id).startsWith('shopify-app-kit@'))?.version ?? null;
+    }
     if (want && have && have !== want) bad.unshift(atLeast(version(have), want) ? `the plugin is v${have}, newer than the manifest's kit.version ${want}; run /shopify-app-kit:sync` : `the plugin is v${have}, older than the manifest's kit.version ${want}; update the plugin`);
     const files = vendored(ctx.root);
     if (want) for (const f of files) { const v = fs.readFileSync(path.join(ctx.root, f), 'utf8').split('\n')[1]?.match(/^[#/]* shopify-app-kit v(\S+)/)?.[1]; if (v !== want) bad.push(`${f} ${v ? `is v${v}` : 'has no version header'}, not ${want}; run /shopify-app-kit:sync`); }
-    return bad.length ? { status: 'fail', evidence: bad.join('; ') } : { status: 'pass', evidence: `kit ${want ?? 'unset'}: plugin ${have ?? 'not found'}, ${files.length} vendored files, manifest valid` };
+    return bad.length ? { status: 'fail', evidence: bad.join('; ') } : { status: 'pass', evidence: `kit ${want ?? 'unset'}: plugin ${have ?? 'version unknown'}, ${files.length} vendored files, ${skipped.length ? skipped.join('; ') : 'manifest valid'}` };
   },
   async command(c, ctx) {
     const cwd = path.resolve(ctx.root, String(c.cwd ?? '.'));
@@ -172,8 +175,8 @@ async function check(consumer, opts, sessionDir) {
   let m;
   try { m = JSON.parse(fs.readFileSync(consumer.manifest, 'utf8')); } catch (e) { return { ...consumer, error: `cannot read ${consumer.manifest}: ${e.message}` }; }
   const pf = m?.preflight && typeof m.preflight === 'object' ? m.preflight : {};
-  const own = Object.entries(pf.capabilities ?? {}); // kit-version and single-repo are built in: they run whether or not the manifest declares them
-  const caps = [...own, ...BUILT_IN.filter((b) => !own.some(([, c]) => c?.probe === b)).map((b) => [b, { probe: b }])].filter(([name]) => !opts.only || opts.only.includes(name));
+  const own = Object.entries(pf.capabilities ?? {}); // kit-version and single-repo are built in: they run on every manifest
+  const caps = [...own, ...BUILT_IN.map((b) => [b, { probe: b }])].filter(([name]) => !opts.only || opts.only.includes(name));
   const results = await Promise.all(caps.map(([name, raw]) => {
     const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const tier = c.tier ?? (FULL_BY_DEFAULT.includes(c.probe) ? 'full' : 'fast');
@@ -227,7 +230,7 @@ function hookText(reports, opts) {
   for (const r of reports) {
     if (r.error) { lines.push(`preflight ${r.label}: ${r.error}`); continue; }
     lines.push(summaryLine(r, opts));
-    for (const c of r.capabilities.filter((x) => x.status === 'fail')) lines.push(trunc(`- ${c.name}: ${c.evidence}; ${fixLine(c)}`, 320));
+    for (const c of r.capabilities.filter((x) => x.status === 'fail')) { const l = trunc(`- ${c.name}: ${c.evidence}; ${fixLine(c)}`, 320); if (!lines.includes(l)) lines.push(l); } // a failure every checkout shares prints once
     lines.push(...r.lanes.map(laneLine));
   }
   let text = '';
