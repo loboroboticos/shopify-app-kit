@@ -34,7 +34,8 @@ Add this paragraph only to a leg that opens the pull request:
   which leg 2 pushes) is not pushed and no pull request is opened. The one push is the pictures of every changed
   screen at 390 px and desktop width, as PNG files alone, on branch `claude/<n>-<slug>-screens`; the child posts on
   the issue one comment linking each by its `https://github.com/<owner>/<repo>/blob/...` URL, which opens on a phone,
-  with the exact strings word for word. It ends when the comment is posted. Open each picture and check it against the
+  with the exact strings word for word. The pictures may instead go on a private page the maintainer can open on a
+  phone, linked from that comment in the same way, with no `-screens` push. It ends when the comment is posted. Open each picture and check it against the
   criteria and the strings; send back what is wrong. Then ask the maintainer, in your report, for a comment on that
   issue whose first word is `yes`, from a `review.approvers` login (pr-check counts no other); put its link in the
   issue's "Owner has seen it" field. Leg 2, after that, opens the pull request: push the code, open the draft. Pass
@@ -52,6 +53,20 @@ own child at the new lane's model and its own pull request; tell the batch child
 
 A check run that fails at a draft's head goes back to its child as the next leg. The same run failing twice is a
 blocker: report it and do not review.
+
+## A comment-only or test-only push
+
+After a pass, read the diff from the passed head yourself. If it changes only comments or only test files, do not
+restart at round 1 and, on guarded, start no new cold session: run one verify (`round: 2`, `reviewedSha` the passed
+head) at the new head whose first line says the push is comment-only or test-only. On guarded the maintainer's `ok`
+is still asked for at the new head (pr-check compares it with the head). Any other push restarts as SKILL.md says.
+
+## CI that skips drafts
+
+Where the consumer's CI does not run on a draft (its check runs are absent or skipped, or a gate job fails by design
+while the pull request is a draft), reviews run on the draft with the child's own test run named in the `Verified:`
+line of the pull request. Read the check runs after it is marked ready; a failure then returns it to draft and counts
+as a failed check run. Where CI runs on drafts, the rule above holds.
 
 ## The cold session (guarded)
 
@@ -89,7 +104,7 @@ does not clear it.
 1. Read the check runs (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`; each success or skipped, since the
    pr-check job skips on a draft) and, off the trivial lane, the latest marker comment for that sha (on guarded, also
    either a cold comment at that sha with no Blocks-merge finding or a verify at that sha that passed with the cold
-   findings in it). All pass, or do not go on.
+   findings in it). All pass, or do not go on (CI that skips drafts: see below).
 2. Run SKILL.md step 11 when it applies; it passes when nothing failed, and what did not run is named in the report.
    Then mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
    session) and read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`, again until it
@@ -97,7 +112,8 @@ does not clear it.
 3. If pr-check fails only on the maintainer's `ok` (guarded, its review and cold pass at this head), that is the
    button to press: leave it ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
    and act on the reason.
-4. The button is exact: "Squash and merge on <link>", or "comment `ok <12 hex>` on <link>, then merge".
+4. The button is exact: the repository's merge button, named by the label the maintainer presses there, on <link>, or
+   "comment `ok <12 hex>` on <link>", then that button.
 5. Step 11's test commands are the `run:` steps of the workflows under `.github/workflows/` that run on pull
    requests.
 

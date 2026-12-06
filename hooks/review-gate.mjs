@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.17
+// shopify-app-kit v0.23.18
 // Deprecated: replaced by pr-check.mjs (kit-pr-check.yml); deleted in 0.24.0.
 // review-gate.mjs: the review receipt (parse, render, splice into a PR body) and the CI gate that checks it. Vendored by
 // /shopify-app-kit:sync to .github/kit/review-gate.mjs and run by .github/workflows/kit-review-gate.yml from the BASE

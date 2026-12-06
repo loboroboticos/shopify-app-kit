@@ -5,6 +5,14 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.18
+
+The lane skill fits a consumer whose CI skips drafts and whose merge button is its own: the report names "the
+repository's merge button" instead of a squash label; a push after a pass that changes only comments or only test
+files takes one verify at the new head instead of a restart (guarded still needs the `ok` at that head); where CI skips
+drafts, reviews run on the draft and the check runs are read after it is marked ready; ui pictures may go on a private
+page. https://github.com/loboroboticos/shopify-app-kit/issues/226
+
 ## 0.23.17
 
 `pr-check` closes four ways past the maintainer's signal: an `ok` needs 12 to 40 hex of the head, and the failure
