@@ -39,7 +39,7 @@ const human = (i) => [...names(i), section(i.body, 'Required capabilities').spli
 // A Touches line as its literal prefix (up to the first glob character), or null when it is not a path. Every pattern
 // here is fixed and anchored; none is built from the text.
 export function prefix(line) {
-  const c = line.trim().replace(/^(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, '').replace(/^(["'`])(.*)\1$/, '$2').replace(/^\.\//, '');
+  const c = line.trim().replace(/^(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, '').replace(/^(["'`])(.*)\1$/, '$2').replace(/^(?:\.\/)+/, '');
   return /^[\w@.\-/*?{}[\],!]+$/.test(c) && !/^\/|\/\/|(?:^|\/)\.\.(?:\/|$)/.test(c) ? c.split(/[*?{}[\],!]/)[0] : null;
 }
 const workType = (issue) => names(issue).find((n) => n === 'code only' || /^(agent|human):/.test(n)) ?? (section(issue.body, 'Required capabilities').split('\n')[0].trim() || null);

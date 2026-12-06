@@ -86,7 +86,7 @@ describe('next: the Touches reader', () => {
     ["'src/a'", 'src/a/x.ts', 'overlap'], ['`src/a`', 'src/a/x.ts', 'overlap'], ['src/{a,b}/x', 'src/a/x.ts', 'overlap'],
     ['src//a', 'src/a/x.ts', 'not a path'], ['~/src/a', 'src/a/x.ts', 'not a path'], ['src/a/../a', 'src/a/x.ts', 'not a path'], ['/src/a', 'src/a/x.ts', 'not a path'],
     ['src/a/x.ts (the file)', 'src/a/x.ts', 'not a path'], ['src/a:', 'src/a/x.ts', 'not a path'], ['Files: src/a', 'src/a/x.ts', 'not a path'], ['[src/a](x)', 'src/a/x.ts', 'not a path'],
-    ['./', 'src/a/x.ts', 'not a path'], ['..', 'src/a/x.ts', 'not a path'],
+    ['././src/a', 'src/a/x.ts', 'overlap'], ['- `./src/a/**`', 'src/a/x.ts', 'overlap'], ['./', 'src/a/x.ts', 'not a path'], ['..', 'src/a/x.ts', 'not a path'],
   ];
   for (const [line, file, want] of table) test(`${JSON.stringify(line)} against ${file}: ${want}`, () => assert.equal(overlaps(line, file), want));
   test('one line that is not a path stops the issue even with no open PR', () => assert.match(why(issue(1, { body: body('### Touches\n\nsrc/a\nsee the notes') })), /not a path/));
