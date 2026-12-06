@@ -33,10 +33,11 @@ When the lane is raised mid-work, send the new lane's next leg with the same par
   posted. You ask the maintainer for a yes: a comment on that issue whose first word is `yes`; then put its link in
   the issue's "Owner has seen it" field. Leg 2, after that link is in: push, open the draft; it ends when CI is green
   at its head. Pass the picture links to the review as `screenshots`.
-- guarded: leg 1 as trivial. Review with lane guarded: the workflow adds the security reviewer and the
-  independent pass only then. After it passes, start the cold session below. Its Blocks-merge findings are review
-  findings and take the same one fix round and verify pass. When both pass at one head, ask the maintainer to type
-  `ok <head sha>`; only the maintainer types it, and a new head needs a new one.
+- guarded: one leg: implement, push, open the draft; it ends when CI is green at its head. Review with lane guarded:
+  the workflow adds the security reviewer and the independent pass only then. After it passes, start the cold
+  session below. Send its evidenced Blocks-merge findings to the child as the one fix round, then run round 2 with
+  them as `findings` and start a new cold session on the new head. When both pass at one head, ask the maintainer to
+  type `ok <head sha>`; pr-check counts it only from a `review.approvers` login, and a new head needs a new one.
 
 ## The cold session (guarded)
 

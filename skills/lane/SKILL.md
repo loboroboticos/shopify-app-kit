@@ -13,8 +13,8 @@ cold session a guarded lane needs. The merge rules are `.github/kit/pr-check.mjs
 
 ## Pick the work
 
-1. Run `node .github/kit/next.mjs` in the consumer checkout and start only the issues it lists as ready. Run it with
-   `--owner` and put what it lists in your report. A `lane:ui` issue on both lists starts its pictures leg only.
+1. Run `node .github/kit/next.mjs` in the consumer checkout and start only the issues it lists as ready. Its `--owner`
+   list is what waits on the maintainer: report it. A `lane:ui` issue on both lists starts its pictures leg only.
 2. The lane is the issue's `lane:*` label raised to the highest floor that applies, never lowered: a change that
    deletes or weakens a test is at least standard; code that decides from issue, pull request or comment text is at
    least complex; a diff reaching `review.ui` or `review.guarded` paths is at least that lane. Judge from the issue
@@ -30,7 +30,7 @@ cold session a guarded lane needs. The merge rules are `.github/kit/pr-check.mjs
 4. Start it with `create_session`: `source_url` the consumer repository and no other, `outcome_branch`
    `claude/<n>-<slug>` (a batch takes its first issue's), `model` `sonnet` for trivial and standard and `opus`
    otherwise, and the prompt from `references/lanes.md`, opening with words (`create_session` refuses a leading `/`).
-   On a refusal, fix what its message names and call once more; refused again, report the issue as not started.
+   On a refusal, fix what its message names and call once more; refused again or unfixable, report it not started.
 5. Talk to a running child with `send_message`; learn it stopped from a `<child-session-event>` turn, or by
    `get_session` (`status_bucket`) and `list_events` with kinds `["result"]`.
 
@@ -43,8 +43,8 @@ cold session a guarded lane needs. The merge rules are `.github/kit/pr-check.mjs
    `reviewedSha` and post it. On anything but `pass` do not patch again: stop. When the issue was the cause, correct
    its body with a dated line under Change notes; otherwise escalate to the maintainer. Work then restarts at round 1
    on the new head; a leftover of a line or two takes the same path.
-8. The marker and the maintainer's `ok` name one sha, so any push after a pass (a typo too) needs round 1 again at the
-   new head, and on lane guarded the cold session and a new `ok`.
+8. The marker and the `ok` name one sha, so any push after a pass (a typo too) is not a failed verify: it restarts at
+   round 1 on the new head, and on lane guarded needs a new cold session and a new `ok`.
 9. Any `Not verified on Shopify:` entry other than `<reviewer>: nothing` sets `live-run-owed` on the pull request.
 
 ## Report

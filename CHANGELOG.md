@@ -18,8 +18,8 @@ review, and two green PRs went red together.
 
 ### Budget
 
-- `dir/skills` 3294 to 3354, `always-loaded` 17102 to 17346, `dir/test` 5274 to 5284 and `file/CHANGELOG.md` 988 to
-  1002 hold the lane skill, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
+- `dir/skills` 3294 to 3407, `always-loaded` 17102 to 17346, `dir/test` 5274 to 5288 and `file/CHANGELOG.md` 988 to
+  1004 hold the lane skill, its reference, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
 
 ## 0.23.10
 
