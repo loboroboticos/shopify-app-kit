@@ -157,9 +157,13 @@ describe('templates/', () => {
     assert.match(sync, /gh workflow run\*<w>\*/);
     assert.match(sync, /actions\/workflows\/<base>\/dispatches/, 'the REST rule uses the base file name');
     assert.match(sync, /not already there \(keep every existing entry\)/);
-    // The deny rules also refuse a command that only mentions a phrase, so no code span of the sync skill may hold one.
-    const spans = [...sync.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
-    for (const w of wanted) assert.deepEqual(spans.filter((s) => s.includes(w)), [], `sync skill step 6 must build "${w}" from parts`);
+    // The deny rules also refuse a command that only mentions a phrase, so no code (fenced block or inline span,
+    // wrapped or not, whitespace collapsed) of the sync skill may hold one.
+    const codeOf = (md) => [...md.matchAll(/```[\s\S]*?```|`[^`]+`/g)].map((m) => m[0].replace(/\s+/g, ' '));
+    const wrapped = ['`npx prisma migrate\n   reset`', '```\nshopify app deploy\n```'];
+    for (const w of wanted.slice(0, 1).concat('shopify app deploy')) assert.ok(codeOf(wrapped.join('\n')).some((s) => s.includes(w)), `the scan sees a wrapped or fenced "${w}"`);
+    for (const w of wanted) assert.deepEqual(codeOf(sync).filter((s) => s.includes(w)), [], `sync skill step 6 must build "${w}" from parts`);
+    assert.match(sync, /`<base>` is the name without its directory; a display name or id gets only the first rule/);
     assert.match(read('README.md'), /refuse any command whose text holds a denied phrase/);
     assert.match(sync, /setup-script\.sh/);
   });

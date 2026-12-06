@@ -17,7 +17,7 @@ fresh containers.
 
 ### Budget
 
-- `templates/` +64 lines, `test/` +57 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
+- `templates/` +64 lines, `test/` +61 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
 
 ## 0.23.8
 

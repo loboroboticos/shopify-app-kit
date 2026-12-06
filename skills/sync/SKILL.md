@@ -36,7 +36,7 @@ doctor and preflight. This skill copies hooks, never edits their logic, and outs
    copied under `Bash`, the GitHub MCP entry and preflight under `SessionStart`; none for `lib.sh`. An upgrade
    adds new entries and `"onFailure": "block"` (Claude Code 2.1.295+) by hand; the doctor reports what is missing.
    Add each template `permissions.deny` rule not already there (keep every existing entry); per `deploy.protectedWorkflows` entry `<w>`
-   add `Bash(*gh workflow run*<w>*)` and, for a file name or path, `Bash(*actions/workflows/<base>/dispatches*)`. Print `templates/setup-script.sh` for approval.
+   add `Bash(*gh workflow run*<w>*)` and, for a file name or path, `Bash(*actions/workflows/<base>/dispatches*)` (`<base>` is the name without its directory; a display name or id gets only the first rule). Print `templates/setup-script.sh` for approval.
 
    ```json
    { "hooks": { "SessionStart": [ { "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.github/kit/preflight.mjs\" --hook" } ] } ], "PreToolUse": [

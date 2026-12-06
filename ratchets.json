@@ -10,7 +10,7 @@
     "dir/scripts": { "metric": "lines", "glob": "scripts/**", "max": 193, "reason": "scripts/ratchet.mjs itself" },
     "dir/skills": { "metric": "lines", "glob": "skills/**", "max": 3294 },
     "dir/templates": { "metric": "lines", "glob": "templates/**", "max": 1581, "reason": "issue 192: the deny rules, setup-script.sh and their README rows (https://github.com/loboroboticos/shopify-app-kit/issues/192)" },
-    "dir/test": { "metric": "lines", "glob": "test/**", "max": 5055, "reason": "issue 192: the deny-rule and setup-script tests (https://github.com/loboroboticos/shopify-app-kit/issues/192)" },
+    "dir/test": { "metric": "lines", "glob": "test/**", "max": 5059, "reason": "issue 192: the deny-rule and setup-script tests (https://github.com/loboroboticos/shopify-app-kit/issues/192)" },
     "dir/workflows": { "metric": "lines", "glob": "workflows/**", "max": 1304 },
     "file/README.md": { "metric": "lines", "glob": "README.md", "max": 403 },
     "file/hooks/pr-check.mjs": { "metric": "lines", "glob": "hooks/pr-check.mjs", "max": 193 },
