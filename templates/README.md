@@ -32,6 +32,9 @@ the guards and stamping the manifest. The same script works by hand:
 | `{{GITLEAKS_VERSION}}` | The gitleaks release to pin, without the `v`. Read it once from the release page. | `8.24.3` |
 | `{{GITLEAKS_SHA256}}` | The SHA-256 of that release's `linux_x64` tarball, from its `checksums.txt`. | 64 hex characters |
 
+The `permissions.deny` rules refuse any command whose text holds a denied phrase (a `grep`, an `echo`, a commit
+message), which is the price of catching every runner form; search with the Grep tool and commit with a message file.
+
 ## Files
 
 | Template | Purpose | Reads / guarded by |
@@ -57,7 +60,8 @@ the guards and stamping the manifest. The same script works by hand:
 | `docs/adr/README.md` | The ADR series index and its rules (MADR-lite, one decision per file, newest number wins). | `docs.adrDir` |
 | `docs/adr/0000-template.md` | The record to copy for a new decision. | `docs/adr/README.md` |
 | `docs/adr/SEEDS.md` | The decisions a new Shopify app takes before Phase 1, each as a title and a question, no answers. | `skills/docs-owner/references/adr-shape.md` |
-| `.claude/settings.json` | Pins the kit marketplace and plugin, registers the four vendored guards, the bootstrap hook and preflight (`.github/kit/preflight.mjs`). | `.claude/hooks/kit/*.sh` |
+| `.claude/settings.json` | Denies destructive database, deploy and release commands by permission rule (sync adds the dispatch rules for each protected workflow), pins the kit marketplace and plugin, registers the four vendored guards, the bootstrap hook and preflight (`.github/kit/preflight.mjs`). | `.claude/hooks/kit/*.sh`, `deploy.protectedWorkflows` |
+| `setup-script.sh` | The cloud environment's setup script, printed by sync for its approval: `npm ci --ignore-scripts` or the `pnpm` equivalent in each `packageManagers` directory that exists, then the kit at `v<kit.version>`. | `packageManagers`, `kit.version` |
 | `.claude/hooks/kit-bootstrap.sh` | SessionStart hook for remote sessions: installs the kit and the official Shopify companion plugin when absent, writes the telemetry opt-out, installs the graphify companion (`pip install graphifyy==<pin> && graphify install`, the pin equal to the doctor's) when absent, never fails the session. | `.claude/settings.json`, `hooks/doctor.sh` |
 | `.claudeignore` | Paths a session never reads: `graphify-out/`, the knowledge graph the `graphify-refresh` routine commits on the `graph` branch only. Add the same line to the repo's `.gitignore` (the template's own `.gitignore` is upstream's and is not overlaid). | `routines/graphify-refresh.md` |
 | `.claude/shopify-app.json` | The starter manifest: expiring offline tokens on, App Pricing, RLS Postgres, the docs map in `docs/README.md`. `new-app` stamps `kit.version` and the tag `$schema`, and renames the `example` configs and tomls to the app's slug. | `schemas/shopify-app.v1.schema.json` |

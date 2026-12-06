@@ -18,8 +18,22 @@ days, and colliding PRs cost one milestone 18 PRs and 69 commits.
 
 ### Budget
 
-- `dir/scripts` 193 to 390, `dir/test` 4998 to 5213 and `file/CHANGELOG.md` 958 to 974 hold `next.mjs`, its test and
+- `dir/scripts` 193 to 390, `dir/test` 5059 to 5274 and `file/CHANGELOG.md` 972 to 988 hold `next.mjs`, its test and
   this entry; `dir/hooks` 2868 to 2873 and `file/hooks/pr-check.mjs` 193 to 198 hold the exported approval predicate (https://github.com/loboroboticos/shopify-app-kit/issues/193).
+
+## 0.23.9
+
+`templates/.claude/settings.json` denies `prisma migrate reset`, `--accept-data-loss`, `--force-reset`, `prisma db
+execute` and `shopify app deploy`, `release` and `config use` by permission rule, which holds before any hook runs and
+behind `npx` and `pnpm exec`; sync adds `gh workflow run` and the REST dispatch path for each
+`deploy.protectedWorkflows` entry. `templates/setup-script.sh` is the environment setup script: `npm ci
+--ignore-scripts` (or pnpm) per existing `packageManagers` directory, then the kit at `v<kit.version>`; sync prints it
+for approval. Evidence: a consumer audit found the shell guards bypassed in three releases and the plugin missing from
+fresh containers.
+
+### Budget
+
+- `templates/` +64 lines, `test/` +61 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
 
 ## 0.23.8
 

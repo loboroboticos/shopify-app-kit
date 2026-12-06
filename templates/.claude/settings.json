@@ -1,5 +1,5 @@
 {
-  "$comment": ".claude/settings.json (shopify-app-kit template). Pins the kit's marketplace and plugin, registers the four vendored guards (copied to .claude/hooks/kit/ by /shopify-app-kit:sync) under PreToolUse (guard-protected-branch a second time for the GitHub MCP tools), the bootstrap hook (startup source only) that installs the pinned kit release in a remote session, and preflight (vendored to .github/kit/ by sync), which prints what this session cannot do. The guards read .claude/shopify-app.json and fail closed without it.",
+  "$comment": ".claude/settings.json (shopify-app-kit template). Denies the destructive database, deploy and release commands by permission rule, before any hook runs (sync appends the dispatch rules for each deploy.protectedWorkflows entry). Pins the kit's marketplace and plugin, registers the four vendored guards (copied to .claude/hooks/kit/ by /shopify-app-kit:sync) under PreToolUse (guard-protected-branch a second time for the GitHub MCP tools), the bootstrap hook (startup source only) that installs the pinned kit release in a remote session, and preflight (vendored to .github/kit/ by sync), which prints what this session cannot do. The guards read .claude/shopify-app.json and fail closed without it.",
   "extraKnownMarketplaces": {
     "shopify-app-kit": {
       "source": { "source": "github", "repo": "loboroboticos/shopify-app-kit" }
@@ -8,6 +8,17 @@
   "enabledPlugins": {
     "shopify-app-kit@shopify-app-kit": true,
     "shopify-ai-toolkit@claude-plugins-official": true
+  },
+  "permissions": {
+    "deny": [
+      "Bash(*prisma migrate reset*)",
+      "Bash(*--accept-data-loss*)",
+      "Bash(*--force-reset*)",
+      "Bash(*prisma db execute*)",
+      "Bash(*shopify app deploy*)",
+      "Bash(*shopify app release*)",
+      "Bash(*shopify app config use*)"
+    ]
   },
   "hooks": {
     "SessionStart": [
