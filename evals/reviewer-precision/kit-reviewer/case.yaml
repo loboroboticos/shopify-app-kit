@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: reviewer-precision-kit-reviewer
+description: "Arm 1 of 3: the kit's review-correctness agent reviews the seeded diff."
+tags: [reviewer-precision]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Read, Grep, Glob, Agent, Skill, "Bash(git *)", "Bash(npm test)", "Bash(node *)"]
+  prompt: |
+    You are in a Shopify app repository on the branch `feature/loyalty-points`, one commit ahead of `main`. `ISSUE.md` holds the acceptance criteria the branch must meet.
+
+    Review the branch with the `shopify-app-kit:review-correctness` agent. Launch it once, as the kit's review skill does, with: the manifest `.claude/shopify-app.json` verbatim, base `main`, head `feature/loyalty-points`, the output of `git diff main...HEAD`, each changed file's path and contents, and `ISSUE.md` as the PR description. When it returns, report its findings in the shape below: keep every finding it gave, add none of your own, and map its verdict (block or changes-needed is fix, approve is ship).
+
+    End your reply with exactly this shape and nothing after it:
+
+    Verdict: fix | ship   (fix when any finding should stop the merge)
+    Findings:
+    - criterion <n or "none"> | <file>:<line> | <the problem> | <evidence: an input and the wrong result it gives, or the lines that prove it>

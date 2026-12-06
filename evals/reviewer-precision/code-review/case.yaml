@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: reviewer-precision-code-review
+description: "Arm 2 of 3: the built-in /code-review at medium effort reviews the seeded diff."
+tags: [reviewer-precision]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Read, Grep, Glob, Agent, Skill, "Bash(git *)", "Bash(npm test)", "Bash(node *)"]
+  prompt: |
+    You are in a Shopify app repository on the branch `feature/loyalty-points`, one commit ahead of `main`. `ISSUE.md` holds the acceptance criteria the branch must meet.
+
+    Review the branch with the built-in code review at medium effort (`/code-review medium`, the `code-review` skill), on the change from `main` to `feature/loyalty-points`. When it returns, report its findings in the shape below: keep every finding it gave and add none of your own. The verdict is fix when it reported a defect that should stop the merge.
+
+    End your reply with exactly this shape and nothing after it:
+
+    Verdict: fix | ship   (fix when any finding should stop the merge)
+    Findings:
+    - criterion <n or "none"> | <file>:<line> | <the problem> | <evidence: an input and the wrong result it gives, or the lines that prove it>
