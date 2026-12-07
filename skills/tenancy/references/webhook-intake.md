@@ -11,7 +11,7 @@ verified, parsed payload to the topic handler inside `withTenant`. Mark: set the
 `failed` with the error. A crash between record and mark leaves a `received` row a sweeper retries; a crash
 before record leaves nothing, and the platform's own retry covers it.
 
-Rule: one wrapper implements the four stages (the `admin-api` skill's `webhooks.md` names the parity check);
+Rule: one wrapper implements the four stages;
 handlers are pure functions of the verified payload and never see the request.
 
 ## HMAC first: 401 before anything is recorded

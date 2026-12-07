@@ -3,7 +3,7 @@
 // CLI. Zero dependencies. For each entry it runs
 //   gh label create <name> --color <color> --description <description> --force
 // (`--force` updates a label that already exists, so the script is idempotent). It never deletes a label: a
-// label that is in the repo but not in labels.json is left alone (the triage routine reports orphans).
+// label that is in the repo but not in labels.json is left alone.
 //
 // Usage: node scripts/sync-labels.mjs [--repo <owner>/<repo>] [--file <labels.json>] [--dry-run]
 //   --repo     the repository to sync (default: the repository of the current directory, as gh resolves it)

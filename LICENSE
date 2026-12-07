@@ -24,7 +24,8 @@ SOFTWARE.
 
 Third-party notices
 
-agents/review-correctness.md and agents/review-quality.md are adapted from the
+agents/review-correctness.md and agents/review-quality.md (removed in 0.24.0, still in the
+history of the earlier releases) are adapted from the
 Thermos plugin in Cursor's plugin repository
 (https://github.com/cursor/plugins/tree/main/thermos), which is distributed
 under the MIT License. Its notice is reproduced below as that license requires.

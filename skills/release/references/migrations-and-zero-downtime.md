@@ -19,8 +19,8 @@ manifest), a migration applied from a laptop reaches the shared database immedia
 deploy, so beta's drift check fails on the next run and beta's code runs against a schema it does not know.
 
 Rule: migrations land by pushing the branch; the deploy workflow applies them. Local `migrate dev` only against a
-local database. With `sharedDevDbWithBeta: true`, the `review-correctness` agent treats a destructive migration
-as P0 because it lands on the shared database before beta ships the code that expects it.
+local database. With `sharedDevDbWithBeta: true`, the `prisma-migration-reviewer` agent blocks a destructive migration
+because it lands on the shared database before beta ships the code that expects it.
 
 ## Migrations run in the release command, not on boot
 
@@ -39,8 +39,7 @@ handler fails or, worse, succeeds partially, and the platform marks the delivery
 Rule: when `deploy.scaleToZeroBeforeMigrate` is true, the maintainer scales the app to zero (`fly scale count 0`
 or the platform's equivalent) before the migration and back up after; the `release` skill prints this as a checklist step and never runs it. The platform queues webhook deliveries
 to an app that is down and retries them; it does not retry ones a half-migrated app acknowledged. The `release`
-skill says this at step 5, the `guard-migrations` hook prints it on `prisma migrate deploy`, and the
-`release-readiness` workflow notes it under its migrations dimension; the deploy workflow does it.
+skill says this at step 5 and in its checklist, the `guard-migrations` hook prints it on `prisma migrate deploy`; the deploy workflow does it.
 
 ## Forward-only
 

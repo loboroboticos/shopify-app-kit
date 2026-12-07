@@ -1,4 +1,4 @@
-// evals/reviewer-precision is one measurement in three arms (the kit's review-correctness agent, the built-in
+// evals/reviewer-precision is one measurement in three arms (the review-correctness agent the kit shipped up to 0.23.23, the built-in
 // /code-review, a plain prompt) on one seeded fixture. These checks keep the arms comparable: same fixture, same
 // graders, same report contract, and a fixture whose tests pass while both seeded bugs are live.
 import { test, describe } from 'node:test';
@@ -48,7 +48,8 @@ describe('reviewer-precision eval', () => {
       assert.equal(p.slice(2).join('\n\n'), parts[0].slice(2).join('\n\n'), `${ARMS[i]} report contract`);
     }
     assert.match(prompt('kit-reviewer'), /shopify-app-kit:review-correctness/);
-    assert.ok(fs.existsSync(path.join(kitRoot, 'agents', 'review-correctness.md')), 'the kit arm names an agent the kit ships');
+    assert.match(yaml('kit-reviewer'), /^tags: \[retired-kit-reviewer\]$/m, 'the rerun command must not select the arm whose agent is gone: its tag shares no prefix with the live one');
+    assert.match(yaml('code-review'), /^tags: \[reviewer-precision\]$/m);
     assert.match(prompt('code-review'), /\/code-review medium/);
     assert.match(yaml('plain-prompt'), /^ {2}disallowed_tools: \[Agent, Skill\]$/m);
   });

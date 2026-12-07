@@ -22,8 +22,8 @@ file holds only the discipline and the source labels. Nothing here restates a le
 | --- | --- | --- |
 | `rule` | a constraint the code or repo must satisfy | copied into the consumer's `.claude/rules/*.md` seeds, pointing back at the home |
 | `recipe` | a step a skill performs | invoked through the owning skill; not copied |
-| `lens` | a check a review agent runs | the `review` skill's agents already carry it; not copied |
-| `adr-seed` | a decision a new app must take before its first install | one record per seed in the new app's tooling ADR series (`skills/docs-owner/references/adr-shape.md`) |
+| `lens` | a check a review agent runs | the review workflow's agents already carry it; not copied |
+| `adr-seed` | a decision a new app must take before its first install | one record per seed in the new app's tooling ADR series |
 
 ## Sources
 

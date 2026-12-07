@@ -2,7 +2,7 @@
      The promotion PR shape (branches.promotion.from -> .to). Open it with ?template=release.md.
      The verdict sentence comes first; the three lines below it are the ones a reviewer reads. -->
 
-Verdict: <!-- one sentence: go, go-with-notes or no-go, and the reason -->
+Verdict: <!-- go, go-with-notes or no-go at <head sha, 7 to 40 hex>: one sentence of reason -->
 
 Not run: <!-- what the range was not checked against, and why; "nothing owed" if true -->
 

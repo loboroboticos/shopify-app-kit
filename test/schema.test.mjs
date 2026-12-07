@@ -44,7 +44,6 @@ describe('schema v1', () => {
     ['config-required deploy without configs.deploy', (m) => { delete m.shopifyCli.configs.deploy; }, /shopifyCli\.configs: missing required deploy/],
     ['config-required dev without configs', (m) => { delete m.shopifyCli.configs; }, /shopifyCli: missing required configs/],
     ['database without provider', (m) => { delete m.database.provider; }, /database: missing required provider/],
-    ['review.independentFor not an array', (m) => { m.review = { independentFor: 'app/billing/**' }; }, /review\.independentFor: expected type array/],
     ['review.guarded not an array', (m) => { m.review = { guarded: 'app/billing/**' }; }, /review\.guarded: expected type array/],
     ['review.ui not an array', (m) => { m.review = { ui: 'app/routes/**' }; }, /review\.ui: expected type array/],
     ['review.guardedExcept not an array', (m) => { m.review = { guardedExcept: '**/*.test.ts' }; }, /review\.guardedExcept: expected type array/],
@@ -62,10 +61,10 @@ describe('schema v1', () => {
     });
   }
 
-  test('review.guarded, review.guardedExcept, review.ui, review.uiExcept and review.approvers validate beside the deprecated review.independentFor', () => {
-    const m = mutate('npm-root-app.json', (x) => { x.review = { guarded: ['app/billing/**'], guardedExcept: ['**/*.test.ts'], ui: ['app/routes/app.*'], uiExcept: ['**/*.test.tsx'], approvers: ['example-owner'], independentFor: ['app/old/**'] }; });
+  test('review.guarded, review.guardedExcept, review.ui, review.uiExcept and review.approvers validate', () => {
+    const m = mutate('npm-root-app.json', (x) => { x.review = { guarded: ['app/billing/**'], guardedExcept: ['**/*.test.ts'], ui: ['app/routes/app.*'], uiExcept: ['**/*.test.tsx'], approvers: ['example-owner'] }; });
     assert.deepEqual(validate(m, schema), []);
-    assert.match(schema.properties.review.properties.independentFor.description, /^Deprecated: use guarded/);
+    assert.equal(schema.properties.review.properties.independentFor, undefined, 'review.independentFor is gone (0.24.0)');
   });
 
   test('mutant (pnpm-root): switching deploy to config-required without configs fails', () => {

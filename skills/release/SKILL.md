@@ -1,6 +1,6 @@
 ---
 name: release
-description: Drive a Shopify app release the way this repo's .claude/shopify-app.json allows it. Runs the release-readiness workflow, opens the promotion PR (never merges it), releases extensions with the deploy config or says the step is operator-only, explains how the server ships from its branch, prints the scale-to-zero and deploy steps as a checklist for the maintainer, and warns before any live billing action. Use when asked to release, promote, ship, deploy, or cut a version of the app, or when the operator wants a release checklist.
+description: Drive a Shopify app release the way this repo's .claude/shopify-app.json allows it. Walks a readiness checklist against the promotion range, opens the promotion PR (never merges it), releases extensions with the deploy config or says the step is operator-only, explains how the server ships from its branch, prints the scale-to-zero and deploy steps as a checklist for the maintainer, and warns before any live billing action. Use when asked to release, promote, ship, deploy, or cut a version of the app, or when the operator wants a release checklist.
 disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Bash(git *), Bash(jq *), Bash(shopify app versions *), Bash(curl *)
 argument-hint: "[beta|extension|server]"
@@ -17,12 +17,13 @@ performs on push. Never merge, never run a protected workflow by hand, never tou
    protected, promotion), `deploy` (targets, protectedWorkflows, scaleToZeroBeforeMigrate), `billing` (live,
    testFlag, method), `shopifyCli.configs.deploy`, `shopifyCli.deployPolicy`, `app.handles` and `paths.extensions`.
 
-2. **Readiness.** Run `/shopify-app-kit:release-readiness` on the promotion range first. A `no-go` means do not
-   open the PR: report the blockers and stop. Otherwise its checklist and verdict go into the PR body (step 3).
-   For a public app (`app.kind` is not `custom-app`) it also asks for the companion's `shopify-app-store-review`
+2. **Readiness.** Walk the checklist in step 7 against the promotion range (`git diff <promotion.to>...<promotion.from>`)
+   first. A line that fails means do not open the PR: report it and stop. Otherwise the checklist goes into the PR body
+   (step 3). For a public app (`app.kind` is not `custom-app`) it also asks for the companion's `shopify-app-store-review`
    skill: run it and attach its summary, or say the companion is not installed.
 
-3. **Promotion (`beta`).** Open the PR with the workflow's checklist block (step 2) as its body, then
+3. **Promotion (`beta`).** Write the body from `.github/PULL_REQUEST_TEMPLATE/release.md`: first line `Verdict: go|go-with-notes|no-go at <head sha of promotion.from>: <reason>` (the step-2 walk; no-go opens nothing), then
+   `Not run:`, `Roll back:`, `Cannot be undone:` lines, then the checklist (step 7), 500 words at most. Open it and then
    stop: `gh api -X POST repos/{owner}/{repo}/pulls -f base=<promotion.to> -f head=<promotion.from> -f title=<title> -F body=@<body file>`. The merge is the human gate; the kit's
    `guard-protected-branch` hook blocks merging and pushes to the protected branch, so do not try.
 
@@ -43,12 +44,12 @@ performs on push. Never merge, never run a protected workflow by hand, never tou
    `billing-api` the only agent-safe billing path is the test flag (`billing.testFlag`) under the dev registration
    (`references/billing-live-posture.md`); under `app-pricing` there is no test flag and no agent-safe billing path.
 
-7. **Checklist.** End with the workflow's checklist block from step 2, the one source of the release checklist
-   (its lines live in `workflows/release-readiness.js`); the operator pastes it into the PR body and ticks as they
-   go. Do not write one by hand.
+7. **Checklist.** End with the block in `references/release-checklist.md`, the one source of the release checklist; the
+   operator pastes it into the PR body and ticks as they go. Tick a line only where you checked it.
 
 ## References
 
 - `references/billing-live-posture.md`: test flag per environment, tier names are data, cache invalidation, the reconcile job, comp ledgers.
 - `references/migrations-and-zero-downtime.md`: migrate rehearsal and drift check in CI, migrate through the branch, release command not boot, scale to zero.
+- `references/release-checklist.md`: the readiness checklist for the promotion PR body, one line per thing a release changes.
 - `references/ci-posture.md`: SHA pins, least privilege, concurrency, cron minutes, self-listing paths filters, scheduled-workflow liveness, secret scanning, failure-issue action, one verify gate.

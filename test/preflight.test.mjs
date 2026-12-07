@@ -1,6 +1,6 @@
 // hooks/preflight.mjs: each probe type passing and failing, tiers and --full, surfaces under GITHUB_ACTIONS, the exit
 // codes, --can, --hook (always 0, under its cap), env values never printed, the child-directory scan and --parent-only,
-// a manifest without the section, the schema and the doctor accepting it. No network: curl and claude are PATH stubs.
+// a manifest without the section, the schema accepting it. No network: curl and claude are PATH stubs.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -298,7 +298,7 @@ describe('preflight manifest resolution', () => {
   });
 });
 
-describe('the preflight section in the schema and the doctor', () => {
+describe('the preflight section in the schema', () => {
   const section = { capabilities: { node: { probe: 'tool', bin: 'node', min: '20', tier: 'fast', required: true, surfaces: ['session', 'ci'], fix: 'install node 20', owner: 'human' }, api: { probe: 'host', url: 'https://example.com/', expect: [200, 401] }, unit: { probe: 'command', run: 'npm test', cwd: 'web', timeout: 900 } }, lanes: { unit: ['node', 'unit'] } };
   test('the schema accepts the section and rejects a bad probe, tier or owner', () => {
     assert.deepEqual(validate({ ...base, preflight: section }, schema), []);
@@ -306,15 +306,6 @@ describe('the preflight section in the schema and the doctor', () => {
       const errs = validate({ ...base, preflight: { capabilities: { node: { ...section.capabilities.node, [k]: v } } } }, schema);
       assert.ok(errs.some((e) => re.test(e)), JSON.stringify(errs));
     }
-  });
-
-  test('the doctor passes a manifest carrying the section', () => {
-    const root = consumer(section);
-    const env = { ...process.env, PATH: `${empty}${path.delimiter}/usr/bin${path.delimiter}/bin` };
-    for (const k of ['CLAUDE_PROJECT_DIR', 'SHOPIFY_APP_KIT_MANIFEST', 'SHOPIFY_APP_KIT_ROOT']) delete env[k];
-    const r = run('bash', [path.join(kitRoot, 'hooks', 'doctor.sh')], { input: JSON.stringify({ cwd: root }), env });
-    assert.match(r.stdout, /OK \(schema v1/, r.stdout);
-    assert.doesNotMatch(r.stdout, /unknown top-level key/);
   });
 });
 

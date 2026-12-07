@@ -35,7 +35,7 @@ probe is in `references/checks-vs-probes.md`.
    name it `probe:*` and keep it out of the build.
 
 6. **Point the doc at the check.** If a CLAUDE.md, rules file or reference doc carried the warning this test now
-   enforces, replace the warning with one line naming the test (the `docs-owner` skill's rule). A warning nobody
+   enforces, replace the warning with one line naming the test. A warning nobody
    enforces is where drift hides.
 
 7. **Run it twice**: once green, once with one side deliberately broken, and confirm the failure message is the

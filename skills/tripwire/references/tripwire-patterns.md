@@ -38,7 +38,7 @@ source byte-for-byte or by version header; the repair is the sync command (`/sho
 
 **Docs-map completeness.** Every document under the docs directory is named in the index that maps facts to
 owners, and every path the index names exists. A second assertion: no dated headings (`## 2026-08 ...`) in a
-reference doc, because dates belong in the PR description (the `docs-owner` skill's rule).
+reference doc, because dates belong in the PR description.
 
 **Scheduled-workflow liveness.** The ops ritual's hand-written list of scheduled workflows equals the set of
 files under `.github/workflows/` that carry `schedule:`. When someone adds a cron and forgets the ritual, or

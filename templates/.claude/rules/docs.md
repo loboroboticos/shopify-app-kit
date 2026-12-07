@@ -6,7 +6,7 @@ paths:
   - ".claude/rules/**"
 ---
 
-<!-- .claude/rules/docs.md (shopify-app-kit template). Seeds from the kit's `docs-owner/references/single-owner.md` and `adr-shape.md`; reads
+<!-- .claude/rules/docs.md (shopify-app-kit template). Seeds from the kit's one-owner and ADR rules; reads
      docs.mapFile, docs.mapHeading and docs.adrDir from .claude/shopify-app.json. -->
 
 # Docs

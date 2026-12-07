@@ -102,7 +102,7 @@ aligns the config names with the tomls the CLI wrote, or renames the tomls; the 
 - `docs/adr/0001-scaffold.md` records the template reference, the kit version, the branch model and every
   seed decision still open, with its row in `docs/adr/README.md`. Each seed becomes its own record before the
   code that depends on it.
-- `.github/ISSUE_TEMPLATE/work-item.md` and `config.yml` are in place; the dependabot server blocks are dropped
+- `.github/ISSUE_TEMPLATE/work-item.yml` and `config.yml` are in place; the dependabot server blocks are dropped
   when the server is the repo root.
 
 ## Verification
@@ -120,7 +120,7 @@ other package manager in the server directory. `claude plugin validate` validate
 Printed after the commit, in the order the pieces depend on each other:
 
 1. Create the GitHub repository, add it as `origin`, push `<default-branch>`.
-2. Register the app in the Dev Dashboard (distribution is one-way: `admin-api`'s `distribution-is-one-way.md`),
+2. Register the app in the Dev Dashboard (distribution is one-way: custom vs public is locked at creation),
    then `shopify app config link` for the production and the dev registration, and align
    `shopifyCli.configs`, `paths.appTomls` and `apiVersion.pins` with the tomls it wrote.
 3. Create the hosting app and note its release command (migrations run there, never on boot).
@@ -131,10 +131,9 @@ Printed after the commit, in the order the pieces depend on each other:
 6. Pin gitleaks in `secret-scan.yml` (version and checksum).
 7. Enable branch protection on `<protected-branch>` when the plan allows it; the vendored guard blocks the
    session side regardless.
-8. Open a session and run `/shopify-app-kit:doctor`: no drift, both companions installed.
+8. Open a session: the preflight line reports no failure, and both companions are installed.
 9. Sync the labels (`node <plugin>/scripts/sync-labels.mjs --repo <owner>/<repo>`), pin the maintainer's queue
-   issue, and set `kit.portfolioId` (an opaque id, never the business name) in the manifest. Create no scheduled task:
-   the routine prompts are deprecated in 0.23.15. All by hand: the skill touches no other repository.
+   issue, and set `kit.portfolioId` (an opaque id, never the business name) in the manifest. Create no scheduled task. All by hand: the skill touches no other repository.
 
 ## Why the skill never touches an account
 

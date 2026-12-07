@@ -40,8 +40,7 @@ tripwire. Depth is in `references/`; the steps are the contract.
    first, marked `billed` with its budget, returning `choice` + `confidence` for the agent to act on or escalate
    (`references/operator-mcp-tool.md`).
 
-7. **Tripwire and review.** Add the label-parity tripwire (`skills/tripwire`) and run it; the
-   `classifier-reviewer` agent checks every call against this section. Report the label sets touched, the budget
+7. **Tripwire and review.** Add the label-parity tripwire (`skills/tripwire`) and run it. Report the label sets touched, the budget
    and the thresholds.
 
 ## References
