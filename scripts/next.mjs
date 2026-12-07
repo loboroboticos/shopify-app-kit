@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.19
+// shopify-app-kit v0.23.20
 // next.mjs: what a dispatcher session can start, what waits on the maintainer, and a release range's rework. Reads
 // GitHub through REST only (`gh api`), writes nothing. Zero dependencies; node 20+. Vendored by /shopify-app-kit:sync
 // to .github/kit/next.mjs, beside pr-check.mjs and preflight.mjs, whose issue-section, lane and approval parsing it imports.
@@ -11,9 +11,9 @@
 // `preflight.mjs --can <work type>` exits 0. The
 // work type is the issue's `code only`, `agent:*` or `human:*` label, else its Required capabilities field; any other
 // value is a reason and never a preflight argument.
-// --owner: `human:*` issues (label or Required capabilities field), lane:ui issues with no "Owner has seen it" link, and open lane:guarded or release PRs with
-// no `ok <head sha>` comment pr-check would count (it is pr-check's own predicate); a PR whose issue or comments cannot be
-// read, or whose body has other than one closing link, is listed with that reason. It needs a readable manifest.
+// --owner: `human:*` issues (label or Required capabilities field), lane:ui issues with no "Owner has seen it" link, and every
+// open PR out of draft, which waits for the maintainer's merge, named by its lane; a PR whose issue cannot be read, or
+// whose body has other than one to five closing links, is listed with that reason. It needs a readable manifest.
 // rework: for the PRs merged in the range, review rounds (changes-requested reviews plus kit-review markers that are
 // not a pass), reverts, fix-the-fix PRs (a fix or follow-up title naming another PR of the range), issues reopened
 // inside the range's commit dates,
@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const beside = (name) => [path.join(here, name), path.join(here, '..', 'hooks', name)].find((f) => fs.existsSync(f));
-const { section, issueLane, issueLinks, links, maxLane, seenLink, okAt, kind, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
+const { section, issueLane, issueLinks, links, maxLane, seenLink, kind, MARKER } = await import(pathToFileURL(beside('pr-check.mjs')).href);
 
 const names = (x) => (x?.labels ?? []).map((l) => (typeof l === 'string' ? l : l?.name));
 const words = (s) => String(s ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\s+/).filter(Boolean).length;
@@ -70,8 +70,8 @@ export function reason(issue, { repo, issues, pulls }, can) {
   return code === 0 ? null : code === null ? 'preflight.mjs is not beside next.mjs' : `preflight --can "${type}" exits ${code}`;
 }
 
-// What waits on the maintainer: [{ kind, number, why }]. comments: { <pr number>: conversation comments }.
-export function owner(data, repo, review, comments) {
+// What waits on the maintainer: [{ kind, number, why }].
+export function owner(data, repo) {
   const out = [];
   for (const i of data.issues) {
     const h = human(i);
@@ -80,9 +80,7 @@ export function owner(data, repo, review, comments) {
   }
   for (const { pull, lane, problem } of data.pulls) {
     if (!pull.draft && problem) out.push({ kind: 'PR', number: pull.number, why: problem });
-    else if (!pull.draft && ['guarded', 'release'].includes(lane) && !(comments[pull.number] ?? []).some((c) => okAt(review, pull.head.sha, c))) {
-      out.push({ kind: 'PR', number: pull.number, why: `${lane} PR awaiting \`ok ${pull.head.sha.slice(0, 12)}\`` });
-    }
+    else if (!pull.draft) out.push({ kind: 'PR', number: pull.number, why: `${lane ?? 'no-lane'} PR waiting for the maintainer's merge` });
   }
   return out;
 }
@@ -168,19 +166,13 @@ async function main(argv) {
   const pulls = pages('/pulls?state=open').map((pull) => ({ pull, lane: null, ...softly(() => ({ files: pages(`/pulls/${pull.number}/files`).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)) }), (e) => ({ files: null, error: e.message })) }));
   const data = { repo: o.repo, issues, pulls };
   if (o.owner) {
-    const comments = {};
     for (const p of pulls) {
-      try {
-        if (kind(manifest, p.pull, []) === 'release') p.lane = 'release'; // pr-check's rule: any branch into promotion.to
-        else {
-          const linked = links(p.pull.body, o.repo); let at; // pr-check's reading: one link, or a batch of up to five, the highest lane
-          if (!linked.length || linked.length > 5) { p.problem = `${linked.length} closing links in the body; pr-check needs one to five, so its lane is unknown`; continue; }
-          try { p.lane = maxLane(linked.map((k) => issueLane(issues.find((i) => i.number === k) ?? call(`/issues/${(at = k)}`)))); } catch (e) { p.problem = `its issue #${at} cannot be read (${e.message})`; continue; }
-        }
-        if (['guarded', 'release'].includes(p.lane)) comments[p.pull.number] = pages(`/issues/${p.pull.number}/comments`);
-      } catch (e) { p.problem = `its comments cannot be read (${e.message})`; }
+      if (kind(manifest, p.pull, []) === 'release') { p.lane = 'release'; continue; } // pr-check's rule: any branch into promotion.to
+      const linked = links(p.pull.body, o.repo); let at; // pr-check's reading: one link, or a batch of up to five, the highest lane
+      if (!linked.length || linked.length > 5) { p.problem = `${linked.length} closing links in the body; pr-check needs one to five, so its lane is unknown`; continue; }
+      try { p.lane = maxLane(linked.map((k) => issueLane(issues.find((i) => i.number === k) ?? call(`/issues/${(at = k)}`)))); } catch (e) { p.problem = `its issue #${at} cannot be read (${e.message})`; }
     }
-    const waits = owner(data, o.repo, manifest.review ?? {}, comments);
+    const waits = owner(data, o.repo);
     out(waits.length ? waits.map((x) => `${x.kind} ${url(x.number, x.kind === 'PR' ? 'pull' : 'issues')}: ${x.why}`) : 'nothing waits on the maintainer');
     return 0;
   }

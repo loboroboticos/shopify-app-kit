@@ -213,7 +213,7 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "approvers": {
-          "description": "GitHub logins whose typed comments count as the maintainer's.",
+          "description": "GitHub logins whose `yes` comment on a lane:ui issue or pull request counts as the maintainer's, for pr-check's ui rule only.",
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
         },
