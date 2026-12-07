@@ -110,7 +110,7 @@ does not clear it.
    session) and read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`, again until it
    is there and not pending.
 3. If pr-check passes (guarded: its review and cold pass at this head), the maintainer's merge is the button to
-   press: leave it ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
+   press: leave it ready. If it fails, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
    and act on the reason.
 4. The button is exact: the repository's merge button, named by the label the maintainer presses there, on <link>.
 5. Step 11's test commands are the `run:` steps of the workflows under `.github/workflows/` that run on pull

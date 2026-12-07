@@ -11,8 +11,8 @@
 // `preflight.mjs --can <work type>` exits 0. The
 // work type is the issue's `code only`, `agent:*` or `human:*` label, else its Required capabilities field; any other
 // value is a reason and never a preflight argument.
-// --owner: `human:*` issues (label or Required capabilities field), lane:ui issues with no "Owner has seen it" link, and open
-// lane:guarded or release PRs out of draft, which wait for the maintainer's merge; a PR whose issue cannot be read, or
+// --owner: `human:*` issues (label or Required capabilities field), lane:ui issues with no "Owner has seen it" link, and every
+// open PR out of draft, which waits for the maintainer's merge, named by its lane; a PR whose issue cannot be read, or
 // whose body has other than one to five closing links, is listed with that reason. It needs a readable manifest.
 // rework: for the PRs merged in the range, review rounds (changes-requested reviews plus kit-review markers that are
 // not a pass), reverts, fix-the-fix PRs (a fix or follow-up title naming another PR of the range), issues reopened
@@ -80,7 +80,7 @@ export function owner(data, repo) {
   }
   for (const { pull, lane, problem } of data.pulls) {
     if (!pull.draft && problem) out.push({ kind: 'PR', number: pull.number, why: problem });
-    else if (!pull.draft && ['guarded', 'release'].includes(lane)) out.push({ kind: 'PR', number: pull.number, why: `${lane} PR waiting for the maintainer's merge` });
+    else if (!pull.draft) out.push({ kind: 'PR', number: pull.number, why: `${lane ?? 'no-lane'} PR waiting for the maintainer's merge` });
   }
   return out;
 }

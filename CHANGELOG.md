@@ -3,7 +3,7 @@
 All notable changes to shopify-app-kit. The version is the plugin version in `.claude-plugin/plugin.json`; every
 vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that deprecates something lists it under
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
-hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
+hook, workflow or routine"). Sections up to 0.10.0, and 0.13.0, are compacted; `git log -p CHANGELOG.md` has their full text.
 
 ## 0.23.20
 

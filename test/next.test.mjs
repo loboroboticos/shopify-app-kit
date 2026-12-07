@@ -102,10 +102,10 @@ describe('next: --owner', () => {
   const data = { issues: [issue(1, { labels: [{ name: 'human:account' }] }), ui(2, ''), ui(3, seen), issue(4)], pulls: [
     { pull: pr(16, { draft: true }), problem: 'x' }, { pull: pr(17), problem: 'its issue #9 cannot be read (HTTP 404)' }, { pull: pr(10), lane: 'guarded' }, { pull: pr(11), lane: 'guarded' }, { pull: pr(12, { draft: true }), lane: 'guarded' }, { pull: pr(13), lane: 'standard' }, { pull: pr(14), lane: 'release' }, { pull: pr(15), lane: 'guarded' }] };
   const out = n.owner(data, REPO);
-  test('lists human issues, UI issues without the link, and guarded or release PRs out of draft as waiting for the merge', () => {
-    assert.deepEqual(out.map((x) => `${x.kind} ${x.number}`), ['issue 1', 'issue 2', 'PR 17', 'PR 10', 'PR 11', 'PR 14', 'PR 15']);
-    assert.match(out[0].why, /human:account/); assert.match(out[1].why, /Owner has seen it/); assert.match(out[2].why, /cannot be read/);
-    assert.equal(out[3].why, 'guarded PR waiting for the maintainer\'s merge'); assert.equal(out[5].why, 'release PR waiting for the maintainer\'s merge');
+  test('lists human issues, UI issues without the link, and every PR out of draft as waiting for the merge, by its lane', () => {
+    assert.deepEqual(out.map((x) => `${x.kind} ${x.number}`), ['issue 1', 'issue 2', 'PR 17', 'PR 10', 'PR 11', 'PR 13', 'PR 14', 'PR 15']);
+    assert.equal(out[5].why, 'standard PR waiting for the maintainer\'s merge'); assert.match(out[0].why, /human:account/); assert.match(out[1].why, /Owner has seen it/); assert.match(out[2].why, /cannot be read/);
+    assert.equal(out[3].why, 'guarded PR waiting for the maintainer\'s merge'); assert.equal(out[6].why, 'release PR waiting for the maintainer\'s merge');
     assert.ok(out.every((x) => !/\bok\b/.test(x.why)), 'no PR awaits an ok');
   });
 });
