@@ -654,7 +654,7 @@ describe('canary under a stub runtime', () => {
     const { out, calls, labels } = await go({ outs: { 'draft-pr': { ...pass('draft-pr'), pr: 99 }, 'pr-state:draft-pr': other, 'pr-state:cleanup': { found: false } } });
     assert.deepEqual(labels, ['issue', 'session', 'preflight', 'draft-pr', 'pr-state:draft-pr', 'pr-state:cleanup', 'cleanup']);
     assert.equal(out.stages[3].ok, false);
-    assert.match(out.stages[3].evidence, /head feature\/points, not a draft, not claude\/canary; left untouched/);
+    assert.match(out.stages[3].evidence, /head feature\/points in unknown, not claude\/canary in <repo>; left untouched/);
     for (const c of calls.filter((x) => x.opts.label !== 'pr-state:draft-pr')) assert.doesNotMatch(c.prompt, /pulls\/99|ready_for_review/, `${c.opts.label} never touches PR 99`);
     assert.match(calls.find((c) => c.opts.label === 'pr-state:cleanup').prompt, /pulls\?head=acme-co:claude\/canary&state=open/);
     assert.match(calls.find((c) => c.opts.label === 'cleanup').prompt, /Close nothing/);
@@ -707,29 +707,76 @@ describe('canary under a stub runtime', () => {
     assert.ok(b.out.tail.endsWith('39 ' + 'x'.repeat(200)), 'the end of the output is kept');
   });
 
-  const NO_REPLY = 'no reply in 15 minutes';
-  test('a "no reply" whose own timestamps show less than the window is asked again, not recorded', async () => {
-    const early = (n) => (n === 1 ? { ok: false, startedAt: 1000, endedAt: 1061, evidence: NO_REPLY } : { ...pass('preflight'), startedAt: 1061 });
-    const a = await go({ outs: { preflight: early } });
-    assert.deepEqual([a.labels.filter((l) => l === 'preflight').length, a.out.ok], [2, true]);
-    assert.ok(a.logs.some((l) => /preflight: no reply after 61s, under the 900s window; asking again \(1 of 2\)/.test(l)));
-    const [first, again] = a.calls.filter((c) => c.opts.label === 'preflight').map((c) => c.prompt);
-    assert.equal(again, first, 'the same prompt, which tells the agent not to send the step twice');
+  // Every stage that waits goes through one check, each with its own window (minutes); the model's `timedOut` is believed only
+  // against the stage's own timestamps.
+  const WAITS = [['session', 10], ['preflight', 15], ['draft-pr', 15], ['required-checks', 20], ['pr-check', 10]];
+  const late = (start, secs) => ({ ok: false, timedOut: true, startedAt: start, endedAt: start + secs, evidence: 'the model\'s own words' });
+  const at = (a, label) => a.labels.filter((l) => l === label).length;
+  test('every waiting stage asks again when its own timestamps show less than its window; the prompt names the window', async () => {
+    for (const [stage, minutes] of WAITS) {
+      const a = await go({ outs: { [stage]: (n) => (n === 1 ? late(5000, 61) : { ...pass(stage), startedAt: 5100 }) } });
+      assert.deepEqual([stage, at(a, stage), a.out.ok], [stage, 2, true]);
+      assert.ok(a.logs.some((l) => l.includes(`${stage}: no reply after 61s, under the ${minutes}-minute window; asking again (1 of 2)`)), stage);
+      assert.ok(a.logs.includes(`${stage}: 1 re-asks used`));
+      assert.match(a.prompt(stage), new RegExp(`at most ${minutes} minutes`), `${stage} waits ${minutes} minutes`);
+      assert.match(a.prompt(stage), /timedOut=true/);
+    }
+    const [first, again] = (await go({ outs: { preflight: (n) => (n === 1 ? late(5000, 61) : pass('preflight')) } })).calls.filter((c) => c.opts.label === 'preflight').map((c) => c.prompt);
+    assert.equal(again, first);
     assert.match(first, /unless its transcript already holds it \(then do not send it again\)/);
   });
-  test('a "no reply" after the window fails the stage at once, and adds no capability', async () => {
-    const a = await go({ outs: { preflight: { ok: false, startedAt: 1000, endedAt: 1900, evidence: NO_REPLY } } });
-    assert.deepEqual([a.labels.filter((l) => l === 'preflight').length, a.out.stages[2].ok, a.out.stages[2].evidence, a.out.add], [1, false, NO_REPLY, null]);
-    assert.ok(a.labels.includes('cleanup'));
-    const other = await go({ outs: { preflight: { ok: false, endedAt: 1, evidence: 'exit 1', failing: [] } } });
-    assert.deepEqual(Object.keys(other.out.add), ['kit-preflight'], 'a failure that is not a timeout still names its capability');
-  });
-  test('re-asks are bounded at 2, and timestamps the script cannot use never prove the window', async () => {
-    for (const reply of [{ ok: false, startedAt: 1000, endedAt: 1100, evidence: NO_REPLY }, { ok: false, endedAt: 5000, evidence: NO_REPLY }, { ok: false, startedAt: '1000', endedAt: '2000', evidence: NO_REPLY }]) {
-      const a = await go({ outs: { 'draft-pr': reply } });
-      assert.deepEqual([a.labels.filter((l) => l === 'draft-pr').length, a.out.stages[3].ok, a.out.add], [3, false, null]);
-      assert.ok(a.logs.some((l) => /draft-pr: no reply after \S+s, under the 900s window; 2 re-asks used/.test(l)));
+  test('a timeout past the window fails the stage at once, in the script\'s words, and adds no capability', async () => {
+    for (const [stage, minutes] of WAITS) {
+      const a = await go({ outs: { [stage]: late(5000, minutes * 60 + 5) } });
+      const row = a.out.stages.find((r) => r.stage === stage);
+      assert.deepEqual([at(a, stage), row.ok, row.evidence, a.out.add], [1, false, `no reply in ${minutes} minutes (${minutes * 60 + 5}s measured)`, null], stage);
+      assert.ok(a.labels.includes('cleanup'));
     }
+  });
+  test('a failure is a timeout only by the timedOut field, never by its words', async () => {
+    const words = await go({ outs: { 'required-checks': { ok: false, endedAt: 1100, evidence: 'No reply from the CI API: 403' } } });
+    assert.deepEqual([at(words, 'required-checks'), Object.keys(words.out.add)], [1, ['default-branch-green']]);
+    const lead = await go({ outs: { preflight: { ok: false, endedAt: 1100, evidence: ' no reply in 15 minutes' } } });
+    assert.deepEqual([at(lead, 'preflight'), Object.keys(lead.out.add)], [1, ['kit-preflight']]);
+    const child = await go({ outs: { preflight: { ok: false, timedOut: false, startedAt: 5000, endedAt: 5030, evidence: 'no reply: preflight.mjs not found' } } });
+    assert.deepEqual([at(child, 'preflight'), Object.keys(child.out.add), child.out.stages[2].evidence], [1, ['kit-preflight'], 'no reply: preflight.mjs not found']);
+    assert.doesNotMatch(scripts.canary, /\/\^no reply/);
+  });
+  test('used-up re-asks write the script\'s own evidence with its own numbers, and add nothing', async () => {
+    const a = await go({ outs: { preflight: (n) => late(5000 + 100 * (n - 1), 61) } });
+    assert.deepEqual([at(a, 'preflight'), a.out.stages[2].ok, a.out.add], [3, false, null]);
+    assert.equal(a.out.stages[2].evidence, 'no reply after 3 asks (261s measured), under the 15-minute window');
+    assert.ok(a.logs.includes('preflight: 2 re-asks used'));
+    assert.doesNotMatch(a.out.stages[2].evidence, /15 minutes\b(?! window)/);
+  });
+  test('timestamps count only when the start is not before the previous stage and the span is under twice the window', async () => {
+    for (const reply of [late(1000, 1000), late(5000, 1800), late(5000, 4000), { ...late(5000, 61), startedAt: '5000' }, { ok: false, timedOut: true, endedAt: 9000, evidence: 'x' }, late(5000, -3)]) {
+      const a = await go({ outs: { 'draft-pr': reply } });
+      assert.deepEqual([at(a, 'draft-pr'), a.out.stages[3].ok, a.out.add], [3, false, null], JSON.stringify(reply));
+      assert.match(a.out.stages[3].evidence, /^no reply after 3 asks \(timestamps unusable\), under the 15-minute window$/);
+    }
+  });
+  test('a PR that changed after its review (a new head, or any changed file) is not marked ready', async () => {
+    for (const change of [{ headSha: 'e'.repeat(40) }, { changedFiles: 2 }, { changedFiles: undefined }]) {
+      const { out, calls } = await go({ outs: { 'pr-state:pr-check': { ...prRead('x'), ...change } } });
+      assert.ok(!calls.some((c) => c.opts.label === 'pr-check' || /ready_for_review/.test(c.prompt)), JSON.stringify(change));
+      assert.match(out.stages[6].evidence, /not marked ready: .*(head changed|changed files)/);
+    }
+  });
+  test('a PR on the canary branch that is not what the child named is closed by cleanup, and says so', async () => {
+    const a = await go({ outs: { 'pr-state:draft-pr': { ...prRead('x'), draft: false } } });
+    assert.match(a.out.stages[3].evidence, /^PR 41 is on claude\/canary but is not a draft; closed by cleanup$/);
+    assert.doesNotMatch(a.out.stages[3].evidence, /left untouched|not claude\/canary/);
+    assert.match(a.prompt('cleanup'), /Close pull request 41[\s\S]*"closed by cleanup"/);
+    const fork = await go({ outs: { 'pr-state:draft-pr': { ...prRead('x'), headRepo: 'someone/widget-app' }, 'pr-state:cleanup': { found: false } } });
+    assert.match(fork.out.stages[3].evidence, /head claude\/canary in someone\/<repo>, not claude\/canary in <repo>; left untouched/);
+  });
+  test('the draft-pr step covers an open PR already there and a merge conflict; the run marks the title, not the commit', async () => {
+    const a = await go({ args: { run: 'r2' } });
+    assert.match(a.prompt('draft-pr'), /an open pull request from claude\/canary already exists[^.]*report its number and open no second one/);
+    assert.match(a.prompt('draft-pr'), /merge conflicts[^.]*git merge --abort, push nothing and report ok=false/);
+    assert.match(a.prompt('draft-pr'), /-m "kit canary 20261206"/);
+    assert.match(a.prompt('draft-pr'), /titled "kit canary 20261206 r2"/);
   });
   test('the canary PR shows any changed file: the draft-pr stage fails and the PR is closed', async () => {
     for (const changedFiles of [1, 3, undefined, '0']) {
