@@ -401,4 +401,9 @@ describe('preflight command probes run one at a time and keep a failed probe\'s 
     assert.ok(path.basename(file).startsWith('n'.repeat(64) + '.') && !path.basename(file).startsWith('n'.repeat(65)));
     assert.equal(fs.readFileSync(file, 'utf8'), 'x\n');
   });
+  test('when the output cannot be kept, the evidence says so', () => {
+    const missing = path.join(tmp, 'no-such-dir');
+    const ev = one({ probe: 'command', run: 'echo x; exit 1' }, ['--full'], { env: { TMPDIR: missing } }).evidence;
+    assert.equal(ev, 'exit 1: x (output not kept)');
+  });
 });

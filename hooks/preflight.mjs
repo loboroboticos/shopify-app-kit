@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.21
+// shopify-app-kit v0.23.22
 // preflight.mjs: probes what this surface (a session or CI) can actually run, from the manifest's `preflight` section,
 // before a task finds a blocker halfway. Vendored by /shopify-app-kit:sync to .github/kit/preflight.mjs; registered
 // as a SessionStart hook (the consumer's settings, and the plugin's with --parent-only) and run as one CI step.
@@ -160,7 +160,7 @@ const PROBES = {
     const r = await exec('bash', ['-c', `exec 2>&1\n${c.run}`], { cwd, timeout: ms });
     const keep = () => { // a failure's captured output (the tail exec kept): one file per capability in a directory made for this run under the temp directory; --hook writes none
       if (ctx.hook) return '';
-      try { outDir ??= fs.mkdtempSync(path.join(os.tmpdir(), 'kit-preflight-')); const f = path.join(outDir, `${ctx.name.replace(/[^\w.-]/g, '_').slice(0, 64)}.${seq++}.log`); fs.writeFileSync(f, r.stdout); return ` (output: ${f})`; } catch { return ''; }
+      try { outDir ??= fs.mkdtempSync(path.join(os.tmpdir(), 'kit-preflight-')); const f = path.join(outDir, `${ctx.name.replace(/[^\w.-]/g, '_').slice(0, 64)}.${seq++}.log`); fs.writeFileSync(f, r.stdout); return ` (output: ${f})`; } catch { return ' (output not kept)'; }
     };
     if (r.timedOut) return { status: 'fail', evidence: `timed out after ${secs(ms)}: ${lastLine(r.stdout)}${keep()}` };
     if (r.error) return { status: 'fail', evidence: r.error.message };
