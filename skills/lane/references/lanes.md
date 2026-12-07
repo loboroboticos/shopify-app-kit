@@ -42,8 +42,8 @@ Add this paragraph only to a leg that opens the pull request:
   the picture links to the review as `screenshots`.
 - guarded: one leg, which opens the pull request, as trivial. Run round 1 with lane guarded, which adds the
   independent pass (the security reviewer also runs on complex and ui when server files change), and start the cold
-  session on the same head at the same time. Only when the verify passes, with every cold finding fixed, is it ready;
-  then ask the maintainer to comment `ok <12 hex of the head sha>`.
+  session on the same head at the same time. Only when the verify passes, with every cold finding fixed, is it ready
+  for the maintainer's merge.
 
 ## A raised lane, a failed check run
 
@@ -59,8 +59,7 @@ blocker: report it and do not review.
 After a pass, read the diff from the passed head yourself. If it changes only comments or only test files, do not
 restart at round 1 and, on guarded, start no new cold session: run one verify (`round: 2`, `reviewedSha` the passed
 head) at the new head, and post its comment with one line added directly under its marker line saying the push is
-comment-only or test-only (the only edit allowed to the returned comment). On guarded the maintainer's `ok` is still
-asked for at the new head (pr-check compares it with the head). Any other push restarts as SKILL.md says.
+comment-only or test-only (the only edit allowed to the returned comment). Any other push restarts as SKILL.md says.
 
 ## CI that skips drafts
 
@@ -110,11 +109,10 @@ does not clear it.
    Then mark the pull request ready (`gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` in a cloud
    session) and read `gh api repos/{owner}/{repo}/commits/<sha>/status` for `shopify-app-kit/pr-check`, again until it
    is there and not pending.
-3. If pr-check fails only on the maintainer's `ok` (guarded, its review and cold pass at this head), that is the
-   button to press: leave it ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
+3. If pr-check passes (guarded: its review and cold pass at this head), the maintainer's merge is the button to
+   press: leave it ready. On any other failure, return it to draft (`.../pulls/<n>/ccr/convert_to_draft`)
    and act on the reason.
-4. The button is exact: the repository's merge button, named by the label the maintainer presses there, on <link>, or
-   "comment `ok <12 hex>` on <link>", then that button.
+4. The button is exact: the repository's merge button, named by the label the maintainer presses there, on <link>.
 5. Step 11's test commands are the `run:` steps of the workflows under `.github/workflows/` that run on pull
    requests.
 

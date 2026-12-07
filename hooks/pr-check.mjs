@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.19
+// shopify-app-kit v0.23.20
 // pr-check.mjs: the required check. Vendored by /shopify-app-kit:sync to .github/kit/pr-check.mjs and run by
 // .github/workflows/kit-pr-check.yml from the default branch; it reads the PR, its linked issue, labels, commits and
 // conversation comments over REST as data only, never runs PR code, and posts the commit status
@@ -13,11 +13,11 @@
 //   `Not run:`, `Roll back:` and `Cannot be undone:`, no live-run-owed PR in the range, a range small enough to read.
 //   Any PR: no `hold` label on it or its issue; a lane other than trivial needs the latest MARKER comment at the head
 //   to say verdict=pass; lane:ui needs the maintainer's yes: the comment the issue's "Owner has seen it" field links,
-//   on that issue or this PR, whose first word is `yes`; lane:guarded and release need his comment whose first line
-//   is `ok <12 or more hex of the head sha>`. Signals come from conversation comments only, never reviews; the yes and
-//   the ok count only from a review.approvers login, with performed_via_github_app null, never edited, and no Claude
-//   Code footer. Dependabot skips the text, issue and lane rules when it authored the PR and every commit, each one
-//   verified by GitHub. A PR into any other base gets no status. Any API error posts a failure with the reason.
+//   on that issue or this PR, whose first word is `yes`, from a review.approvers login, with performed_via_github_app
+//   null, never edited, and no Claude Code footer; signals come from conversation comments only, never reviews. The
+//   maintainer's merge is the approval, so a passing status waits for it; this check never merges. Dependabot skips
+//   the text, issue and lane rules when it authored the PR and every commit, each one verified by GitHub. A PR into
+//   any other base gets no status. Any API error posts a failure with the reason.
 // Limits: require the status with GitHub Actions as its source. Any session can write the pass marker, and a PR that
 // adds or edits a workflow could post this status from Actions, so the check binds mistakes and sessions that follow
 // instructions, not a hostile one.
@@ -86,11 +86,9 @@ export const issueLane = (issue) => {
   return LANES.includes(f) ? f : null;
 };
 
-// A comment that counts as the maintainer's (a review.approvers login, not via an app, unedited, no Claude Code footer),
-// and one whose first line is `ok <12 or more hex of head>`.
+// A comment that counts as the maintainer's (a review.approvers login, not via an app, unedited, no Claude Code footer).
 export const approves = (review, c) => Boolean(c) && (review?.approvers ?? []).some((a) => String(a).toLowerCase() === String(c.user?.login).toLowerCase())
   && c.performed_via_github_app == null && c.updated_at === c.created_at && !FOOTER.test(c.body ?? '');
-export const okAt = (review, head, c) => approves(review, c) && head.startsWith(/^ok ([0-9a-f]{12,40})$/.exec(firstLine(c.body))?.[1] ?? '-');
 
 // ctx: { manifest, repo 'owner/name', pull (GET pulls/{n}), commits (GET pulls/{n}/commits), files (changed paths;
 // null over CAP), issues (GET issues/{n} for each of links(), in order; issue alone stands for one), comments (the
@@ -98,7 +96,7 @@ export const okAt = (review, head, c) => approves(review, c) && head.startsWith(
 // owed (live-run-owed PRs merged in a release range), rangeTotal (commits in a release range) }. Returns { state, lane, errors }.
 export function check({ manifest, repo, pull, commits = [], files = [], issue = null, issues = [issue], comments = [], seen = null, owed = [], rangeTotal = 0 }) {
   const errors = []; const fail = (rule, fix) => errors.push(`${rule}; ${fix}`);
-  const head = String(pull.head?.sha ?? ''); const short = head.slice(0, 7); const ok = `\`ok ${head.slice(0, 12)}\``;
+  const head = String(pull.head?.sha ?? ''); const short = head.slice(0, 7);
   const review = manifest?.review ?? {}; const k = kind(manifest, pull, commits); const release = k === 'release'; const bot = k === 'bot';
   if (!k) return { state: 'success', lane: null, errors, skip: 'not a PR into branches.default or a promotion' };
   const body = pull.body;
@@ -157,9 +155,6 @@ export function check({ manifest, repo, pull, commits = [], files = [], issue = 
   const on = (c) => [ui?.number, pull.number].some((n) => String(c.issue_url).toLowerCase().endsWith(`/repos/${repo}/issues/${n}`.toLowerCase()));
   if (lane === 'ui' && !(ui && seenLink(ui, repo) && counts(seen) && on(seen) && /^yes(?:[\s.,!;:]|$)/i.test(firstLine(seen.body)))) {
     fail('lane:ui has no yes from the maintainer', `${who} comments on ${ui ? `issue #${ui.number}` : 'the one UI issue'} or this PR, after seeing the screens and copy, a new, unedited comment whose first line is \`yes\`, and the issue's "Owner has seen it" field links that comment; a comment on this PR or a push re-runs the check`);
-  }
-  if (['guarded', 'release'].includes(lane) && !comments.some((c) => okAt(review, head, c))) {
-    fail(`${lane === 'release' ? 'the release' : 'lane:guarded'} has no ${ok}`, `${who} comments a new, unedited comment whose first line is ${ok}; a push needs a new one`);
   }
   return { state: errors.length ? 'failure' : 'success', lane, errors };
 }

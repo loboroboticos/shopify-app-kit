@@ -10,7 +10,7 @@ import { kitRoot } from './lib/fs.mjs';
 import { run } from './lib/kit.mjs';
 import * as p from '../hooks/pr-check.mjs';
 
-const HEAD = 'abcdef1'.padEnd(40, '0'); const OLD = '1234567'.padEnd(40, '0'); const OK = `ok ${HEAD.slice(0, 12)}`;
+const HEAD = 'abcdef1'.padEnd(40, '0'); const OLD = '1234567'.padEnd(40, '0'); const OK = `ok ${HEAD.slice(0, 12)}`; // an ok comment, which no rule reads
 const REPO = 'acme/widgets'; const T = '2026-01-01T00:00:00Z';
 const manifest = (review = {}) => ({ branches: { default: 'main', protected: ['main', 'prod'], promotion: { from: 'main', to: 'prod' } },
   review: { approvers: ['maint'], guarded: ['app/billing/**'], ui: ['app/routes/app.*'], ...review } });
@@ -76,32 +76,26 @@ describe('pr-check: work PR text', () => {
 
 describe('pr-check: release PR', () => {
   const rel = `Verdict: go at ${HEAD.slice(0, 7)}: the range passed release-readiness.\n\nNot run: nothing owed.\n\nRoll back: revert the merge on prod.\n\nCannot be undone: nothing.\n\n## Range\n\n- https://github.com/acme/widgets/pull/7`;
-  const okHead = [by('maint', OK)];
-  const release = (o = {}, comments = okHead, extra = {}) => check({ pull: pull({ base: { ref: 'prod', sha: OLD }, head: { ref: 'main', sha: HEAD }, title: 'Release', body: rel, ...o }), issue: null, comments, rangeTotal: 3, ...extra });
+  const release = (o = {}, comments = [], extra = {}) => check({ pull: pull({ base: { ref: 'prod', sha: OLD }, head: { ref: 'main', sha: HEAD }, title: 'Release', body: rel, ...o }), issue: null, comments, rangeTotal: 3, ...extra });
   test('passes a release that keeps every rule, with no issue or review marker', () => passes(release()));
   test('over 500 words', () => fails(release({ body: `${rel}\n${'w '.repeat(500)}` }), /is \d+ words/, /cut it to 500/));
   test('no opening verdict', () => fails(release({ body: `Intro.\n${rel}` }), /does not open with its verdict/, /first line `Verdict:/));
   for (const k of ['Not run:', 'Roll back:', 'Cannot be undone:']) {
     test(`no \`${k}\` line`, () => fails(release({ body: rel.replace(new RegExp(`^${k}.*$`, 'm'), '') }), new RegExp(`no \`${k}\` line`), /release PR template/));
   }
-  test('a live-run-owed PR in the range', () => fails(release({}, okHead, { owed: [9] }), /#9 in the range is labelled live-run-owed/, /run it against the real store/));
+  test('a live-run-owed PR in the range', () => fails(release({}, [], { owed: [9] }), /#9 in the range is labelled live-run-owed/, /run it against the real store/));
   test('a range larger than the script read is too large to verify', () => {
-    fails(release({}, okHead, { rangeTotal: 251 }), /too large to verify \(251 commits; the check reads 250\)/, /smaller steps/);
-    passes(release({}, okHead, { rangeTotal: 250 }));
+    fails(release({}, [], { rangeTotal: 251 }), /too large to verify \(251 commits; the check reads 250\)/, /smaller steps/);
+    passes(release({}, [], { rangeTotal: 250 }));
   });
   test('the verdict names another commit, or none', () => {
     fails(release({ body: rel.replace(HEAD.slice(0, 7), OLD.slice(0, 7)) }), /verdict names 1234567, not the head abcdef1/, /name it in the Verdict line/);
     fails(release({ body: rel.replace(` at ${HEAD.slice(0, 7)}`, '') }), /verdict names no commit/, /name it in the Verdict line/);
   });
-  test('no ok for the head', () => {
-    fails(release({}, []), /the release has no `ok abcdef100000`/, /first line is `ok abcdef100000`/);
-    fails(release({}, [by('maint', `ok ${OLD.slice(0, 12)}`)]), /no `ok abcdef100000`/, /a push needs a new one/);
-  });
   test('a PR into the promotion target from another branch takes the release rules', () => {
     const res = check({ pull: pull({ base: { ref: 'prod', sha: OLD } }) });
-    assert.equal(res.lane, 'release'); assert.ok(res.errors.some((e) => /the release has no `ok abcdef100000`/.test(e)), res.errors.join(' | '));
+    assert.equal(res.lane, 'release'); assert.ok(res.errors.some((e) => /does not open with its verdict/.test(e)), res.errors.join(' | '));
     passes(release({ head: { ref: 'claude/12-widgets', sha: HEAD } }));
-    fails(release({ head: { ref: 'claude/12-widgets', sha: HEAD } }, []), /the release has no `ok abcdef100000`/, /a push needs a new one/);
   });
   test('a promotion.to that is branches.default makes no PR a release', () => {
     const same = { ...manifest(), branches: { default: 'main', promotion: { from: 'dev', to: 'main' } } };
@@ -223,12 +217,11 @@ describe('pr-check: long bodies', () => {
     assert.ok(Date.now() - t < 400, `${Date.now() - t} ms`); assert.match(r.errors.join(), /body is \d+ words/);
     passes(check({ pull: pull({ body: `${workBody}\n<!-- a -->\n<!-- b\n-->` }) }));
   });
-  test('the link and ok patterns are linear on 60,000-character inputs', () => {
+  test('the link patterns are linear on 60,000-character inputs', () => {
     const N = 60000; const url = `https://www.github.com/${REPO}/issues/`;
     const bodies = ['Closes '.repeat(N / 7), `Closes${' '.repeat(N)}x`, `Fixes #${'1'.repeat(N)}x`, `Fixes acme/widgets#${'1'.repeat(N)}x`, `Closes ${url}`.repeat(N / 45),
       `Closes http://${'www.'.repeat(N / 4)}`, `${'acme/widgets#'.repeat(N / 13)}`, `Part of${' \t'.repeat(N / 2)}#1`];
     for (const b of bodies) { const t = Date.now(); p.issueLinks(b, REPO); assert.ok(Date.now() - t < 100, `${b.slice(0, 20)}: ${Date.now() - t} ms`); }
-    for (const b of [`ok ${'a'.repeat(N)}`, `ok ${'0'.repeat(N)}x`]) { const t = Date.now(); p.okAt({ approvers: ['maint'] }, HEAD, by('maint', b)); assert.ok(Date.now() - t < 100); }
   });
 });
 
@@ -245,7 +238,7 @@ describe('pr-check: the review marker', () => {
   });
 });
 
-describe('pr-check: the maintainer\'s yes and ok', () => {
+describe('pr-check: the maintainer\'s yes', () => {
   const link = (id) => `### Acceptance criteria\n\n1. x\n\n### Owner has seen it\n\n- [X] agreed: https://github.com/${REPO}/issues/12#issuecomment-${id}`;
   const on = (n, r = REPO) => ({ issue_url: `https://api.github.com/repos/${r}/issues/${n}` });
   const seenBy = (login, body, o = {}) => by(login, body, { ...on(12), ...o });
@@ -272,33 +265,48 @@ describe('pr-check: the maintainer\'s yes and ok', () => {
       fails(ui(seenBy('maint', b)), /lane:ui has no yes/, /whose first line is `yes`/);
     }
   });
-  const g = (comments, head = HEAD) => check({ pull: pull({ head: { ref: 'claude/12-widgets', sha: head } }), files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker('pass', head), ...comments] });
-  test('lane:guarded needs a first-line `ok <12+ hex of head>` from an approver, unedited, by hand', () => {
-    const no = /no `ok abcdef100000`/;
-    fails(g([]), /lane:guarded has no `ok abcdef100000`/, /first line is `ok abcdef100000`/);
-    fails(g([by('maint', `ok ${OLD.slice(0, 12)}`)]), no, /a push needs a new one/);
-    fails(g([by('maint', 'ok abcdef10000')]), no, /first line/);
-    fails(g([by('maint', `ok ${HEAD.slice(0, 12)}9`)]), no, /first line/);
-    fails(g([by('maint', `Read it.\n${OK}`)]), no, /first line/);
-    fails(g([by('maint', fence(OK))]), no, /first line/);
-    fails(g([by('maint', OK, { updated_at: '2026-01-02T00:00:00Z' })]), no, /unedited/);
-    fails(g([by('maint', OK, { performed_via_github_app: { slug: 'claude' } })]), no, /first line/);
-    fails(g([by('maint', `${OK}\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_`)]), no, /first line/);
-    fails(g([by('dev', OK)]), no, /review.approvers/);
-    passes(g([by('maint', OK)]));
-    passes(g([by('maint', `${OK}\nRead the billing path.`)]));
-  });
-  test('an `ok` needs 12 to 40 hex of the head: a 7-hex `ok` no longer fits a second commit made to share them', () => {
-    const twin = 'abcdef1'.padEnd(40, 'f');
-    for (const head of [HEAD, twin]) fails(g([by('maint', 'ok abcdef1')], head), new RegExp(`no \`ok ${head.slice(0, 12)}\``), new RegExp(`first line is \`ok ${head.slice(0, 12)}\``));
-    fails(g([by('maint', OK)], twin), /no `ok abcdef1fffff`/, /a push needs a new one/);
-    for (const n of [12, 20, 40]) passes(g([by('maint', `ok ${HEAD.slice(0, n)}`)]));
-    passes(g([by('maint', `ok ${twin.slice(0, 12)}`)], twin));
-  });
   test('a review body or an approval is never read: check takes conversation comments only', () => {
-    const g = check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments: [marker()], reviews: [by('maint', OK, { state: 'APPROVED' })] });
-    fails(g, /no `ok abcdef100000`/, /comments/);
+    const u = check({ files: ['app/routes/app.stock.tsx'], issue: lane('ui', { body: link(55) }), comments: [marker()], reviews: [by('maint', 'yes', { state: 'APPROVED', ...on(12) })] });
+    fails(u, /lane:ui has no yes/, /comments/);
     assert.doesNotMatch(fs.readFileSync(path.join(kitRoot, 'hooks', 'pr-check.mjs'), 'utf8'), /\/reviews/, 'the script never fetches reviews');
+  });
+});
+
+describe('pr-check: the maintainer\'s merge is the approval', () => {
+  const rel = `Verdict: go at ${HEAD.slice(0, 7)}: the range passed release-readiness.\n\nNot run: nothing owed.\n\nRoll back: revert the merge on prod.\n\nCannot be undone: nothing.`;
+  const release = (o = {}, extra = {}) => check({ pull: pull({ base: { ref: 'prod', sha: OLD }, head: { ref: 'main', sha: HEAD }, title: 'Release', body: rel, ...o }), issue: null, rangeTotal: 3, ...extra });
+  const guarded = (comments) => check({ files: ['app/billing/plan.ts'], issue: lane('guarded'), comments });
+  const noOk = (res) => res.errors.forEach((e) => assert.doesNotMatch(e, /\bok\b/, e));
+  test('lane:guarded with a pass marker at the head and no ok passes', () => passes(guarded([marker()])));
+  test('lane:guarded with no pass marker at the head fails for the marker alone', () => {
+    for (const c of [[], [marker('pass', OLD)], [marker('fix')]]) { const r = guarded(c); fails(r, /lane:guarded has no kit-review marker with verdict=pass at abcdef1/, /review workflow/); noOk(r); }
+  });
+  test('a release with its Verdict, Not run, Roll back and Cannot be undone lines and no ok passes', () => passes(release()));
+  test('a release missing one of those lines, or with a live-run-owed PR in its range, fails for that reason alone', () => {
+    for (const k of ['Verdict:', 'Not run:', 'Roll back:', 'Cannot be undone:']) {
+      const r = release({ body: rel.replace(new RegExp(`^${k}.*$`, 'm'), 'Intro.') }); assert.equal(r.errors.length, 1, r.errors.join(' | ')); noOk(r);
+    }
+    const r = release({}, { owed: [9] }); fails(r, /#9 in the range is labelled live-run-owed/, /real store/); noOk(r);
+  });
+  test('lane:ui without the maintainer\'s yes fails as before', () => {
+    const r = check({ files: ['app/routes/app.stock.tsx'], issue: lane('ui'), comments: [marker()] }); fails(r, /lane:ui has no yes from the maintainer/, /`yes`/); noOk(r);
+  });
+  test('an ok comment is ignored: every PR gets the same result with it as without it', () => {
+    const oks = [by('maint', OK), by('maint', `ok ${HEAD}`), by('maint', `ok ${OLD.slice(0, 12)}`), by('dev', OK)];
+    const cases = [(c) => guarded([marker(), ...c]), (c) => guarded(c), (c) => release({}, { comments: c }), (c) => release({ body: 'x' }, { comments: c }),
+      (c) => check({ issue: lane('standard'), comments: [marker(), ...c] }), (c) => check({ comments: c }),
+      (c) => check({ files: ['app/routes/app.stock.tsx'], issue: lane('ui'), comments: [marker(), ...c] })];
+    for (const f of cases) for (const o of oks) assert.deepEqual(f([o]), f([]));
+    assert.equal(p.okAt, undefined, 'no ok predicate is exported');
+  });
+  test('the floors, batches, the always-guarded set and the Dependabot path are as before', () => {
+    fails(check({ files: ['app/billing/plan.ts'], issue: lane('standard'), comments: [marker()] }), /below the lane:guarded floor/, /relabel the issue lane:guarded/);
+    fails(check({ files: ['app/routes/app.stock.tsx'], issue: lane('standard'), comments: [marker()] }), /below the lane:ui floor/, /relabel the issue lane:ui/);
+    fails(check({ files: ['.github/kit/pr-check.mjs'], issue: lane('complex'), comments: [marker()] }), /always-guarded/, /lane:guarded/);
+    passes(check({ files: ['.github/kit/pr-check.mjs'], issue: lane('guarded'), comments: [marker()] }));
+    const two = { pull: pull({ body: `${workBody}\nCloses #13` }), issues: [issue(), issue({ number: 13 })] }; passes(check(two));
+    fails(check({ ...two, files: ['app/billing/plan.ts'] }), /batch changes files at the lane:guarded floor/, /own PR/);
+    passes(check({ pull: pull({ user: { login: 'dependabot[bot]' }, title: 'x'.repeat(90), body: '' }), commits: [{ author: { login: 'dependabot[bot]' }, commit: { verification: { verified: true } } }], issue: null }));
   });
 });
 
@@ -336,11 +344,15 @@ describe('pr-check CLI', () => {
 
   test('dry run on a recorded payload: reads the recorded API, prints and would POST the status on the head', () => {
     const r = cli(path.join(fixtures, 'issue-comment-event.json'), path.join(fixtures, 'recorded-api.json'));
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stdout, /::error::lane:guarded has no `ok abcdef100000`; /);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /::error::/);
     const s = posted(r.stdout);
-    assert.deepEqual([s.path, s.state, s.context], [`/statuses/${HEAD}`, 'failure', p.CONTEXT]);
-    assert.match(s.description, /^1 to fix: lane:guarded has no `ok abcdef100000`/);
+    assert.deepEqual([s.path, s.state, s.context, s.description], [`/statuses/${HEAD}`, 'success', p.CONTEXT, 'lane:guarded passes']);
+    const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
+    rec['/issues/7/comments?per_page=100&page=1'] = []; const file = path.join(dir, 'nomarker.json'); fs.writeFileSync(file, JSON.stringify(rec));
+    const f = cli(path.join(fixtures, 'issue-comment-event.json'), file);
+    assert.equal(f.status, 1, f.stdout + f.stderr);
+    assert.match(posted(f.stdout).description, /^1 to fix: lane:guarded has no kit-review marker with verdict=pass at abcdef1/);
   });
 
   test('a batch reads every linked issue; an unreadable one posts a failure', () => {
@@ -374,14 +386,14 @@ describe('pr-check CLI', () => {
     assert.equal(r.status, 0, r.stdout + r.stderr); assert.doesNotMatch(r.stdout, /^POST /m);
   });
 
-  test('a release PR from another branch reads the range and needs the ok', () => {
+  test('a release PR from another branch reads the range and takes the release text rules', () => {
     const rec = JSON.parse(fs.readFileSync(path.join(fixtures, 'recorded-api.json'), 'utf8'));
     rec['/pulls/7'].base.ref = 'prod';
     rec[`/compare/${OLD}...${HEAD}`] = { total_commits: 1, commits: [{ sha: HEAD }] };
     rec['/issues?labels=live-run-owed&state=all&per_page=100&page=1'] = [];
     const file = path.join(dir, 'release.json'); fs.writeFileSync(file, JSON.stringify(rec));
     const r = cli(path.join(fixtures, 'issue-comment-event.json'), file);
-    assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stdout, /::error::the release has no `ok abcdef100000`/);
+    assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stdout, /::error::the release body does not open with its verdict/);
     assert.equal(posted(r.stdout).state, 'failure');
   });
 

@@ -5,6 +5,19 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0 are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.20
+
+The maintainer's merge is the only approval: pr-check no longer asks for a typed `ok <head sha>` on a lane:guarded or
+release PR, `next.mjs --owner` lists such a PR out of draft as waiting for the maintainer's merge, and the lane skill
+asks for no `ok`. Every other rule is unchanged, and `review.approvers` now serves only the ui `yes`. Evidence: a
+consumer's maintainer, who merges every PR by hand, found the `ok` a second approval that added nothing to the merge.
+https://github.com/loboroboticos/shopify-app-kit/issues/231
+
+### Removed
+
+- pr-check's `ok` rule and its `okAt` export. The hook stays, so this is no two-minor removal: no artifact is
+  deleted, and an `ok` comment is now ignored.
+
 ## 0.23.19
 
 `review.uiExcept` (globs, read from the default branch) names files under `review.ui` that do not raise pr-check's ui
@@ -981,34 +994,20 @@ The lessons index is read-side (#24, Phase 1c of #30): a row lives only while so
 Phase 1, second half (#30): the docs are asserted against their sources, the whole tree has a size budget that
 only ratchets down, and the kit has its own CLAUDE.md.
 
-- `test/docs-mirror.test.mjs`: every enumeration the README and the skills carry is checked against the thing it
-  enumerates: the shipped guards (the "What you get" table and the `sync` snippet), the routines (both README
-  lists), the review rosters and the release dimensions (the workflows' tables), the dedupe window and the skeptic
-  cap (`LINE_FUZZ`, `VERIFY_CAP`), the label set, the version-bump directories (CI's list, in README, CLAUDE.md
-  and `kit-dev`), the graphify pin. The copies that could not be asserted are gone: the README's settings snippet
-  (now a pointer to `sync`), the `release` skill's hand-written checklist (the workflow is its one source), the
-  `doctor` skill's guard names (the glob is the rule), and the counted enumerations ("nine personas", "six
-  references"). The README is capped at 400 lines: the `new-app`, `pre-pr-review` and `release-readiness`
-  restatements are shortened to what the README alone says. (#21)
-- `test/budget.json` and `test/budget.test.mjs`: a line ceiling per top-level directory, per root file (README
-  400, CHANGELOG 700, CLAUDE.md 40) and per file class (a SKILL.md 60, a reference 155, an agent 140, a routine
-  115). Lowering a ceiling is free; raising one sets `raisedIn` and needs a `### Budget` line in that version's
-  CHANGELOG section. The test prints the headroom per directory. The 60-line SKILL cap now applies to every skill
-  (`test/skills-parity.test.mjs`): `review` and `sync` are trimmed to fit, and `kit-dev` keeps its procedures in
-  `references/` (`layout`, `add`, `remove`, `personas`, `release`), exempt from the `Sources:` line and the
-  lesson-home rule because they are maintainer procedures, not consumer lessons. (#23)
-- `.claude/rules/kit.md`, the repo's own always-loaded context: the posture (one source per fact, additions name
-  their consumer evidence, removal is a procedure), the private-name rule, the commands and the version-bump rule,
-  in under 40 lines. It is an unscoped rules file rather than a root `CLAUDE.md` because the repo root is the plugin
-  root and `claude plugin validate --strict` rejects a `CLAUDE.md` there (it is not plugin content and must not ship
-  to consumers). The three `claude plugin validate` commands CI runs are now listed, identically, in the README,
-  `kit-dev` and this file, and `test/docs-mirror.test.mjs` holds them to `ci.yml`. (#25)
+- `test/docs-mirror.test.mjs` checks every enumeration the README and the skills carry against what it enumerates
+  (guards, routines, review rosters, release dimensions, labels, version-bump directories, the graphify pin); the
+  copies that could not be asserted are gone, and the README is capped at 400 lines. (#21)
+- `test/budget.json` and `test/budget.test.mjs`: a line ceiling per top-level directory, root file and file class
+  (a SKILL.md 60, a reference 155, an agent 140, a routine 115); a raise needs a `### Budget` line. `kit-dev` keeps
+  its procedures in `references/` (`layout`, `add`, `remove`, `personas`, `release`). (#23)
+- `.claude/rules/kit.md`, the repo's own always-loaded context, is an unscoped rules file rather than a root
+  `CLAUDE.md` because `claude plugin validate --strict` rejects one at the plugin root; the three validate commands
+  are held to `ci.yml`. (#25)
 
 ### Budget
 
 The first ceilings: each directory at its size on this version rounded up about 5%, the file classes at their
-largest member rounded up, README at 400 (it was 439), CLAUDE.md at 40. No consumer need is named because nothing
-was raised; every later raise names one here.
+largest member rounded up, README at 400 (it was 439), CLAUDE.md at 40.
 
 ## 0.12.0
 

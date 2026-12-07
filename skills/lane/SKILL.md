@@ -42,18 +42,18 @@ Merge rules: `.github/kit/pr-check.mjs`; review: `${CLAUDE_PLUGIN_ROOT}/workflow
    ends it. If what it left is a line or two, the same child fixes it and that head gets one new review, all three
    parts; anything larger first needs the issue corrected (a dated Change notes line; add the heading if missing) or
    the maintainer's answer, the same child's next leg. If that review's verify fails too, the maintainer decides.
-8. The marker and the `ok` name one sha: any push after a pass (a typo too) restarts at round 1 on the new head and,
-   on lane guarded, a new cold session and a new `ok`, save a comment-only or test-only one (the reference); return a ready one to draft until the new head passes, and say
-   on it that an `ok` you asked for is void.
+8. The marker names one sha: any push after a pass (a typo too) restarts at round 1 on the new head and, on lane
+   guarded, a new cold session, save a comment-only or test-only one (the reference); return a ready one to draft until
+   the new head passes.
 9. A `Not verified on Shopify:` entry other than `nothing` sets the `live-run-owed` label (the reference says how).
 
 ## Report
 
-10. Ready means only the maintainer's action is left (an `ok`, then a merge): check runs green, off trivial a pass
+10. Ready means only the maintainer's merge is left: check runs green, off trivial a pass
     marker at the head (guarded: cold findings done), and no failure in step 11. Then mark it ready and read pr-check.
-11. When one is about to be ready while another open pull request is ready, about to be, or awaits only an `ok` (read
-    its head now), merge their current heads on a local throwaway branch (never pushed) from the default branch and
-    run the PR workflows' test commands; one that cannot run here is reported as not run. A failure is reported as
+11. When one is about to be ready while another open pull request is ready or about to be (read its head now), merge
+    their current heads on a local throwaway branch (never pushed) from the default branch and run the PR workflows'
+    test commands; one that cannot run here is reported as not run. A failure is reported as
     that combination, none of them as ready.
 12. Per pull request: the full link, what it does in plain words, its size (lines changed, words of docs), what was
     checked and by whom, what was not run (with `live-run-owed`), and the exact button. Archive a child with
