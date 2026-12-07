@@ -693,6 +693,13 @@ describe('canary under a stub runtime', () => {
     assert.deepEqual(Object.keys(b.out.add), ['shopify-cli']);
   });
 
+  test('preflight reports the tail of a failed probe\'s output file, and asks for 40 lines', async () => {
+    const tail = Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n');
+    const a = await go({ outs: { preflight: { ok: false, endedAt: 1, evidence: 'exit 1', failing: ['unit'], tail } } });
+    assert.match(a.prompt('preflight'), /last 40 lines/);
+    assert.ok(a.out.stages[2].evidence.includes('line 39') && a.out.stages[2].evidence.includes('line 0'));
+  });
+
   test('the review stage names what failed: a fix verdict, a throw, a failed post', async () => {
     const fix = await go({ review: { result: 'fix', comment: 'x', findings: [{}] } });
     assert.ok(!fix.labels.includes('review'), 'nothing is posted');

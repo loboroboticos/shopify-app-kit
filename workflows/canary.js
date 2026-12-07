@@ -64,14 +64,14 @@ let session = null
 // The table leaves the run: no repository, owner, issue, PR number or session id survives in it.
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const word = (s) => new RegExp(`(?<![\\w.-])${esc(s)}(?![\\w-])`, 'gi')
-const scrub = (s) => {
+const scrub = (s, cap = 400) => {
   let t = String(s ?? '').replace(new RegExp(esc(repo), 'gi'), '<repo>').replace(word(owner), '<owner>').replace(word(name), '<repo>')
     .replace(/\/(pull|issues)\/\d+/g, '/$1/<n>').replace(/#\d+/g, '#<n>').replace(/\bsession_\w+/g, '<session>')
   for (const n of [issue, pr]) if (n) t = t.replace(new RegExp(`(?<![\\w.])${n}(?!\\w|\\.\\d)`, 'g'), '<n>')
-  return t.slice(0, 400)
+  return t.slice(0, cap)
 }
 // Scrubbed once the run's PR number is known, so evidence from before the PR existed loses it too.
-const table = () => stages.map((s) => ({ ...s, evidence: scrub(s.evidence) }))
+const table = () => stages.map((s) => ({ ...s, evidence: scrub(s.evidence, s.stage === 'preflight' ? 4000 : 400) }))
 
 const STAGE_SCHEMA = {
   type: 'object',
@@ -83,6 +83,7 @@ const STAGE_SCHEMA = {
     sessionId: { type: 'string' },
     pr: { type: 'integer' },
     failing: { type: 'array', items: { type: 'string' } },
+    tail: { type: 'string' },
   },
   required: ['ok', 'endedAt', 'evidence'],
 }
@@ -210,8 +211,9 @@ try {
 
   if (ok) {
     current = 'preflight'
-    const pre = await run('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability.')}
+    const pre = await run('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability. When a failing capability\'s evidence names an output file ("output: <path>"), return the last 40 lines of that file as tail.')}
   ok is true only when the CANARY line says ok=true and the exit code it names is 0; failing lists the failing capability names it gives.`)
+    if (pre?.tail) pre.evidence += `\n${pre.tail}`
     const failing = (pre?.failing || []).filter((n) => /^[\w.:-]{1,64}$/.test(n))
     ok = record('preflight', pre, true, failing.length ? Object.fromEntries(failing.map((n) => [n, { fix: 'the fix line preflight printed beside it' }])) : null)
   }
