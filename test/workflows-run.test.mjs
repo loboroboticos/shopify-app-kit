@@ -597,7 +597,7 @@ describe('canary under a stub runtime', () => {
   const STAGES = ['issue', 'session', 'preflight', 'draft-pr', 'review', 'pr-check', 'required-checks', 'cleanup'];
   const ISSUE = { found: true, startedAt: 1000, endedAt: 1010, repositoryUrl: 'https://api.github.com/repos/acme-co/widget-app', isPullRequest: false, state: 'open',
     labels: ['lane:standard'], body: '### Acceptance criteria\n1. The canary PR changes no file.\n' };
-  const pass = (label) => ({ ok: true, endedAt: 1000 + 10 * (STAGES.indexOf(label) + 1), evidence: `${label} fine at https://github.com/acme-co/widget-app/pull/41 (#41, PR 41, session_abc, closed PR 41.)`,
+  const pass = (label) => ({ ok: true, startedAt: 1000 + 10 * STAGES.indexOf(label) + 5, endedAt: 1000 + 10 * (STAGES.indexOf(label) + 1), evidence: `${label} fine at https://github.com/acme-co/widget-app/pull/41 (#41, PR 41, session_abc, closed PR 41.)`,
     ...(label === 'session' ? { sessionId: 'session_x' } : {}), ...(label === 'draft-pr' ? { pr: 41 } : {}) });
   const prRead = (label) => ({ found: true, number: 41, headRef: branch, headRepo: 'Acme-Co/Widget-App', headSha: sha, draft: true, autoMerge: false, changedFiles: 0, merged: false, state: label === 'pr-state:closed' ? 'closed' : 'open' });
   const go = async ({ args = {}, outs = {}, review = { result: 'pass', comment: `<!-- kit-review v2 sha=${sha} mode=standard verdict=pass open=0 -->\nReview`, findings: [] } } = {}) => {
@@ -715,7 +715,7 @@ describe('canary under a stub runtime', () => {
   test('every waiting stage asks again when its own timestamps show less than its window; the prompt names the window', async () => {
     for (const [stage, minutes] of WAITS) {
       if (stage === 'session') continue;
-      const a = await go({ outs: { [stage]: (n) => (n === 1 ? late(5000, 61) : { ...pass(stage), startedAt: 5100 }) } });
+      const a = await go({ outs: { [stage]: (n) => (n === 1 ? late(5000, 61) : { ...pass(stage), startedAt: 5100, endedAt: 5200 }) } });
       assert.deepEqual([stage, at(a, stage), a.out.ok], [stage, 2, true]);
       assert.ok(a.logs.some((l) => l.includes(`${stage}: no reply after 61s, under the ${minutes}-minute window; asking again (1 of 2)`)), stage);
       assert.ok(a.logs.includes(`${stage}: 1 re-asks used`));
@@ -853,14 +853,12 @@ describe('canary under a stub runtime', () => {
   test('only check runs started after the PR left draft count; none yet means keep waiting', async () => {
     const a = await go({ outs: { 'pr-check': { ...pass('pr-check'), startedAt: 1700000000, endedAt: 1700000100 } } });
     assert.match(a.prompt('required-checks'), /Count only check runs whose started_at is at or after 2023-11-14T22:13:20\.000Z, when it left draft: an older run of the same name ran on the draft and does not count, and a required check with no newer run has not concluded yet, so keep waiting/);
-    const none = await go();
-    assert.doesNotMatch(none.prompt('required-checks'), /started_at/);
-    const bad = await go({ outs: { 'pr-check': { ...pass('pr-check'), startedAt: '1700000000' } } });
-    assert.doesNotMatch(bad.prompt('required-checks'), /started_at/);
+    const stamp = await go();
+    assert.match(stamp.prompt('required-checks'), /started_at is at or after 1970-01-01T00:17:35\.000Z/, 'the stub stage\'s own start');
   });
   test('a waiting stage that returns while its run is pending is timedOut, so the bounded re-ask applies; every wait says so', async () => {
     for (const [stage] of WAITS) {
-      const a = await go({ outs: { [stage]: (n) => (n === 1 ? late(5000, 40) : pass(stage)) } });
+      const a = await go({ outs: { [stage]: (n) => (n === 1 ? late(5000, 40) : { ...pass(stage), startedAt: 5100, endedAt: 5200 }) } });
       assert.deepEqual([stage, at(a, stage), a.out.ok], [stage, stage === 'session' ? 1 : 2, stage !== 'session']);
       assert.match(a.prompt(stage), /Stay in that loop until it concludes or the limit passes: do not return while it is still pending\. If the limit runs out, or you return before it concluded for any other reason, return ok=false and timedOut=true\./);
     }
@@ -883,18 +881,21 @@ describe('canary under a stub runtime', () => {
     assert.match(a.prompt('required-checks'), /started_at is at or after 1970-01-01T01:23:20\.000Z/);
     assert.doesNotMatch(a.prompt('required-checks'), /01:25:00/);
   });
-  test('the cutoff is used only between the previous stage\'s end and the pr-check stage\'s own end', async () => {
-    for (const [startedAt, endedAt] of [[1000, 1060], [9000, 1060], [1e18, 2e18], [-5, 1060], [1055.5, 1060], [1055, undefined]]) {
+  const NO_READY = 'no usable ready time from the pr-check stage, so check runs from the draft could not be told apart';
+  test('the cutoff is used only between the previous stage\'s end and the pr-check stage\'s own end, under 1e11; otherwise required-checks is not asked and fails', async () => {
+    for (const [startedAt, endedAt] of [[1000, 1060], [9000, 1060], [1e18, 2e18], [9e12, 9e12], [1e11, 1e11 + 5], [-5, 1060], [1055.5, 1060], [1055, undefined], ['1055', 1060], [undefined, 1060]]) {
       const a = await go({ outs: { 'pr-check': { ...pass('pr-check'), startedAt, endedAt } } });
-      assert.doesNotMatch(a.prompt('required-checks'), /started_at/, `${startedAt}..${endedAt}`);
-      assert.ok(!a.out.stages.some((r) => r.evidence.includes('RangeError')), 'no throw from toISOString');
+      const row = a.out.stages.find((r) => r.stage === 'required-checks');
+      assert.ok(!a.out.stages.some((r) => /threw/.test(r.evidence)), `${startedAt}..${endedAt} threw`);
+      assert.deepEqual([at(a, 'required-checks'), row?.ok, row?.evidence, a.out.ok], [0, false, NO_READY, false], `${startedAt}..${endedAt}`);
+      assert.ok(a.labels.includes('cleanup'));
     }
     const ok = await go({ outs: { 'pr-check': { ...pass('pr-check'), startedAt: 1055, endedAt: 1060 } } });
     assert.match(ok.prompt('required-checks'), /started_at is at or after 1970-01-01T00:17:35\.000Z/);
   });
   test('the session stage is never asked again: a timeout there is believed at once', async () => {
     const a = await go({ outs: { session: late(5000, 61) } });
-    assert.deepEqual([at(a, 'session'), a.out.stages[1].ok, a.out.stages[1].evidence, a.out.add], [1, false, 'no reply after 1 asks (61s measured), under the 10-minute window', null]);
+    assert.deepEqual([at(a, 'session'), a.out.stages[1].ok, a.out.stages[1].evidence, a.out.add], [1, false, 'no reply after 1 ask (61s measured), under the 10-minute window', null]);
     assert.ok(a.labels.includes('cleanup') && !a.labels.includes('preflight'));
   });
   test('a merged canary PR fails cleanup: the read carries merged, and only merged === false is shut', async () => {
@@ -906,7 +907,7 @@ describe('canary under a stub runtime', () => {
       assert.match(m.out.stages.at(-1).evidence, /^PR <n> was merged/);
     }
     const unknown = await go({ outs: { 'pr-state:closed': { ...prRead('x'), state: 'closed', merged: undefined } } });
-    assert.match(unknown.out.stages.at(-1).evidence, /PR <n> is not shown closed/);
+    assert.match(unknown.out.stages.at(-1).evidence, /PR <n> is not shown closed \(its read: closed, merged not read\)/);
   });
 
   test('the review stage names what failed: a fix verdict, a throw, a failed post', async () => {

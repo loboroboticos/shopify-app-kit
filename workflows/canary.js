@@ -160,7 +160,7 @@ const run = async (stage, phaseName, prompt, minutes = 0, reasks = REASKS) => {
     from ??= out.startedAt
     const done = (evidence) => { if (i) log(`${stage}: ${i} re-asks used`); return { ...out, evidence, [TIMEOUT]: true } }
     if (seen && span >= 60 * minutes) return done(`no reply in ${minutes} minutes (${span}s measured)`)
-    if (i === reasks) return done(`no reply after ${i + 1} asks (${bad ? 'timestamps unusable' : `${out.endedAt - from}s measured`}), under the ${minutes}-minute window`)
+    if (i === reasks) return done(`no reply after ${i + 1} ask${i ? 's' : ''} (${bad ? 'timestamps unusable' : `${out.endedAt - from}s measured`}), under the ${minutes}-minute window`)
     log(`${stage}: no reply after ${seen ? span : 'unknown'}s, under the ${minutes}-minute window; asking again (${i + 1} of ${REASKS})`)
   }
 }
@@ -288,7 +288,7 @@ try {
   \`gh api repos/${repo}/commits/${sha}/status\` until the ${PR_CHECK} context is there. ${WAIT('it', 10)}
   ok is true when its state is success; evidence is its state and description.`, 10)
       const t = marked?.[FIRST] ?? marked?.startedAt // the first ask's start: checks that started before it ran on the draft
-      if (Number.isInteger(t) && t >= (prev ?? 0) && t <= marked.endedAt) readyAt = t
+      if (Number.isInteger(t) && t >= (prev ?? 0) && t <= marked.endedAt && t < 1e11) readyAt = t
       ok = record('pr-check', marked)
     } else {
       ok = record('pr-check', { ok: false, evidence: `PR ${pr} was not marked ready: its read showed head ${before?.headRef || 'unknown'}, draft ${before?.draft}, auto-merge ${before?.autoMerge}, head ${before?.headSha === sha ? 'as reviewed' : 'changed'}, ${before?.changedFiles ?? 'an unknown number of'} changed files` })
@@ -296,7 +296,7 @@ try {
   }
   if (ok) {
     current = 'required-checks'
-    const checks = await run('required-checks', 'Gate', `In ${repo}, wait for the required checks on commit ${sha} (pull request ${pr}).
+    const checks = readyAt === null ? { ok: false, evidence: 'no usable ready time from the pr-check stage, so check runs from the draft could not be told apart' } : await run('required-checks', 'Gate', `In ${repo}, wait for the required checks on commit ${sha} (pull request ${pr}).
   Required: the contexts in \`gh api repos/${repo}/rules/branches/<default branch>\` (required_status_checks rules), else in
   \`gh api repos/${repo}/branches/<default branch>/protection/required_status_checks\`; if neither is readable, every check run
   and status on ${sha}, and say so. Leave out ${PR_CHECK}: the stage before this one read it. The pull request is out of draft by now, so checks that skip a draft run.${readyAt ? ` Count only check runs whose started_at is at or after ${new Date(readyAt * 1000).toISOString()}, when it left draft: an older run of the same name ran on the draft and does not count, and a required check with no newer run has not concluded yet, so keep waiting.` : ''}
@@ -325,7 +325,7 @@ ok is true when step 1 succeeded or had nothing to close, and the session is arc
   const after = close ? await readPr('pr-state:closed', 'Cleanup', close) : mine ? target : null
   const shut = Boolean(after && ours(after) && after.number === known && lower(after.state) === 'closed' && after.merged === false)
   if (known && !shut) log(`cleanup could not show PR ${known} closed; close it by hand`)
-  record('cleanup', known && !shut ? { ...(cleaned || {}), ok: false, evidence: after?.merged === true ? `PR ${known} was merged` : `PR ${known} is not shown closed (its read: ${after ? lower(after.state) || 'no state' : 'not found or not the canary branch'}); close it by hand. ${cleaned?.evidence || ''}` } : cleaned)
+  record('cleanup', known && !shut ? { ...(cleaned || {}), ok: false, evidence: after?.merged === true ? `PR ${known} was merged` : `PR ${known} is not shown closed (its read: ${after ? `${lower(after.state) || 'no state'}${typeof after.merged === 'boolean' ? '' : ', merged not read'}` : 'not found or not the canary branch'}); close it by hand. ${cleaned?.evidence || ''}` } : cleaned)
 } catch (e) {
   if (pr || sessions.length) log(`cleanup threw;${pr ? ` close PR ${pr}` : ''}${pr && sessions.length ? ' and' : ''}${sessions.length ? ` archive sessions ${sessions.join(', ')}` : ''} by hand`)
   record('cleanup', { ok: false, evidence: `the cleanup stage threw: ${String((e && e.message) || e)}${pr ? `; PR ${pr} is not shown closed, close it by hand` : ''}` })

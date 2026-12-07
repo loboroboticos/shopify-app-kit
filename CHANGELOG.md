@@ -17,7 +17,8 @@ required-checks, which counts only check runs started after the PR left draft an
 `models['required-checks']` names another. A waiting stage that returns while its run is pending is `timedOut`, so the
 bounded re-ask applies, except for the session stage, which is never asked again (a second ask could leave a second child
 session running). The cutoff for check runs is the first pr-check ask's start, and is used only when it lies between the
-previous stage's end and the pr-check stage's own end. The PR read carries `merged`, and cleanup fails when the canary PR
+previous stage's end and the pr-check stage's own end and is under 1e11; without one, required-checks is not asked and
+fails with that evidence. The PR read carries `merged`, and cleanup fails when the canary PR
 was merged. The suggested canary-issue criterion is "The canary PR changes no file."
 https://github.com/loboroboticos/shopify-app-kit/issues/237
 
