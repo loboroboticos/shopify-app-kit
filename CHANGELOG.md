@@ -5,6 +5,16 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0, and 0.13.0, are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.22
+
+The canary fails only for something that happened and leaves nothing to tidy. A stage agent's "no reply" is believed
+only when its own start and end timestamps show the 15-minute window passed; otherwise the script asks again, at most
+twice, and logs the re-asks used. A timeout adds no capability. The canary works on one standing branch,
+`claude/canary` (the default branch is merged into it, never force-pushed or rebased); `args.run` marks the PR title only;
+the draft-pr stage fails and the PR is closed when the PR shows any changed file; cleanup closes the PR and archives the
+child, and deletes no branch. Every return carries `tail`; preflight says "(output not kept)" when it cannot keep a file.
+https://github.com/loboroboticos/shopify-app-kit/issues/234
+
 ## 0.23.21
 
 `preflight --full` runs the full-tier `command` probes one at a time, in manifest order, across every consumer in the

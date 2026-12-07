@@ -306,7 +306,7 @@ describe('templates/', () => {
   test('work-item.md is deprecated in the README and the CHANGELOG', () => {
     assert.match(readme, /`\.github\/ISSUE_TEMPLATE\/work-item\.md` \| Deprecated/);
     const log = fs.readFileSync(path.join(kitRoot, 'CHANGELOG.md'), 'utf8');
-    const at = log.indexOf('## 0.23.2\n'); // not 0.23.21 and later
+    const at = log.indexOf('## 0.23.2\n'); // not 0.23.22 and later
     const dep = log.slice(log.indexOf('### Deprecated', at), log.indexOf('### Budget', at));
     assert.match(dep, /ISSUE_TEMPLATE\/work-item\.md/);
   });
