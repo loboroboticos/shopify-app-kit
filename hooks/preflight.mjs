@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.20
+// shopify-app-kit v0.23.21
 // preflight.mjs: probes what this surface (a session or CI) can actually run, from the manifest's `preflight` section,
 // before a task finds a blocker halfway. Vendored by /shopify-app-kit:sync to .github/kit/preflight.mjs; registered
 // as a SessionStart hook (the consumer's settings, and the plugin's with --parent-only) and run as one CI step.
-// kit-version and single-repo are built in and run on every manifest. Probes run at once; in --hook each is capped at 5 s and the whole run at 20 s.
+// kit-version and single-repo are built in and run on every manifest. Probes run at once, except full-tier `command` probes, which run one at a time in manifest order; in --hook each is capped at 5 s and the whole run at 20 s.
 // Zero dependencies; node 20+. Never throws: a broken probe is a `fail` with the error as its evidence.
 //   node preflight.mjs [--full] [--json] [--hook] [--parent-only] [--can <lane>] [--only <cap,cap>] [--root <dir>]
 // Exit: 0 no required capability failed, 1 one did, 2 usage or an unreadable manifest. --can: 0 runnable, 1 not, 2 an
 // unknown lane. --hook (stdin: the hook JSON) runs the fast tier, ignores --json and --can, prints at most HOOK_CAP
 // characters and always exits 0.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -69,6 +70,7 @@ const exec = (cmd, args, { cwd, timeout }) => new Promise((resolve) => {
   p.on('close', (status) => fin({ status }));
 });
 const secs = (ms) => `${ms / 1000}s`;
+let chain = Promise.resolve(), outDir = null, seq = 0; // full-tier command probes queue on chain, across consumers; a failure's output goes in outDir
 
 // A small JSON Schema walk over the keywords schemas/shopify-app.v1.schema.json uses; the problems as strings.
 function schemaErrors(v, s, root, at = '$') {
@@ -156,9 +158,13 @@ const PROBES = {
     if (!inside(cwd, ctx.root)) return { status: 'fail', evidence: `cwd ${c.cwd} is outside the consumer root` };
     const ms = ctx.limit(Number(c.timeout ?? 600) * 1000);
     const r = await exec('bash', ['-c', `exec 2>&1\n${c.run}`], { cwd, timeout: ms });
-    if (r.timedOut) return { status: 'fail', evidence: `timed out after ${secs(ms)}: ${lastLine(r.stdout)}` };
+    const keep = () => { // a failure's captured output (the tail exec kept): one file per capability in a directory made for this run under the temp directory; --hook writes none
+      if (ctx.hook) return '';
+      try { outDir ??= fs.mkdtempSync(path.join(os.tmpdir(), 'kit-preflight-')); const f = path.join(outDir, `${ctx.name.replace(/[^\w.-]/g, '_').slice(0, 64)}.${seq++}.log`); fs.writeFileSync(f, r.stdout); return ` (output: ${f})`; } catch { return ''; }
+    };
+    if (r.timedOut) return { status: 'fail', evidence: `timed out after ${secs(ms)}: ${lastLine(r.stdout)}${keep()}` };
     if (r.error) return { status: 'fail', evidence: r.error.message };
-    return { status: r.status === 0 ? 'pass' : 'fail', evidence: trunc(`${r.status === 0 ? '' : `exit ${r.status}: `}${lastLine(r.stdout)}`) };
+    return { status: r.status === 0 ? 'pass' : 'fail', evidence: trunc(`${r.status === 0 ? '' : `exit ${r.status}: `}${lastLine(r.stdout)}`) + (r.status === 0 ? '' : keep()) };
   },
   // curl honours the environment's proxy (node's fetch does not); every host probe runs at once.
   async host(c, ctx) {
@@ -189,10 +195,10 @@ async function check(consumer, opts, sessionDir) {
         if (!PROBES[c.probe]) return { status: 'fail', evidence: `unknown probe type ${JSON.stringify(c.probe)}` };
         const [field, kind] = NEEDS[c.probe] ?? [];
         if (field && !(kind === 'array' ? Array.isArray(c[field]) && c[field].length : typeof c[field] === 'string' && c[field])) return { status: 'fail', evidence: `probe ${c.probe} needs ${field} (${kind === 'array' ? 'a non-empty array of names' : 'a string'})` };
-        return await PROBES[c.probe](c, { root: consumer.root, sessionDir, manifest: m, limit: (ms) => (opts.hook ? Math.min(ms, PROBE_MS) : ms) });
+        return await PROBES[c.probe](c, { root: consumer.root, sessionDir, name, hook: opts.hook, manifest: m, limit: (ms) => (opts.hook ? Math.min(ms, PROBE_MS) : ms) });
       } catch (e) { return { status: 'fail', evidence: `probe error: ${trunc(e.message)}` }; }
     };
-    return run().then((r) => ({ ...base, ...r }));
+    return (c.probe === 'command' && tier === 'full' ? (chain = chain.then(run)) : run()).then((r) => ({ ...base, ...r }));
   }));
   const by = Object.fromEntries(results.map((r) => [r.name, r]));
   const lanes = Object.entries(pf.lanes ?? {}).map(([label, names]) => {

@@ -5,6 +5,18 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0, and 0.13.0, are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.21
+
+`preflight --full` runs the full-tier `command` probes one at a time, in manifest order, across every consumer in the
+run, so a consumer's test suites no longer compete for one small container; every other probe still starts at once.
+A `command` probe that fails or times out keeps its captured output in a file, one per capability (name cut to 64
+characters), in a directory made for the run under the system temp directory, never the session directory or the
+consumer's checkout; its evidence ends `(output: <path>)`. A fast run and `--hook` are unchanged: `--hook` prints what
+it printed before and writes no file. The canary returns the last 3500 characters of that output as its own `tail`
+field, outside the stage table, and it stays in the consumer.
+Evidence: a consumer's first canary run failed preflight on a load-only failure whose evidence did not name the test.
+https://github.com/loboroboticos/shopify-app-kit/issues/233
+
 ## 0.23.20
 
 The maintainer's merge is the only approval: pr-check no longer asks for a typed `ok <head sha>` on a lane:guarded or

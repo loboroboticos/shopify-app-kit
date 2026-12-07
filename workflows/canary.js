@@ -20,7 +20,8 @@ export const meta = {
 //           The branch is claude/canary-<date>[-<run>].
 //   models  the manifest's review.models; every stage, and the nested review, runs on models.mechanical (haiku by
 //           default) unless models[<stage>] names another
-// Returns { ok, stages, add }. stages is the table [{ stage, ok, seconds, evidence }] with the repository, the owner,
+// Returns { ok, stages, add, tail }. tail is a failed preflight probe's last 3500 characters of output: the consumer's own
+// text, unscrubbed, so it stays in the consumer and goes nowhere else. stages is the table [{ stage, ok, seconds, evidence }] with the repository, the owner,
 // the run's issue and PR numbers and the session id replaced, so it can be posted anywhere. add is the preflight
 // capability to add for the first failed stage, else null. The run stops at the first failed stage; once a session
 // exists, cleanup always runs. A PR is marked ready or closed only after a read shows its head is the canary branch.
@@ -83,6 +84,7 @@ const STAGE_SCHEMA = {
     sessionId: { type: 'string' },
     pr: { type: 'integer' },
     failing: { type: 'array', items: { type: 'string' } },
+    tail: { type: 'string' },
   },
   required: ['ok', 'endedAt', 'evidence'],
 }
@@ -122,6 +124,7 @@ const WAIT = (what, minutes) => `Wait for ${what} with a background loop that ha
 const stages = []
 let last = Number.isInteger(opts.startedAt) ? opts.startedAt : null
 let add = null
+let tail = '' // the last of a failed preflight probe's output: the consumer's own text, so it is not in the table
 // need: what else the stage must show to count as ok; capability: the entry to add when it failed, if not the stage's own.
 const record = (stage, out, need = true, capability = null) => {
   const ok = Boolean(out && out.ok && need)
@@ -210,8 +213,9 @@ try {
 
   if (ok) {
     current = 'preflight'
-    const pre = await run('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability.')}
+    const pre = await run('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability. When a failing capability\'s evidence names an output file ("output: <path>"), return the last 40 lines of that file as tail.')}
   ok is true only when the CANARY line says ok=true and the exit code it names is 0; failing lists the failing capability names it gives.`)
+    tail = String(pre?.tail ?? '').slice(-3500)
     const failing = (pre?.failing || []).filter((n) => /^[\w.:-]{1,64}$/.test(n))
     ok = record('preflight', pre, true, failing.length ? Object.fromEntries(failing.map((n) => [n, { fix: 'the fix line preflight printed beside it' }])) : null)
   }
@@ -301,4 +305,4 @@ ok is true when step 1 succeeded or had nothing to close, and the session is arc
 
 const passed = stages.every((s) => s.ok)
 log(`${passed ? 'pass' : 'fail'}: ${stages.map((s) => `${s.stage} ${s.ok ? 'ok' : 'FAILED'}${s.seconds === null ? '' : ` ${s.seconds}s`}`).join(', ')}`)
-return { ok: passed, stages: table(), add }
+return { ok: passed, stages: table(), add, tail }

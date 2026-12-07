@@ -64,7 +64,7 @@ describe('preflight probes', () => {
     ['host: a status not listed', { probe: 'host', url: 'https://ok.test/', expect: [204] }, 'fail', /HTTP 200 \(expect 204\)/],
     ['host: no response', { probe: 'host', url: 'https://nothing.test/' }, 'fail', /no response .*curl exit 7/],
     ['command: exit 0, evidence the last non-empty line', { probe: 'command', run: 'echo one; echo two >&2; echo' }, 'pass', /^two$/],
-    ['command: non-zero exit', { probe: 'command', run: 'echo broken; exit 4' }, 'fail', /^exit 4: broken$/],
+    ['command: non-zero exit', { probe: 'command', run: 'echo broken; exit 4' }, 'fail', /^exit 4: broken \(output: .+\)$/],
     ['command: timeout', { probe: 'command', run: 'echo started; sleep 5', timeout: 1 }, 'fail', /timed out after 1s/],
     ['command: cwd outside the root', { probe: 'command', run: 'true', cwd: '..' }, 'fail', /outside/],
     ['an unknown probe type is a fail, never a throw', { probe: 'telepathy' }, 'fail', /unknown probe type "telepathy"/],
@@ -315,5 +315,90 @@ describe('the preflight section in the schema and the doctor', () => {
     const r = run('bash', [path.join(kitRoot, 'hooks', 'doctor.sh')], { input: JSON.stringify({ cwd: root }), env });
     assert.match(r.stdout, /OK \(schema v1/, r.stdout);
     assert.doesNotMatch(r.stdout, /unknown top-level key/);
+  });
+});
+
+// #233: full-tier command probes run one at a time; a failed command probe leaves its captured output in a file.
+describe('preflight command probes run one at a time and keep a failed probe\'s output', () => {
+  const timeline = (tier, extra = {}) => {
+    const log = path.join(tmp, `timeline-${n++}`);
+    const step = (id) => ({ probe: 'command', ...(tier ? { tier } : {}), run: `echo s${id} >> ${log}; sleep 0.4; echo e${id} >> ${log}`, ...extra });
+    return { log, capabilities: { a: step('a'), b: step('b') } };
+  };
+  const lines = (log) => fs.readFileSync(log, 'utf8').trim().split('\n');
+
+  test('--full: two full-tier commands start and end one after the other, in manifest order', () => {
+    const { log, capabilities } = timeline();
+    pf(['--json', '--full', '--root', consumer({ capabilities })]);
+    assert.deepEqual(lines(log), ['sa', 'ea', 'sb', 'eb']);
+  });
+
+  test('fast-tier commands, and the other probes, still start at once', () => {
+    const { log, capabilities } = timeline('fast');
+    pf(['--json', '--full', '--root', consumer({ capabilities })]);
+    assert.deepEqual(lines(log), ['sa', 'sb', 'ea', 'eb']);
+    const t = Date.now();
+    const mixed = { ...timeline().capabilities, slow: { probe: 'host', url: 'https://slow.test/', tier: 'full' } };
+    pf(['--json', '--full', '--root', consumer({ capabilities: mixed })]);
+    assert.ok(Date.now() - t < 1900, `host probe waited for the commands: ${Date.now() - t} ms`);
+  });
+
+  test('--hook runs the fast tier only, with the same 5 s limit', () => {
+    const { log, capabilities } = timeline();
+    const cwd = consumer({ capabilities });
+    pf(['--hook'], { cwd, input: { cwd } });
+    assert.ok(!fs.existsSync(log));
+  });
+
+  test('a failing or timed-out command names a file holding its captured output; a passing one names none', () => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'out-'));
+    const env = { TMPDIR: dir };
+    const failed = one({ probe: 'command', run: 'echo first; echo second >&2; exit 4' }, ['--full'], { env });
+    const file = failed.evidence.match(/^exit 4: second \(output: (.+)\)$/)?.[1];
+    assert.ok(file, failed.evidence);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'first\nsecond\n');
+    assert.equal(path.dirname(path.dirname(file)), dir, 'a directory made for the run, under the temp directory');
+    assert.match(path.basename(path.dirname(file)), /^kit-preflight-/);
+    assert.match(path.basename(file), /^x\.\d+\.log$/);
+    const hung = one({ probe: 'command', run: 'echo started; sleep 5', timeout: 1 }, ['--full'], { env });
+    assert.match(hung.evidence, /^timed out after 1s: started \(output: .+\)$/);
+    const files = (d) => fs.readdirSync(d).flatMap((f) => (fs.statSync(path.join(d, f)).isDirectory() ? files(path.join(d, f)) : [f]));
+    assert.equal(files(dir).length, 2);
+    const ok = one({ probe: 'command', run: 'echo fine' }, ['--full'], { env });
+    assert.equal(ok.evidence, 'fine');
+    assert.equal(files(dir).length, 2, 'a pass writes no file');
+  });
+
+  test('the file name is made safe for a path, and the file stays out of the consumer', () => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'out-'));
+    const root = consumer({ capabilities: { 'a/../b c': { probe: 'command', run: 'exit 1' } } });
+    const r = pf(['--json', '--full', '--root', root], { env: { TMPDIR: dir }, cwd: root });
+    const file = json(r).consumers[0].capabilities.find((c) => c.name === 'a/../b c').evidence.match(/\(output: (.+)\)$/)[1];
+    assert.equal(path.dirname(path.dirname(file)), dir);
+    assert.ok(!fs.readdirSync(root).some((f) => f.startsWith('kit-preflight')));
+  });
+  test('two consumers\' full-tier commands do not overlap either', () => {
+    const parent = fs.mkdtempSync(path.join(tmp, 'two-'));
+    const log = path.join(tmp, `timeline-${n++}`);
+    for (const id of ['a', 'b']) consumer({ capabilities: { x: { probe: 'command', run: `echo s${id} >> ${log}; sleep 0.4; echo e${id} >> ${log}` } } }, { parent, name: id });
+    pf(['--json', '--full'], { cwd: parent });
+    assert.deepEqual(lines(log), ['sa', 'ea', 'sb', 'eb']);
+  });
+
+  test('--hook prints what it printed before and writes no file, even for a failing fast-tier command', () => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'out-'));
+    const cwd = consumer({ capabilities: { bad: { probe: 'command', tier: 'fast', run: 'echo nope; exit 2' } } });
+    const r = pf(['--hook'], { cwd, input: { cwd }, env: { TMPDIR: dir } });
+    assert.match(r.stdout, /^- bad: exit 2: nope; fix/m);
+    assert.doesNotMatch(r.stdout, /output:/);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  });
+
+  test('a 260-character capability name still names a file, cut to 64 characters', () => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'out-'));
+    const ev = cap(pf(['--json', '--full', '--root', consumer({ capabilities: { ['n'.repeat(260)]: { probe: 'command', run: 'echo x; exit 1' } } })], { env: { TMPDIR: dir } }), 'n'.repeat(260)).evidence;
+    const file = ev.match(/\(output: (.+)\)$/)[1];
+    assert.ok(path.basename(file).startsWith('n'.repeat(64) + '.') && !path.basename(file).startsWith('n'.repeat(65)));
+    assert.equal(fs.readFileSync(file, 'utf8'), 'x\n');
   });
 });

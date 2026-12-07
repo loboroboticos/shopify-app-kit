@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.20
+// shopify-app-kit v0.23.21
 // changelog-watch.mjs: opens one issue per run listing the Shopify changelog posts of the last 8 days that announce a
 // requirement or a deprecation and that no issue in the repository cites yet. Zero dependencies, no shell.
 //   GITHUB_TOKEN=... GITHUB_REPOSITORY=<owner>/<repo> node .github/kit/changelog-watch.mjs
