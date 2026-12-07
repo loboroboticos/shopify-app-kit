@@ -17,8 +17,8 @@ Guards are vendored so they fire even when the plugin has not loaded; the plugin
    "${CLAUDE_PLUGIN_ROOT}"/hooks/guard-*.sh "<root>/.claude/hooks/kit/"`. Show a `diff -r` before and after when files
    existed (local edits are lost by design). Then delete every `.claude/hooks/kit/guard-*.sh` with no counterpart
    under `${CLAUDE_PLUGIN_ROOT}/hooks/` (a guard the kit removed) together with its `settings.json` entry, and every file under
-   `<root>/.github/kit/` and `kit-*.yml` under `<root>/.github/workflows/` that the kit no longer ships (the gate, 0.24.0), and say
-   which; the preflight reports such a copy as stale. Then `hooks/{pr-check,preflight}.mjs`,
+   `<root>/.github/kit/` and `kit-*.yml` under `<root>/.github/workflows/` whose second line carries the kit's version header and that the kit no longer ships (the gate, 0.24.0), and say
+   which; a file there without that header is reported, never deleted (both places are the kit's, and the preflight fails one without it); the preflight reports such a copy as stale. Then `hooks/{pr-check,preflight}.mjs`,
    `scripts/changelog-watch.mjs` and `scripts/{ratchet,next}.mjs` (as `ratchet.mjs`, `next.mjs`) to `<root>/.github/kit/` and `hooks/kit-pr-check.yml` to `<root>/.github/workflows/` (`mkdir -p` both). A workflow that runs `changelog-watch.mjs` grants `issues: write` and `contents: read`.
    Tell the maintainer, word for word: "Require `shopify-app-kit/pr-check` with GitHub Actions as its source (the
    receipt gate is gone: drop `shopify-app-kit/review-gate` from the required checks). Any session can write its pass marker, and a PR that adds or edits a workflow could

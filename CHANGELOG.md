@@ -37,7 +37,8 @@ of description text into every session. https://github.com/loboroboticos/shopify
 
 ### Changed
 
-- `release` carries its own readiness checklist (`release-readiness` is gone); `sync` stops vendoring the gate, deletes its two vendored files and any
+- `release` carries its own readiness checklist (`release-readiness` is gone) and builds the release PR body from the template, whose
+  `Verdict:` placeholder now names the head sha `pr-check` requires; `sync` stops vendoring the gate, deletes its two vendored files and any
   other file the kit no longer ships, and tells the maintainer to drop its required check; `new-app` stops vendoring it.
 - `scripts/ratchet.mjs` prints its `--write` hint with the path of the running file relative to the repository root
   (`.github/kit/ratchet.mjs` once vendored), not `scripts/ratchet.mjs`.
