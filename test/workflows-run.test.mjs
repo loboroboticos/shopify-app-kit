@@ -594,9 +594,9 @@ describe('review under a stub runtime', async () => {
 describe('canary under a stub runtime', () => {
   const sha = 'd'.repeat(40);
   const branch = 'claude/canary';
-  const STAGES = ['issue', 'session', 'preflight', 'draft-pr', 'required-checks', 'review', 'pr-check', 'cleanup'];
+  const STAGES = ['issue', 'session', 'preflight', 'draft-pr', 'review', 'pr-check', 'required-checks', 'cleanup'];
   const ISSUE = { found: true, startedAt: 1000, endedAt: 1010, repositoryUrl: 'https://api.github.com/repos/acme-co/widget-app', isPullRequest: false, state: 'open',
-    labels: ['lane:standard'], body: '### Acceptance criteria\n1. A canary PR opens, passes its checks and closes unmerged.\n' };
+    labels: ['lane:standard'], body: '### Acceptance criteria\n1. The canary PR changes no file.\n' };
   const pass = (label) => ({ ok: true, endedAt: 1000 + 10 * (STAGES.indexOf(label) + 1), evidence: `${label} fine at https://github.com/acme-co/widget-app/pull/41 (#41, PR 41, session_abc, closed PR 41.)`,
     ...(label === 'session' ? { sessionId: 'session_x' } : {}), ...(label === 'draft-pr' ? { pr: 41 } : {}) });
   const prRead = (label) => ({ found: true, number: 41, headRef: branch, headRepo: 'Acme-Co/Widget-App', headSha: sha, draft: true, autoMerge: false, changedFiles: 0, state: label === 'pr-state:closed' ? 'closed' : 'open' });
@@ -617,16 +617,16 @@ describe('canary under a stub runtime', () => {
 
   test('every stage passes: the table, the seconds, the models and a table free of the repository', async () => {
     const { out, calls, nested, labels, prompt } = await go({ args: { models: { mechanical: 'haiku', default: 'opus', 'pr-check': 'sonnet', qa: 'opus' } } });
-    assert.deepEqual(labels, ['issue', 'session', 'preflight', 'draft-pr', 'pr-state:draft-pr', 'required-checks', 'review', 'pr-state:pr-check', 'pr-check', 'pr-state:cleanup', 'cleanup', 'pr-state:closed']);
+    assert.deepEqual(labels, ['issue', 'session', 'preflight', 'draft-pr', 'pr-state:draft-pr', 'review', 'pr-state:pr-check', 'pr-check', 'required-checks', 'pr-state:cleanup', 'cleanup', 'pr-state:closed']);
     assert.deepEqual(out.stages.map((s) => [s.stage, s.ok, s.seconds]), STAGES.map((s) => [s, true, 10]));
     assert.deepEqual([out.ok, out.add, out.tail], [true, null, '']);
-    for (const c of calls) assert.equal(c.opts.model, c.opts.label === 'pr-check' ? 'sonnet' : 'haiku', `${c.opts.label} names its model`);
+    for (const c of calls) assert.equal(c.opts.model, c.opts.label === 'pr-check' ? 'sonnet' : c.opts.label === 'required-checks' ? 'opus' : 'haiku', `${c.opts.label} names its model`);
     assert.deepEqual(nested, [{ n: 'shopify-app-kit:review', a: { pr: 41, lane: 'standard', repo: 'acme-co/widget-app', models: { default: 'haiku', mechanical: 'haiku' } } }], 'the review runs on the cheapest model');
     const table = JSON.stringify(out.stages);
     assert.doesNotMatch(table, /acme|widget|41|session_/);
     assert.match(table, /<repo>\/pull\/<n> \(#<n>, PR <n>, <session>, closed PR <n>\.\)/);
     assert.match(prompt('session'), /source_url "https:\/\/github\.com\/acme-co\/widget-app" \(this repository only\)/);
-    assert.match(prompt('session'), /Do only the steps the parent session sends you/);
+    assert.match(prompt('session'), /Do only those steps, one per message, and nothing else/);
     assert.match(prompt('draft-pr'), /claude\/canary[\s\S]*draft=true[\s\S]*safe to close[\s\S]*Part of #7[\s\S]*lane:standard/);
     assert.match(prompt('draft-pr'), /If claude\/canary exists[^.]*merge the default branch into it[^.]*never force-push, never rebase[\s\S]*otherwise create it from the default branch/);
     assert.match(prompt('draft-pr'), /titled "kit canary 20261206"/);
@@ -640,13 +640,13 @@ describe('canary under a stub runtime', () => {
 
   test('a failed stage stops the run, prints the capability to add, and cleanup still runs', async () => {
     const { out, labels, nested, logs } = await go({ outs: { 'required-checks': { ok: false, endedAt: 1100, evidence: 'ci failed on acme-co/widget-app' } } });
-    assert.deepEqual(labels, ['issue', 'session', 'preflight', 'draft-pr', 'pr-state:draft-pr', 'required-checks', 'pr-state:cleanup', 'cleanup', 'pr-state:closed']);
-    assert.equal(nested.length, 0, 'the review never runs');
-    assert.deepEqual(out.stages.map((s) => [s.stage, s.ok]), [['issue', true], ['session', true], ['preflight', true], ['draft-pr', true], ['required-checks', false], ['cleanup', true]]);
+    assert.deepEqual(labels, ['issue', 'session', 'preflight', 'draft-pr', 'pr-state:draft-pr', 'review', 'pr-state:pr-check', 'pr-check', 'required-checks', 'pr-state:cleanup', 'cleanup', 'pr-state:closed']);
+    assert.equal(nested.length, 1, 'the review ran before the checks');
+    assert.deepEqual(out.stages.map((s) => [s.stage, s.ok]), [['issue', true], ['session', true], ['preflight', true], ['draft-pr', true], ['review', true], ['pr-check', true], ['required-checks', false], ['cleanup', true]]);
     assert.equal(out.ok, false);
     assert.match(out.add['default-branch-green'].run, /check-runs/, 'the probe reads check runs, not the combined status');
     assert.match(logs.find((l) => l.startsWith('required-checks failed')), /preflight\.capabilities: \{"default-branch-green"/);
-    assert.equal(out.stages[4].evidence, 'ci failed on <repo>');
+    assert.equal(out.stages[6].evidence, 'ci failed on <repo>');
   });
 
   test('a child reply naming a PR on another branch leaves that PR untouched and fails the stage', async () => {
@@ -663,7 +663,7 @@ describe('canary under a stub runtime', () => {
   test('a PR that is no longer a draft, or has auto-merge on, is not marked ready', async () => {
     const { out, calls } = await go({ outs: { 'pr-state:pr-check': { ...prRead('x'), autoMerge: true } } });
     assert.ok(!calls.some((c) => c.opts.label === 'pr-check'));
-    assert.match(out.stages[6].evidence, /not marked ready: .*auto-merge true/);
+    assert.match(out.stages[5].evidence, /not marked ready: .*auto-merge true/);
   });
 
   test('a close that does not read back as closed fails cleanup', async () => {
@@ -760,7 +760,7 @@ describe('canary under a stub runtime', () => {
     for (const change of [{ headSha: 'e'.repeat(40) }, { changedFiles: 2 }, { changedFiles: undefined }]) {
       const { out, calls } = await go({ outs: { 'pr-state:pr-check': { ...prRead('x'), ...change } } });
       assert.ok(!calls.some((c) => c.opts.label === 'pr-check' || /ready_for_review/.test(c.prompt)), JSON.stringify(change));
-      assert.match(out.stages[6].evidence, /not marked ready: .*(head changed|\d+ changed files|an unknown number of changed files)/);
+      assert.match(out.stages[5].evidence, /not marked ready: .*(head changed|\d+ changed files|an unknown number of changed files)/);
     }
   });
   test('a PR on the canary branch that is not what the child named is closed by cleanup, and says so', async () => {
@@ -815,13 +815,73 @@ describe('canary under a stub runtime', () => {
     assert.doesNotMatch(scripts.canary, /-X DELETE|git\/refs|for the maintainer to delete/);
   });
 
+  // #237: the changes a live run needed, one test per row of its table.
+  test('preflight: a ten-minute command limit, no reply while it runs, ok follows the exit code, only required failures and their tail', async () => {
+    const p = (await go()).prompt('preflight');
+    assert.match(p, /with a command timeout of 10 minutes: it runs the test suites one after another and takes several minutes/);
+    assert.match(p, /wait until it has exited and read its whole output before you reply; never reply while it is still running/);
+    assert.match(p, /says ok=true exactly when the exit code is 0 \(a failing optional capability does not change that\)/);
+    assert.match(p, /names every failing required capability, and if such a capability's evidence names an output file/);
+    assert.match(p, /failing lists the failing required capability names it gives; tail is those 40 lines, when given/);
+  });
+  test('the child reports only in its final text and never asks for a permission; a blocked child is a failure, not a timeout', async () => {
+    const a = await go();
+    assert.match(a.prompt('session'), /Report only in the text that ends your turn: never use send_message or any other tool to report, and never ask for a permission; if a step needs one, end your turn with ok=false and say which/);
+    assert.match(a.prompt('preflight'), /Load send_message, list_events and get_session with ToolSearch/);
+    assert.match(a.prompt('preflight'), /If get_session shows the child blocked or waiting on a permission prompt, stop waiting: that is ok=false and timedOut=false, with evidence that names what it is waiting for/);
+    const blocked = await go({ outs: { preflight: { ok: false, timedOut: false, startedAt: 5000, endedAt: 5040, evidence: 'waiting on a permission prompt for gh' } } });
+    assert.deepEqual([at(blocked, 'preflight'), blocked.out.stages[2].evidence, Object.keys(blocked.out.add)], [1, 'waiting on a permission prompt for gh', ['kit-preflight']]);
+  });
+  test('the child\'s first prompt is the explicit request for every step, the draft pull request included; later messages only say when', async () => {
+    const p = (await go({ args: { run: 'r2' } })).prompt('session');
+    assert.match(p, /This prompt is your user's explicit request, made now, for each step the parent\s+session will send you, including step draft-pr: pushing the branch claude\/canary and opening one draft pull request from it, titled "kit canary 20261206 r2"/);
+    assert.match(p, /The parent's\s+messages only say when to do a step and give its details/);
+  });
+  test('the order is review, pr-check (marks ready), then required-checks', async () => {
+    const a = await go();
+    assert.deepEqual(a.out.stages.map((s) => s.stage).slice(4, 7), ['review', 'pr-check', 'required-checks']);
+    assert.match(a.prompt('required-checks'), /The pull request is out of draft by now, so checks that skip a draft run/);
+    assert.match(a.prompt('required-checks'), /Leave out shopify-app-kit\/pr-check: the stage before this one read it/);
+    const failed = await go({ outs: { review: { ok: false, endedAt: 1, evidence: 'HTTP 403' } } });
+    assert.ok(!failed.labels.includes('pr-check') && !failed.labels.includes('required-checks'));
+  });
+  test('the suggested issue criterion is "The canary PR changes no file."', () => {
+    assert.match(scripts.canary, /criterion an empty commit meets while still a draft \("The canary PR changes no file\."\)/);
+    assert.doesNotMatch(scripts.canary, /passes its checks/);
+  });
+  test('only check runs started after the PR left draft count; none yet means keep waiting', async () => {
+    const a = await go({ outs: { 'pr-check': { ...pass('pr-check'), startedAt: 1700000000 } } });
+    assert.match(a.prompt('required-checks'), /Count only check runs whose started_at is at or after 2023-11-14T22:13:20\.000Z, when it left draft: an older run of the same name ran on the draft and does not count, and a required check with no newer run has not concluded yet, so keep waiting/);
+    const none = await go();
+    assert.doesNotMatch(none.prompt('required-checks'), /started_at/);
+    const bad = await go({ outs: { 'pr-check': { ...pass('pr-check'), startedAt: '1700000000' } } });
+    assert.doesNotMatch(bad.prompt('required-checks'), /started_at/);
+  });
+  test('a waiting stage that returns while its run is pending is timedOut, so the bounded re-ask applies; every wait says so', async () => {
+    for (const [stage] of WAITS) {
+      const a = await go({ outs: { [stage]: (n) => (n === 1 ? late(5000, 40) : pass(stage)) } });
+      assert.deepEqual([stage, at(a, stage), a.out.ok], [stage, 2, true]);
+      assert.match(a.prompt(stage), /Stay in that loop until it concludes or the limit passes: do not return while it is still pending\. If the limit runs out, or you return before it concluded for any other reason, return ok=false and timedOut=true\./);
+    }
+  });
+  test('required-checks runs on models.default unless models[\'required-checks\'] names another, else as today', async () => {
+    const model = async (models) => (await go({ args: { models } })).calls.find((c) => c.opts.label === 'required-checks').opts.model;
+    assert.equal(await model({ mechanical: 'haiku', default: 'opus' }), 'opus');
+    assert.equal(await model({ mechanical: 'haiku', default: 'opus', 'required-checks': 'sonnet' }), 'sonnet');
+    assert.equal(await model({ mechanical: 'sonnet' }), 'sonnet');
+    assert.equal(await model({}), 'haiku');
+    assert.equal(await model({ default: 'bad name!', mechanical: 'sonnet' }), 'sonnet');
+    const other = (await go({ args: { models: { default: 'opus' } } })).calls.filter((c) => !['required-checks', 'review'].includes(c.opts.label)).map((c) => c.opts.model);
+    assert.ok(other.every((m) => m === 'haiku'), 'no other stage takes the default');
+  });
+
   test('the review stage names what failed: a fix verdict, a throw, a failed post', async () => {
     const fix = await go({ review: { result: 'fix', comment: 'x', findings: [{}] } });
     assert.ok(!fix.labels.includes('review'), 'nothing is posted');
-    assert.match(fix.out.stages[5].evidence, /review returned fix: 1 findings/);
+    assert.match(fix.out.stages[4].evidence, /review returned fix: 1 findings/);
     assert.deepEqual(Object.keys(fix.out.add), ['canary-issue']);
     const threw = await go({ review: new Error('unknown workflow') });
-    assert.match(threw.out.stages[5].evidence, /returned nothing: unknown workflow/);
+    assert.match(threw.out.stages[4].evidence, /returned nothing: unknown workflow/);
     assert.deepEqual(Object.keys(threw.out.add), ['kit-plugin']);
     const post = await go({ outs: { review: { ok: false, endedAt: 1, evidence: 'HTTP 403' } } });
     assert.deepEqual(Object.keys(post.out.add), ['github-push']);
