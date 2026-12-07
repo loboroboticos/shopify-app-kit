@@ -5,6 +5,23 @@ vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that 
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
 hook, workflow or routine"). Sections up to 0.10.0, and 0.13.0, are compacted; `git log -p CHANGELOG.md` has their full text.
 
+## 0.23.23
+
+The canary is the one that passed: a live run in a consumer passed every stage (issue, session, preflight, draft-pr,
+review, pr-check, required-checks, cleanup) with this file and left nothing behind. Each change answers one failure that
+run showed. Preflight is asked for a ten-minute command limit and not to reply while it runs; its ok follows the exit
+code, and only required failures are named, with their tail. The child reports only in its final text and never asks
+for a permission, a child the stage sees blocked is a failure and not a timeout, and its first prompt is the explicit
+request for every step, the draft pull request included. The order is review, pr-check (which marks the PR ready), then
+required-checks, which counts only check runs started after the PR left draft and runs on `models.default` unless
+`models['required-checks']` names another. A waiting stage that returns while its run is pending is `timedOut`, so the
+bounded re-ask applies, except for the session stage, which is never asked again (a second ask could leave a second child
+session running). The cutoff for check runs is the first pr-check ask's start, and is used only when it lies between the
+previous stage's end and the pr-check stage's own end and is under 1e11; without one, required-checks is not asked and
+fails with that evidence. The PR read carries `merged`, and cleanup fails when the canary PR
+was merged. The suggested canary-issue criterion is "The canary PR changes no file."
+https://github.com/loboroboticos/shopify-app-kit/issues/237
+
 ## 0.23.22
 
 The canary fails only for something that happened and leaves nothing to tidy. Every stage that waits (session,
