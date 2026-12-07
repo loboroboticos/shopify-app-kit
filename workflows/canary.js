@@ -64,6 +64,7 @@ let pr = null
 let readyAt = null
 let session = null
 const sessions = [] // every child session id any ask returned: cleanup archives them all
+const FIRST = Symbol('first') // the start of the first ask of a stage that was asked again; set only by run()
 const TIMEOUT = Symbol('timeout') // set only by run() on a timeout it believed; a spread keeps it, a model's JSON cannot carry it
 // The table leaves the run: no repository, owner, issue, PR number or session id survives in it.
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -102,6 +103,7 @@ const PR_SCHEMA = {
     headRepo: { type: 'string' },
     headSha: { type: 'string' },
     changedFiles: { type: 'integer' },
+    merged: { type: 'boolean' },
     draft: { type: 'boolean' },
     autoMerge: { type: 'boolean' },
     state: { type: 'string' },
@@ -147,25 +149,25 @@ const record = (stage, out, need = true, capability = null) => {
 // minutes: the window a stage that waits was given. Its `timedOut` is believed only when its own timestamps show the window
 // passed (the start not before the previous stage's end, the span under twice the window) or after REASKS asks again; the
 // script then writes the evidence itself.
-const run = async (stage, phaseName, prompt, minutes = 0) => {
+const run = async (stage, phaseName, prompt, minutes = 0, reasks = REASKS) => {
   let from, bad = false
   for (let i = 0; ; i++) {
     const out = await agent(`Run \`date +%s\` first and return it as startedAt.\n${prompt}\n\n${DATA}\n${CLOCK}`, { label: stage, phase: phaseName, model: modelFor(stage), schema: STAGE_SCHEMA })
     if (/^[\w-]{1,128}$/.test(out?.sessionId || '') && !sessions.includes(out.sessionId)) sessions.push(out.sessionId)
-    if (!minutes || out?.ok !== false || out.timedOut !== true) { if (i) log(`${stage}: ${i} re-asks used`); return out }
+    if (!minutes || out?.ok !== false || out.timedOut !== true) { if (i) log(`${stage}: ${i} re-asks used`); return i ? { ...out, [FIRST]: from } : out }
     const span = out.endedAt - out.startedAt, seen = Number.isInteger(out.startedAt) && Number.isInteger(out.endedAt) && out.startedAt >= (last ?? 0) && span >= 0 && span < 120 * minutes
     bad ||= !seen
     from ??= out.startedAt
     const done = (evidence) => { if (i) log(`${stage}: ${i} re-asks used`); return { ...out, evidence, [TIMEOUT]: true } }
     if (seen && span >= 60 * minutes) return done(`no reply in ${minutes} minutes (${span}s measured)`)
-    if (i === REASKS) return done(`no reply after ${i + 1} asks (${bad ? 'timestamps unusable' : `${out.endedAt - from}s measured`}), under the ${minutes}-minute window`)
+    if (i === reasks) return done(`no reply after ${i + 1} asks (${bad ? 'timestamps unusable' : `${out.endedAt - from}s measured`}), under the ${minutes}-minute window`)
     log(`${stage}: no reply after ${seen ? span : 'unknown'}s, under the ${minutes}-minute window; asking again (${i + 1} of ${REASKS})`)
   }
 }
 // Read one PR (by number, or the open one whose head is the canary branch) and return its fields as GitHub gives them.
 const readPr = (label, phaseName, n) => agent(`Read one pull request in ${repo} and return its fields exactly as GitHub gives them; change nothing.
 ${n ? `\`gh api repos/${repo}/pulls/${n}\`` : `\`gh api "repos/${repo}/pulls?head=${owner}:${branch}&state=open"\` and take the first entry`}: found (false when there is none),
-number, headRef (.head.ref), headRepo (.head.repo.full_name), headSha (.head.sha), changedFiles (.changed_files), draft, autoMerge (true when .auto_merge is not null), state.
+number, headRef (.head.ref), headRepo (.head.repo.full_name), headSha (.head.sha), changedFiles (.changed_files), merged (.merged), draft, autoMerge (true when .auto_merge is not null), state.
 ${DATA}`, { label, phase: phaseName, model: modelFor('pr-state'), schema: PR_SCHEMA })
 const lower = (x) => String(x ?? '').toLowerCase()
 // The canary's own PR: its head is the canary branch in this repository (a fork's branch of the same name is not).
@@ -230,7 +232,7 @@ try {
   ${CHILD}
   Reply "CANARY ready ok=true" once you have read this.
   Then poll get_session until the session is idle. ${WAIT('it', 10)} ok is true when it was created and went idle without
-  failing; sessionId is its id; evidence names its status_bucket and how long it took to start.`, 10)
+  failing; sessionId is its id; evidence names its status_bucket and how long it took to start.`, 10, 0)
   session = started && /^[\w-]{1,128}$/.test(started.sessionId || '') ? started.sessionId : null
   const stray = started && started.sessionId && !session ? String(started.sessionId).slice(0, 64) : ''
   if (stray) log(`the child session id came back in an unexpected shape and is not archived; archive it by hand: ${JSON.stringify(stray)}`)
@@ -280,11 +282,13 @@ try {
     current = 'pr-check'
     const before = await readPr('pr-state:pr-check', 'Gate', pr)
     if (ours(before) && before.number === pr && before.draft === true && before.autoMerge === false && before.headSha === sha && before.changedFiles === 0) {
+      const prev = last
       const marked = await run('pr-check', 'Gate', `pr-check skips a draft, so mark pull request ${pr} in ${repo} ready for review:
   \`gh api -X POST repos/${repo}/pulls/${pr}/ccr/ready_for_review\`. Never merge it. Then read
   \`gh api repos/${repo}/commits/${sha}/status\` until the ${PR_CHECK} context is there. ${WAIT('it', 10)}
   ok is true when its state is success; evidence is its state and description.`, 10)
-      if (Number.isInteger(marked?.startedAt)) readyAt = marked.startedAt // checks that started before this ran on the draft
+      const t = marked?.[FIRST] ?? marked?.startedAt // the first ask's start: checks that started before it ran on the draft
+      if (Number.isInteger(t) && t >= (prev ?? 0) && t <= marked.endedAt) readyAt = t
       ok = record('pr-check', marked)
     } else {
       ok = record('pr-check', { ok: false, evidence: `PR ${pr} was not marked ready: its read showed head ${before?.headRef || 'unknown'}, draft ${before?.draft}, auto-merge ${before?.autoMerge}, head ${before?.headSha === sha ? 'as reviewed' : 'changed'}, ${before?.changedFiles ?? 'an unknown number of'} changed files` })
@@ -319,9 +323,9 @@ try {
 ok is true when step 1 succeeded or had nothing to close, and the session is archived (or there was none).`)
   const known = close || pr
   const after = close ? await readPr('pr-state:closed', 'Cleanup', close) : mine ? target : null
-  const shut = Boolean(after && ours(after) && after.number === known && lower(after.state) === 'closed')
+  const shut = Boolean(after && ours(after) && after.number === known && lower(after.state) === 'closed' && after.merged === false)
   if (known && !shut) log(`cleanup could not show PR ${known} closed; close it by hand`)
-  record('cleanup', known && !shut ? { ...(cleaned || {}), ok: false, evidence: `PR ${known} is not shown closed (its read: ${after ? lower(after.state) || 'no state' : 'not found or not the canary branch'}); close it by hand. ${cleaned?.evidence || ''}` } : cleaned)
+  record('cleanup', known && !shut ? { ...(cleaned || {}), ok: false, evidence: after?.merged === true ? `PR ${known} was merged` : `PR ${known} is not shown closed (its read: ${after ? lower(after.state) || 'no state' : 'not found or not the canary branch'}); close it by hand. ${cleaned?.evidence || ''}` } : cleaned)
 } catch (e) {
   if (pr || sessions.length) log(`cleanup threw;${pr ? ` close PR ${pr}` : ''}${pr && sessions.length ? ' and' : ''}${sessions.length ? ` archive sessions ${sessions.join(', ')}` : ''} by hand`)
   record('cleanup', { ok: false, evidence: `the cleanup stage threw: ${String((e && e.message) || e)}${pr ? `; PR ${pr} is not shown closed, close it by hand` : ''}` })

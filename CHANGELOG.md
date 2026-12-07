@@ -15,7 +15,10 @@ for a permission, a child the stage sees blocked is a failure and not a timeout,
 request for every step, the draft pull request included. The order is review, pr-check (which marks the PR ready), then
 required-checks, which counts only check runs started after the PR left draft and runs on `models.default` unless
 `models['required-checks']` names another. A waiting stage that returns while its run is pending is `timedOut`, so the
-bounded re-ask applies. The suggested canary-issue criterion is "The canary PR changes no file."
+bounded re-ask applies, except for the session stage, which is never asked again (a second ask could leave a second child
+session running). The cutoff for check runs is the first pr-check ask's start, and is used only when it lies between the
+previous stage's end and the pr-check stage's own end. The PR read carries `merged`, and cleanup fails when the canary PR
+was merged. The suggested canary-issue criterion is "The canary PR changes no file."
 https://github.com/loboroboticos/shopify-app-kit/issues/237
 
 ## 0.23.22
