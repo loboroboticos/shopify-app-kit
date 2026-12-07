@@ -697,7 +697,12 @@ describe('canary under a stub runtime', () => {
     const tail = Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n');
     const a = await go({ outs: { preflight: { ok: false, endedAt: 1, evidence: 'exit 1', failing: ['unit'], tail } } });
     assert.match(a.prompt('preflight'), /last 40 lines/);
-    assert.ok(a.out.stages[2].evidence.includes('line 39') && a.out.stages[2].evidence.includes('line 0'));
+    assert.equal(a.out.tail, tail);
+    assert.ok(!JSON.stringify(a.out.stages).includes('line 39'), 'the tail is outside the stage table');
+    const long = Array.from({ length: 40 }, (_, i) => `${String(i).padStart(2, '0')} ${'x'.repeat(200)}`).join('\n');
+    const b = await go({ outs: { preflight: { ok: false, endedAt: 1, evidence: 'exit 1', failing: ['unit'], tail: long } } });
+    assert.equal(b.out.tail.length, 3500);
+    assert.ok(b.out.tail.endsWith('39 ' + 'x'.repeat(200)), 'the end of the output is kept');
   });
 
   test('the review stage names what failed: a fix verdict, a throw, a failed post', async () => {

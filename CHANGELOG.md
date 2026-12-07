@@ -7,10 +7,13 @@ hook, workflow or routine"). Sections up to 0.10.0, and 0.13.0, are compacted; `
 
 ## 0.23.21
 
-`preflight --full` runs the full-tier `command` probes one at a time, in manifest order, so a consumer's test suites no
-longer compete for one small container; every other probe still starts at once, and a fast run and `--hook` are
-unchanged. A `command` probe that fails or times out keeps its captured output in a file (the session directory, or the
-temp directory) and its evidence names it, `(output: <path>)`. The canary's preflight stage reports the last 40 lines.
+`preflight --full` runs the full-tier `command` probes one at a time, in manifest order, across every consumer in the
+run, so a consumer's test suites no longer compete for one small container; every other probe still starts at once.
+A `command` probe that fails or times out keeps its captured output in a file, one per capability (name cut to 64
+characters), in a directory made for the run under the system temp directory, never the session directory or the
+consumer's checkout; its evidence ends `(output: <path>)`. A fast run and `--hook` are unchanged: `--hook` prints what
+it printed before and writes no file. The canary returns the last 3500 characters of that output as its own `tail`
+field, outside the stage table, and it stays in the consumer.
 Evidence: a consumer's first canary run failed preflight on a load-only failure whose evidence did not name the test.
 https://github.com/loboroboticos/shopify-app-kit/issues/233
 

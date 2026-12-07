@@ -70,6 +70,7 @@ const exec = (cmd, args, { cwd, timeout }) => new Promise((resolve) => {
   p.on('close', (status) => fin({ status }));
 });
 const secs = (ms) => `${ms / 1000}s`;
+let chain = Promise.resolve(), outDir = null, seq = 0; // full-tier command probes queue on chain, across consumers; a failure's output goes in outDir
 
 // A small JSON Schema walk over the keywords schemas/shopify-app.v1.schema.json uses; the problems as strings.
 function schemaErrors(v, s, root, at = '$') {
@@ -157,9 +158,9 @@ const PROBES = {
     if (!inside(cwd, ctx.root)) return { status: 'fail', evidence: `cwd ${c.cwd} is outside the consumer root` };
     const ms = ctx.limit(Number(c.timeout ?? 600) * 1000);
     const r = await exec('bash', ['-c', `exec 2>&1\n${c.run}`], { cwd, timeout: ms });
-    const keep = () => { // a failure's captured output (the tail exec kept), beside the session directory or in the temp directory; never in the consumer
-      const d = ctx.sessionDir && !inside(ctx.sessionDir, ctx.root) ? ctx.sessionDir : os.tmpdir(), f = path.join(d, `kit-preflight-${ctx.name.replace(/[^\w.-]/g, '_')}-${process.hrtime.bigint()}.log`);
-      try { fs.writeFileSync(f, r.stdout); return ` (output: ${f})`; } catch { return ''; }
+    const keep = () => { // a failure's captured output (the tail exec kept): one file per capability in a directory made for this run under the temp directory; --hook writes none
+      if (ctx.hook) return '';
+      try { outDir ??= fs.mkdtempSync(path.join(os.tmpdir(), 'kit-preflight-')); const f = path.join(outDir, `${ctx.name.replace(/[^\w.-]/g, '_').slice(0, 64)}.${seq++}.log`); fs.writeFileSync(f, r.stdout); return ` (output: ${f})`; } catch { return ''; }
     };
     if (r.timedOut) return { status: 'fail', evidence: `timed out after ${secs(ms)}: ${lastLine(r.stdout)}${keep()}` };
     if (r.error) return { status: 'fail', evidence: r.error.message };
@@ -182,7 +183,6 @@ async function check(consumer, opts, sessionDir) {
   const pf = m?.preflight && typeof m.preflight === 'object' ? m.preflight : {};
   const own = Object.entries(pf.capabilities ?? {}); // kit-version and single-repo are built in: they run on every manifest
   const caps = [...own, ...BUILT_IN.map((b) => [b, { probe: b }])].filter(([name]) => !opts.only || opts.only.includes(name));
-  let chain = Promise.resolve(); // full-tier command probes queue here
   const results = await Promise.all(caps.map(([name, raw]) => {
     const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const tier = c.tier ?? (FULL_BY_DEFAULT.includes(c.probe) ? 'full' : 'fast');
@@ -195,7 +195,7 @@ async function check(consumer, opts, sessionDir) {
         if (!PROBES[c.probe]) return { status: 'fail', evidence: `unknown probe type ${JSON.stringify(c.probe)}` };
         const [field, kind] = NEEDS[c.probe] ?? [];
         if (field && !(kind === 'array' ? Array.isArray(c[field]) && c[field].length : typeof c[field] === 'string' && c[field])) return { status: 'fail', evidence: `probe ${c.probe} needs ${field} (${kind === 'array' ? 'a non-empty array of names' : 'a string'})` };
-        return await PROBES[c.probe](c, { root: consumer.root, sessionDir, name, manifest: m, limit: (ms) => (opts.hook ? Math.min(ms, PROBE_MS) : ms) });
+        return await PROBES[c.probe](c, { root: consumer.root, sessionDir, name, hook: opts.hook, manifest: m, limit: (ms) => (opts.hook ? Math.min(ms, PROBE_MS) : ms) });
       } catch (e) { return { status: 'fail', evidence: `probe error: ${trunc(e.message)}` }; }
     };
     return (c.probe === 'command' && tier === 'full' ? (chain = chain.then(run)) : run()).then((r) => ({ ...base, ...r }));

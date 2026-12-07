@@ -357,14 +357,16 @@ describe('preflight command probes run one at a time and keep a failed probe\'s 
     const file = failed.evidence.match(/^exit 4: second \(output: (.+)\)$/)?.[1];
     assert.ok(file, failed.evidence);
     assert.equal(fs.readFileSync(file, 'utf8'), 'first\nsecond\n');
-    assert.equal(path.dirname(file), dir);
-    assert.match(path.basename(file), /^kit-preflight-x/);
+    assert.equal(path.dirname(path.dirname(file)), dir, 'a directory made for the run, under the temp directory');
+    assert.match(path.basename(path.dirname(file)), /^kit-preflight-/);
+    assert.match(path.basename(file), /^x\.\d+\.log$/);
     const hung = one({ probe: 'command', run: 'echo started; sleep 5', timeout: 1 }, ['--full'], { env });
     assert.match(hung.evidence, /^timed out after 1s: started \(output: .+\)$/);
-    assert.equal(fs.readdirSync(dir).length, 2);
+    const files = (d) => fs.readdirSync(d).flatMap((f) => (fs.statSync(path.join(d, f)).isDirectory() ? files(path.join(d, f)) : [f]));
+    assert.equal(files(dir).length, 2);
     const ok = one({ probe: 'command', run: 'echo fine' }, ['--full'], { env });
     assert.equal(ok.evidence, 'fine');
-    assert.equal(fs.readdirSync(dir).length, 2, 'a pass writes no file');
+    assert.equal(files(dir).length, 2, 'a pass writes no file');
   });
 
   test('the file name is made safe for a path, and the file stays out of the consumer', () => {
@@ -372,7 +374,31 @@ describe('preflight command probes run one at a time and keep a failed probe\'s 
     const root = consumer({ capabilities: { 'a/../b c': { probe: 'command', run: 'exit 1' } } });
     const r = pf(['--json', '--full', '--root', root], { env: { TMPDIR: dir }, cwd: root });
     const file = json(r).consumers[0].capabilities.find((c) => c.name === 'a/../b c').evidence.match(/\(output: (.+)\)$/)[1];
-    assert.equal(path.dirname(file), dir);
+    assert.equal(path.dirname(path.dirname(file)), dir);
     assert.ok(!fs.readdirSync(root).some((f) => f.startsWith('kit-preflight')));
+  });
+  test('two consumers\' full-tier commands do not overlap either', () => {
+    const parent = fs.mkdtempSync(path.join(tmp, 'two-'));
+    const log = path.join(tmp, `timeline-${n++}`);
+    for (const id of ['a', 'b']) consumer({ capabilities: { x: { probe: 'command', run: `echo s${id} >> ${log}; sleep 0.4; echo e${id} >> ${log}` } } }, { parent, name: id });
+    pf(['--json', '--full'], { cwd: parent });
+    assert.deepEqual(lines(log), ['sa', 'ea', 'sb', 'eb']);
+  });
+
+  test('--hook prints what it printed before and writes no file, even for a failing fast-tier command', () => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'out-'));
+    const cwd = consumer({ capabilities: { bad: { probe: 'command', tier: 'fast', run: 'echo nope; exit 2' } } });
+    const r = pf(['--hook'], { cwd, input: { cwd }, env: { TMPDIR: dir } });
+    assert.match(r.stdout, /^- bad: exit 2: nope; fix/m);
+    assert.doesNotMatch(r.stdout, /output:/);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  });
+
+  test('a 260-character capability name still names a file, cut to 64 characters', () => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'out-'));
+    const ev = cap(pf(['--json', '--full', '--root', consumer({ capabilities: { ['n'.repeat(260)]: { probe: 'command', run: 'echo x; exit 1' } } })], { env: { TMPDIR: dir } }), 'n'.repeat(260)).evidence;
+    const file = ev.match(/\(output: (.+)\)$/)[1];
+    assert.ok(path.basename(file).startsWith('n'.repeat(64) + '.') && !path.basename(file).startsWith('n'.repeat(65)));
+    assert.equal(fs.readFileSync(file, 'utf8'), 'x\n');
   });
 });
