@@ -1,6 +1,6 @@
 <!-- docs/adr/SEEDS.md (shopify-app-kit template)
      The decisions a new Shopify app takes before Phase 1, one record each, even when the answer is the family
-     default. Titles and questions only; the answers are the records. Drawn from the kit's admin-api, tenancy
+     default. Titles and questions only; the answers are the records. Drawn from the kit's tenancy
      and mcp-connector references. Delete an entry here once its record exists. -->
 
 # Seed decisions

@@ -1,25 +1,23 @@
 {
   "$comment": "The kit's size ceilings; scripts/ratchet.mjs holds them (--check fails over a ceiling or more than 2% under one; --write lowers, never raises). A raise, or a changed definition, sets a new `reason`: the consumer need that paid for the room.",
   "ratchets": {
-    "dir/agents": { "metric": "lines", "glob": "agents/**", "max": 799, "reason": "skills/admin-ux holds the Built for Shopify 4.1 to 4.3 checks, https://github.com/loboroboticos/shopify-app-kit/issues/195" },
+    "dir/agents": { "metric": "lines", "glob": "agents/**", "max": 161, "reason": "skills/admin-ux holds the Built for Shopify 4.1 to 4.3 checks, https://github.com/loboroboticos/shopify-app-kit/issues/195" },
     "dir/docs": { "metric": "lines", "glob": "docs/**", "max": 189 },
-    "dir/hooks": { "metric": "lines", "glob": "hooks/**", "max": 2903, "reason": "serial full-tier command probes and the failed probe's output file, https://github.com/loboroboticos/shopify-app-kit/issues/233" },
+    "dir/hooks": { "metric": "lines", "glob": "hooks/**", "max": 2285, "reason": "serial full-tier command probes and the failed probe's output file, https://github.com/loboroboticos/shopify-app-kit/issues/233" },
     "dir/lessons": { "metric": "lines", "glob": "lessons/**", "max": 45 },
-    "dir/routines": { "metric": "lines", "glob": "routines/**", "max": 714 },
-    "dir/schemas": { "metric": "lines", "glob": "schemas/**", "max": 334, "reason": "review.uiExcept: its schema entry, a fixture per row of the issue table and its CHANGELOG entry, https://github.com/loboroboticos/shopify-app-kit/issues/227" },
+    "dir/schemas": { "metric": "lines", "glob": "schemas/**", "max": 329, "reason": "review.uiExcept: its schema entry, a fixture per row of the issue table and its CHANGELOG entry, https://github.com/loboroboticos/shopify-app-kit/issues/227" },
     "dir/scripts": { "metric": "lines", "glob": "scripts/**", "max": 656, "reason": "issue 196: the changelog watch script (https://github.com/loboroboticos/shopify-app-kit/issues/196)" },
-    "dir/skills": { "metric": "lines", "glob": "skills/**", "max": 3653, "reason": "the lane skill fits CI that skips drafts and the repository merge button, https://github.com/loboroboticos/shopify-app-kit/issues/226" },
-    "dir/templates": { "metric": "lines", "glob": "templates/**", "max": 1581, "reason": "issue 192: the deny rules, setup-script.sh and their README rows (https://github.com/loboroboticos/shopify-app-kit/issues/192)" },
-    "dir/test": { "metric": "lines", "glob": "test/**", "max": 6514, "reason": "a test per row of the live-run table and the stage order they moved, https://github.com/loboroboticos/shopify-app-kit/issues/237" },
-    "dir/workflows": { "metric": "lines", "glob": "workflows/**", "max": 1640, "reason": "the changes a live run needed, canary.js 336 lines, https://github.com/loboroboticos/shopify-app-kit/issues/237" },
-    "file/README.md": { "metric": "lines", "glob": "README.md", "max": 394 },
+    "dir/skills": { "metric": "lines", "glob": "skills/**", "max": 2725, "reason": "the lane skill fits CI that skips drafts and the repository merge button, https://github.com/loboroboticos/shopify-app-kit/issues/226" },
+    "dir/templates": { "metric": "lines", "glob": "templates/**", "max": 1531, "reason": "issue 192: the deny rules, setup-script.sh and their README rows (https://github.com/loboroboticos/shopify-app-kit/issues/192)" },
+    "dir/test": { "metric": "lines", "glob": "test/**", "max": 4987, "reason": "a test per row of the live-run table and the stage order they moved, https://github.com/loboroboticos/shopify-app-kit/issues/237" },
+    "dir/workflows": { "metric": "lines", "glob": "workflows/**", "max": 550, "reason": "the changes a live run needed, canary.js 336 lines, https://github.com/loboroboticos/shopify-app-kit/issues/237" },
+    "file/README.md": { "metric": "lines", "glob": "README.md", "max": 264 },
     "file/hooks/pr-check.mjs": { "metric": "lines", "glob": "hooks/pr-check.mjs", "max": 221, "reason": "the batch, guardedExcept and ui-yes rules of pr-check and their review round (https://github.com/loboroboticos/shopify-app-kit/pull/221), https://github.com/loboroboticos/shopify-app-kit/issues/208 https://github.com/loboroboticos/shopify-app-kit/issues/213 https://github.com/loboroboticos/shopify-app-kit/issues/218" },
-    "file/CHANGELOG.md": { "metric": "lines", "glob": "CHANGELOG.md", "max": 1156, "reason": "the 0.23.23 entry, https://github.com/loboroboticos/shopify-app-kit/issues/237" },
-    "file/.claude/rules/kit.md": { "metric": "lines", "glob": ".claude/rules/kit.md", "max": 38 },
+    "file/CHANGELOG.md": { "metric": "lines", "glob": "CHANGELOG.md", "max": 1117, "reason": "the 0.23.23 entry, https://github.com/loboroboticos/shopify-app-kit/issues/237" },
+    "file/.claude/rules/kit.md": { "metric": "lines", "glob": ".claude/rules/kit.md", "max": 37 },
     "class/skill": { "metric": "lines", "glob": "skills/*/SKILL.md", "per": "file", "max": 60 },
     "class/reference": { "metric": "lines", "glob": "skills/*/references/*", "per": "file", "max": 149 },
-    "class/agent": { "metric": "lines", "glob": "agents/*", "per": "file", "max": 138 },
-    "class/routine": { "metric": "lines", "glob": ["routines/*", "!routines/REGISTRY.md"], "per": "file", "max": 106 },
-    "always-loaded": { "metric": "always-loaded", "max": 17695, "reason": "the lane skill, its reference, its parity test and the 0.23.14 entry, https://github.com/loboroboticos/shopify-app-kit/issues/194" }
+    "class/agent": { "metric": "lines", "glob": "agents/*", "per": "file", "max": 36 },
+    "always-loaded": { "metric": "always-loaded", "max": 5494, "reason": "skills with disable-model-invocation: true no longer count (their description is not in context); the kit now measures what a session loads, https://github.com/loboroboticos/shopify-app-kit/issues/199" }
   }
 }

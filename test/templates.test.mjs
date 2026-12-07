@@ -274,16 +274,6 @@ describe('templates/', () => {
     }
   });
 
-  test('the work-item issue template carries every executor rung and the irreversibility check', () => {
-    const text = read('.github/ISSUE_TEMPLATE/work-item.md');
-    for (const rung of ['code only', '`agent:ci`', '`agent:cloud`', '`agent:local`', 'Bootstrap: #__', '`human:decision`', '`human:account`', '`human:legal`']) {
-      assert.ok(text.includes(rung), rung);
-    }
-    assert.match(text, /more than one group\? Split/);
-    assert.match(text, /## Irreversibility check/);
-    assert.match(text, /real charge/);
-  });
-
   test('the PR, release PR, commit and issue-form templates carry their fields', () => {
     const pr = read('.github/pull_request_template.md');
     for (const h of ['## What changed and why', 'Verified:', 'Not run:', 'Surprises:', 'Closes #__']) assert.ok(pr.includes(h), h);
@@ -301,14 +291,6 @@ describe('templates/', () => {
     const ui = labelsOf('.github/ISSUE_TEMPLATE/ui-item.yml');
     for (const l of [...common, 'Screen', 'Merchant job', 'Primary action', 'States', 'Mobile acceptance criteria', 'Exact copy', 'Owner has seen it']) assert.ok(ui.includes(l), `ui-item.yml: ${l}`);
     for (const f of ['work-item.yml', 'ui-item.yml']) assert.match(read(`.github/ISSUE_TEMPLATE/${f}`), /^name: .+\ndescription: .+\nbody:\n/m, f);
-  });
-
-  test('work-item.md is deprecated in the README and the CHANGELOG', () => {
-    assert.match(readme, /`\.github\/ISSUE_TEMPLATE\/work-item\.md` \| Deprecated/);
-    const log = fs.readFileSync(path.join(kitRoot, 'CHANGELOG.md'), 'utf8');
-    const at = log.indexOf('## 0.23.2\n'); // not 0.23.23 and later
-    const dep = log.slice(log.indexOf('### Deprecated', at), log.indexOf('### Budget', at));
-    assert.match(dep, /ISSUE_TEMPLATE\/work-item\.md/);
   });
 
   test('.env.example holds placeholders only and marks every variable', () => {
@@ -402,14 +384,6 @@ describe('templates/', () => {
     assert.match(unpinned.stdout, /no kit\.version/);
     assert.doesNotMatch(calls(), /marketplace add/);
     fs.rmSync(home, { recursive: true, force: true });
-  });
-
-  test('.claudeignore keeps graphify-out/ out of context and says where it lives', () => {
-    const text = read('.claudeignore');
-    assert.match(text, /^graphify-out\/$/m);
-    assert.match(text, /the graph branch/);
-    assert.match(text, /\.gitignore/);
-    assert.ok(text.split('\n').filter((l) => l && !l.startsWith('#')).every((l) => l === 'graphify-out/'), 'only graphify-out/ is ignored by default');
   });
 
   test('the rule seeds are short and path-scoped; CLAUDE.md is short and says why', () => {

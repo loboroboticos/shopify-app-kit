@@ -3,7 +3,7 @@
 Offline access tokens used to live forever; for public apps they now expire (which apps, from when, and the
 lifetimes are the companion's `shopify-dev` facts). Obtaining a new token immediately invalidates the previous
 refresh token, so there is one live refreshable token per app per store and refresh is a concurrency problem.
-The manifest records the posture as `auth.expiringOfflineTokens`; the `doctor` prints it.
+The manifest records the posture as `auth.expiringOfflineTokens`.
 
 ## Migrating existing installs
 

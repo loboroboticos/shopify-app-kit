@@ -17,16 +17,16 @@
 5. Add cases to `test/hooks.test.mjs` (both fixtures, blocked and allowed, prose false positives) and document the
    manifest keys it reads in the README's manifest contract. New manifest keys go into the schema additively.
 6. Register it everywhere a consumer learns the guard list: the `sync` skill's settings snippet and its "one entry
-   per guard" sentence, `skills/doctor/SKILL.md` step 4, the README's "What you get" table and adoption snippet,
+   per guard" sentence, the README's "What you get" table and adoption snippet,
    `templates/.claude/settings.json` (`test/templates.test.mjs` asserts it registers exactly the guards under
    `hooks/`), and a line in `templates/CLAUDE.md`'s hard constraints. `apply-overlay.mjs` vendors `guard-*.sh` by
-   glob and `hooks/doctor.sh` checks registration by prefix, so neither lists guards by name.
+   glob, so it lists no guard by name.
 
 ## Add a skill
 
 Create `skills/<name>/SKILL.md` with frontmatter `name` (= directory), `description` (≤ 1024 chars, includes
 "Use when"), optional `allowed-tools`, and `disable-model-invocation: true` for skills that only a person should
-invoke, never one a routine's Tools field names (`test/routines.test.mjs` fails on it). Reference consumer files
+invoke. Reference consumer files
 by their path in the repo, through the `<root>` that `git rev-parse --show-toplevel` prints in a shell line, and
 kit files as `${CLAUDE_PLUGIN_ROOT}/...`. `test/skills-parity.test.mjs` checks the frontmatter and fails a SKILL.md
 that uses the project-directory variable in braces, which the loader fills with the session's launch directory.
@@ -47,9 +47,8 @@ carry no `Sources:` line (the parity test exempts them).
 Put agents in `agents/<name>.md` (frontmatter `name` = file name, `description` containing "Use when", `tools`,
 `disallowedTools: Edit, Write, NotebookEdit`). Review agents stay read-only (`test/agents-parity.test.mjs` rejects
 Write/Edit tools) and generic: the orchestrating skill or workflow passes the base, changed files and intent in the
-prompt, and the agent reads the manifest and keys its checks to manifest sections rather than to any repo. Roster
-agents (`design-review-*`, `qa-review-*`, the stack reviewers) also keep the four headings, the standing clause
-and the shared findings shape the parity test asserts.
+prompt, and the agent reads the manifest and keys its checks to manifest sections rather than to any repo. The specialist
+agents also keep the headings, the standing clause and the finding rules the parity test asserts.
 
 Put workflows in `workflows/<name>.js`: plain JavaScript (no TypeScript, no imports, no `Date.now`), the first
 statement a pure-literal `export const meta = { name, description, whenToUse, phases }` with `name` = file name
@@ -59,20 +58,3 @@ and a `whenToUse` containing "Use when"; only `.js` is loaded (`.mjs`/`.ts` are 
 `test/workflows-run.test.mjs` runs the script under a stub runtime with canned reviewer output, so add a case there
 for any new branch of logic. Any addition under `agents/`, `hooks/`, `skills/`, `schemas/`, `workflows/`,
 `lessons/` or `.claude-plugin/` requires a version bump (CI enforces it on PRs to `main`).
-
-## Add a routine
-
-A routine is one file `routines/<name>.md`: `# <name>`, one paragraph, then five header fields as a list
-(`- **Cadence:**` with the cron in backticks, `- **Environment:**`, `- **Tools:**`, `- **May touch:**`,
-`- **Never:**`), then `## Prompt` as the last section with the prompt text verbatim. The prompt goes unchanged
-into a routine made on the claude.ai routines page, each run a fresh session with the checkout
-(`routines/REGISTRY.md`, the maintainer's step; a trigger made from inside a session has no repository), so it
-is a complete standalone instruction: it starts by reading `.claude/shopify-app.json` (`branches.default`,
-`branches.protected`, `deploy.protectedWorkflows`) and `labels.json`, derives the repository from the git remote
-(never names one), says it never closes a `human:*` issue and never relabels `human:*` to `agent:*` except per
-R7, never dispatches a protected workflow, and opens at most one PR per run. Add its row to
-`routines/REGISTRY.md` (cron minute off the hour and distinct from the others; say in the row which products run
-it), and extend `test/routines.test.mjs` (the file list and the boundary phrases).
-Adding, removing or renaming a routine bumps the version (CI enforces it): the doctor checks `kit.routines` against
-the `routines/` of the installed version, which only a new version updates. A prompt edit alone needs no bump and no
-CHANGELOG line (`.claude/rules/kit.md`); its PR says which routines to re-paste.

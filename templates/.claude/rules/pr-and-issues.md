@@ -4,7 +4,7 @@ paths:
 ---
 
 <!-- .claude/rules/pr-and-issues.md (shopify-app-kit template). The executor ladder of
-     .github/ISSUE_TEMPLATE/work-item.md and the shape of a PR; reads branches.* from .claude/shopify-app.json. -->
+     .github/ISSUE_TEMPLATE/work-item.yml and the shape of a PR; reads branches.* from .claude/shopify-app.json. -->
 
 # PRs and issues
 
@@ -14,10 +14,10 @@ paths:
 - A session never does the work behind a `human:decision`, `human:account` or `human:legal` issue (real
   charges, production data outside a guarded script, one-way Shopify choices, brand or legal text). It may
   prepare the PR and say what the human must do; once the human has done it and the issue's close condition is
-  met, the session closes the issue; a routine never does (the kit's R7).
+  met, the session closes the issue; a scheduled task never does.
 - Ticked lines from more than one group mean the issue is split before work starts. Filing, scoring (one
-  priority, one ROI bucket) and relabelling follow the kit's `issue-filing` skill; the pinned maintainer's
-  queue issue is rewritten by the triage routine and carries no work type, priority or ROI.
+  priority, one ROI bucket) and relabelling follow `labels.json`; the pinned maintainer's
+  queue issue carries no work type, priority or ROI.
 - PRs target `branches.default`; `guard-protected-branch` blocks a push to or a merge into a protected branch.
   The promotion PR, when the repo has one, is opened by a session and landed by a human.
 - A PR body says what changed, which manifest keys or ADRs it touches, whether a migration is destructive, and

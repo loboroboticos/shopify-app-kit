@@ -5,7 +5,7 @@ criteria, three runs each:
 
 | Case | Reviewer |
 |---|---|
-| `kit-reviewer` | the kit's `shopify-app-kit:review-correctness` agent, launched as the `review` skill launches it |
+| `kit-reviewer` | the `shopify-app-kit:review-correctness` agent, launched as the `review` skill launched it; both left the kit in 0.24.0, so this arm reruns only from the v0.23.23 tag |
 | `code-review` | the built-in `/code-review medium` |
 | `plain-prompt` | a plain prompt: the model reviews against the criteria itself, with `Agent` and `Skill` disallowed |
 

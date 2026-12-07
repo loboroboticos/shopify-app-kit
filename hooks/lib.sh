@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shopify-app-kit v0.23.23
+# shopify-app-kit v0.24.0
 # hooks/lib.sh: shared helpers for the shopify-app-kit guard hooks. Sourced, never executed.
 # Vendored into consumers at .claude/hooks/kit/lib.sh by /shopify-app-kit:sync, next to the guards.
 #
@@ -23,7 +23,7 @@
 #   kit_walk_commands CMD CB  -> calls CB "<effective dir>" <prog> <args...> for every simple command in CMD, as the
 #                                shell would read it (an awk lexer), with cd/pushd/popd tracking   [needs awk]
 
-KIT_VERSION="0.23.23"
+KIT_VERSION="0.24.0"
 KIT_HOOK_NAME="${KIT_HOOK_NAME:-hook}"
 KIT_MANIFEST_RULE="Add or repair .claude/shopify-app.json (the repo manifest the kit's guard hooks read; schema: shopify-app-kit schemas/shopify-app.v1.schema.json)."
 
@@ -156,7 +156,7 @@ kit_ensure_manifest() {
 
 # kit_fail_closed_on_exit: every guard calls it right after sourcing this file. Claude Code blocks only on exit 2, so
 # a guard that dies on its own (a builtin an old bash lacks, an unbound variable under set -u) would let the command
-# run; this turns every exit other than 0 (allow) and 2 (block) into a block. doctor.sh never calls it: it exits 0.
+# run; this turns every exit other than 0 (allow) and 2 (block) into a block.
 kit_fail_closed_on_exit() {
   trap 'kit__rc=$?; [ "$kit__rc" -eq 0 ] || [ "$kit__rc" -eq 2 ] || block "the guard itself failed (exit $kit__rc), so the command is refused (fail closed)" "$KIT_GUARD_RULE"' EXIT
 }
@@ -751,7 +751,7 @@ kit_walk_commands() {
   kit__walk "$1" "$2" 0
 }
 
-# ---------------------------------------------------------------- origin manifest (guard-protected-branch, the doctor)
+# ---------------------------------------------------------------- origin manifest (guard-protected-branch)
 # A checkout can predate a manifest change on the default branch, so kit_origin_load reads that branch's manifest from
 # origin into a private bare repo under <git common dir>/kit/ (a --depth=1 fetch into the clone would truncate it), never
 # setting GIT_ASKPASS or GIT_CONFIG_* (cloud auth comes from the environment) nor printing the URL. kit_origin: ok, stale

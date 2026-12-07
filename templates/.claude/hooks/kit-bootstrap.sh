@@ -42,7 +42,7 @@ else
   claude plugin marketplace remove shopify-app-kit >/dev/null 2>&1 || true
   if claude plugin marketplace add "loboroboticos/shopify-app-kit#v$pinned" >/dev/null 2>&1 \
     && claude plugin install -y shopify-app-kit@shopify-app-kit >/dev/null 2>&1; then
-    echo "kit-bootstrap: shopify-app-kit v$pinned installed; its doctor and skills load from the next session (the vendored guards already fire)"
+    echo "kit-bootstrap: shopify-app-kit v$pinned installed; its skills load from the next session (the vendored guards already fire)"
   else
     echo "kit-bootstrap: shopify-app-kit v$pinned install failed (tag or marketplace unreachable, or the CLI refused)"
     if [ "$had_kit" = 1 ] && [ "$before" != unknown ]; then

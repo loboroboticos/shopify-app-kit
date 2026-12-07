@@ -13,7 +13,7 @@ dev, hosted dev, beta, CI) sets it on. The value comes from one environment vari
 
 Rule: no hard-coded `test:` literal anywhere; no environment where the flag is unset (unset must fail closed to
 test mode). A tripwire asserts the billing module is the only file that reads the variable. The
-`review-correctness` agent treats a hard-coded flag as P0 when `billing.live` is true.
+`security-reviewer` agent blocks a hard-coded flag when `billing.live` is true.
 
 ## Tier and plan names are data
 

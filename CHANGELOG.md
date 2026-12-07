@@ -3,7 +3,48 @@
 All notable changes to shopify-app-kit. The version is the plugin version in `.claude-plugin/plugin.json`; every
 vendored hook carries it on line 2 (`# shopify-app-kit vX.Y.Z`). A version that deprecates something lists it under
 `### Deprecated`; the next minor deletes it and lists it under `### Removed` (`kit-dev`: "Remove a skill, agent,
-hook, workflow or routine"). Sections up to 0.10.0, and 0.13.0, are compacted; `git log -p CHANGELOG.md` has their full text.
+hook or workflow"). Sections up to 0.10.0, and 0.13.0, are compacted; `git log -p CHANGELOG.md` has their full text.
+
+## 0.24.0
+
+The kit a consumer session loads is the rebuilt one: five agents, five model-invocable skills (`dev-loop`, `tripwire`,
+`writing`, `admin-ux`, `lane`) beside the six invoked by name, one review workflow and the canary. Everything marked
+deprecated since 0.23.2 is deleted. Evidence: kit 0.22.0 loaded 15 skills and 14 agents, about 16,000 lines and about 14 KB
+of description text into every session. https://github.com/loboroboticos/shopify-app-kit/issues/199
+
+### Removed
+
+- The receipt gate, deprecated in 0.23.3: `hooks/review-gate.mjs`, `hooks/kit-review-gate.yml`, the `review-gate:override`
+  label and the `review.independentFor` manifest key (a leftover value is ignored; `sync` moves it to `review.guarded`).
+- `workflows/pre-pr-review.js`, `plan-review.js` and `release-readiness.js`, deprecated in 0.23.6; `workflows/review.js` stays.
+- The skills `review` and `independent-review` (0.23.6), `docs-owner`, `issue-filing` and `admin-api` (0.23.4), and
+  `doctor` with `hooks/doctor.sh` and the graphify check in it (0.23.7, 0.23.0).
+- Twelve agents, deprecated in 0.23.6: `review-correctness`, `review-quality`, `classifier-reviewer`, the five `qa-review-*`,
+  and the four `design-review-*` (not named in #199's first list; the issue's change note adds them, and their only launcher
+  was `plan-review`). The five specialists stay.
+- `routines/` (eight prompts and `REGISTRY.md`, 0.23.15) and `routines/graphify-refresh.md` (0.23.0), `templates/.claudeignore`
+  (it held only the graphify line) and `templates/.github/ISSUE_TEMPLATE/work-item.md` (0.23.2; `work-item.yml` stays).
+- Tests of the removed parts, and `.claude/skills/kit-dev/references/personas.md` (the personas it re-synced are gone).
+- Lessons that left with their files: `issue-filing`'s ten rules and the queue exemption, `admin-api`'s references (the
+  companion's `shopify-admin` skill covers platform facts; "distribution is one-way" stays in `new-app`'s scaffold
+  reference), `docs-owner`'s rules (`writing` replaced it). `git log` keeps the text.
+
+### Deprecated
+
+- The manifest key `kit.routines`, still valid and ignored: no routine prompt exists. Deleted in the next minor (a
+  consumer's manifest may still declare it).
+
+### Changed
+
+- `release` carries its own readiness checklist (`release-readiness` is gone); `sync` stops vendoring the gate and tells the
+  maintainer to delete its two files and drop its required check; `new-app` stops vendoring it.
+- `scripts/ratchet.mjs` prints its `--write` hint with the path of the running file relative to the repository root
+  (`.github/kit/ratchet.mjs` once vendored), not `scripts/ratchet.mjs`.
+- The `always-loaded` metric of `scripts/ratchet.mjs` skips a skill with `disable-model-invocation: true`: its description is
+  not in a session's context (https://code.claude.com/docs/en/skills.md). The kit's own ceiling reads 5,494 bytes (8,623
+  after the deletions under the old definition, 17,695 before); a consumer's own `always-loaded` ceiling drops at its next
+  sync, so `ratchet.mjs --check` may report an under-run until it runs `--write`.
+- `LICENSE` keeps the third-party notice for the two removed agents adapted from Thermos, for the earlier releases.
 
 ## 0.23.23
 
@@ -137,11 +178,6 @@ one verify pass run by the dispatcher, a merged-heads check before reporting PRs
 the head. `references/lanes.md` holds the child's prompt, each lane's legs and the guarded lane's cold session.
 Evidence: a consumer audit found 67 PRs reworked after decisions changed, a trivial change deleted 73 tests with no
 review, and two green PRs went red together.
-
-### Budget
-
-- `dir/skills` 3476 to 3640, `always-loaded` 17451 to 17695, `dir/test` 5929 to 5943 and `file/CHANGELOG.md` 1033 to
-  1048 hold the lane skill, its reference, its parity test and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/194).
 ## 0.23.13
 
 `pr-check` takes a batch: two to five `Closes #n` lines whose issues are all trivial or standard, each with acceptance
@@ -153,14 +189,6 @@ Dependabot or release PR no longer reads the issues its body names. `next.mjs --
 batch's every issue. The lane:ui yes counts only on the UI issue or the PR, by where the fetched comment sits, and
 only when `yes` is its first word. Evidence: a consumer's maintainer pressed merge about 50 times in two days, a
 consumer's test-only PR waited for a typed `ok`, and any old comment of the maintainer's passed the ui rule.
-
-### Budget
-
-- `file/hooks/pr-check.mjs` 198 to 226 and `dir/hooks` 2873 to 2901 hold the three rules; `dir/test` 5803 to 5929,
-  `dir/schemas` 324 to 329, `dir/skills` 3475 to 3476 and this file 1014 to 1033 hold their tests, the schema key, the
-  batch line and this entry (https://github.com/loboroboticos/shopify-app-kit/issues/208,
-  https://github.com/loboroboticos/shopify-app-kit/issues/213, https://github.com/loboroboticos/shopify-app-kit/issues/218).
-
 ## 0.23.12
 
 `scripts/changelog-watch.mjs` reads `https://shopify.dev/changelog/feed.xml` and opens one `platform` issue per run
@@ -169,11 +197,6 @@ deprecat*, removed, removal, sunset or must, that no issue cites yet: one line p
 URL and the files that cite it. Post text is never copied; a feed with no item exits 1. It needs `issues: write` and `contents: read`,
 and sync vendors it to `.github/kit/changelog-watch.mjs`. Evidence: a consumer audit found 16 days from a Shopify post
 to an issue, and a missed deadline.
-
-### Budget
-
-- `scripts/`, `test/` and this file grow by the script, its tests and saved feed, and this section (issue 196).
-
 ## 0.23.11
 
 `skills/admin-ux` holds 23 yes/no checks for Built for Shopify 4.1 to 4.3, each answerable from a 390 px and a
@@ -181,12 +204,6 @@ desktop screenshot and carrying its quote, URL, date read and `Reopen if:` line;
 restating UX rules, and `storefront-extension-reviewer` points to them. `test/skills-parity.test.mjs` fails a check
 missing any of the four source parts. Evidence: a consumer audit of 85 screen states found states with no main
 button and pages that scroll sideways on a phone.
-
-### Budget
-
-- Raised `dir/skills`, `dir/test`, `file/CHANGELOG.md` and `always-loaded` to the new measure for the admin-ux skill
-  (https://github.com/loboroboticos/shopify-app-kit/issues/195).
-
 ## 0.23.10
 
 `scripts/next.mjs` tells a dispatcher session which open issues it can start (one `lane:*` label, acceptance criteria,
@@ -197,12 +214,6 @@ GitHub through `gh api` only and imports pr-check's section, lane and approval p
 `approves` and `okAt`); a Touches line matches by its literal prefix, never a pattern built from issue text; sync vendors it to
 `.github/kit/next.mjs`. Evidence: a consumer's hand-written queue issue stated a wrong release state for more than 10
 days, and colliding PRs cost one milestone 18 PRs and 69 commits.
-
-### Budget
-
-- `dir/scripts` 193 to 390, `dir/test` 5059 to 5274 and `file/CHANGELOG.md` 972 to 988 hold `next.mjs`, its test and
-  this entry; `dir/hooks` 2868 to 2873 and `file/hooks/pr-check.mjs` 193 to 198 hold the exported approval predicate (https://github.com/loboroboticos/shopify-app-kit/issues/193).
-
 ## 0.23.9
 
 `templates/.claude/settings.json` denies `prisma migrate reset`, `--accept-data-loss`, `--force-reset`, `prisma db
@@ -212,11 +223,6 @@ behind `npx` and `pnpm exec`; sync adds `gh workflow run` and the REST dispatch 
 --ignore-scripts` (or pnpm) per existing `packageManagers` directory, then the kit at `v<kit.version>`; sync prints it
 for approval. Evidence: a consumer audit found the shell guards bypassed in three releases and the plugin missing from
 fresh containers.
-
-### Budget
-
-- `templates/` +64 lines, `test/` +61 and this file +14 (issue 192): the deny rules, `setup-script.sh` and their tests.
-
 ## 0.23.8
 
 `scripts/ratchet.mjs` holds every size ceiling in `ratchets.json` and replaces `test/budget.json` and
@@ -225,13 +231,6 @@ bytes (CLAUDE.md, unscoped rules, skill and agent descriptions). `--check` fails
 than 2%, printing the `--write` command; `--write` lowers and never raises; `--check --base <ref>` lists every raise
 and fails one without a new `reason`. CI runs it, and sync vendors it to `.github/kit/ratchet.mjs`. Evidence: hooks
 grew from 1,070 to 2,575 lines over nine raises and nine kit issues only said a directory was at its cap.
-
-### Budget
-
-- Every ceiling now equals its measured use (`ratchets.json`), so `scripts/` 70 -> 193 and `test/` 4910 -> 4998
-  carry the script and its tests, and `CHANGELOG.md` and `.claude/rules/kit.md` the lines this section and
-  the rule add.
-
 ## 0.23.7
 
 `preflight.mjs` is the only SessionStart hook. Every probe is async: `--hook` runs them at once, kills one at 5 s and
@@ -245,12 +244,6 @@ repositories loaded no settings, hooks or rules and said nothing, while the doct
 ### Deprecated
 
 - `hooks/doctor.sh` (no longer registered) and the `doctor` skill; deprecated in 0.23.7 (deleted in 0.24.0).
-
-### Budget
-
-- `hooks/` 2811 -> 2870 and `test/` 4810 -> 4910: the doctor sits beside its replacement until 0.24.0 deletes it.
-  `CHANGELOG.md` stays at 943: the 0.11.1 section is compacted.
-
 ## 0.23.6
 
 `workflows/review.js` reviews a PR with only what its lane needs and returns one comment for the caller to post,
@@ -269,23 +262,12 @@ receipts; the reviewer-precision eval (0.23.5) found a plain prompt equal or bet
 - `review-correctness`, `review-quality`, `classifier-reviewer` and the five `qa-review-*` agents; deprecated in
   0.23.6 (deleted in 0.24.0).
 - The four `design-review-*` agents, whose only launcher is `plan-review`; deprecated in 0.23.6 (deleted in 0.24.0).
-
-### Budget
-
-- `agents/` 760 -> 800 and `workflows/` 1090 -> 1310: the new workflow and agents sit beside what they replace until
-  0.24.0 deletes it (1987 lines). `test/` 4710 -> 4810: the lane fixtures. `CHANGELOG.md` stays at 943: 0.11.0 compacted.
-
 ## 0.23.5
 
 `evals/reviewer-precision/` measures the reviewer for a standard change: the kit's `review-correctness` agent, the
 built-in `/code-review medium` and a plain prompt each review one seeded diff (two correctness bugs, five style baits)
 against written acceptance criteria, graded on outcome only. Evidence: a consumer audit found 96 review receipts with
 0 blockers, and the earlier seeded-bug eval saturated in every arm. `test/evals.test.mjs` keeps the arms comparable.
-
-### Budget
-
-- `test/` 4635 -> 4710: `test/evals.test.mjs`. `CHANGELOG.md` 992 -> 943: 0.10.0 compacted.
-
 ## 0.23.4
 
 New `writing` skill: text a maintainer reads on a phone, shapes pointed to the templates, every PR, issue or run named
@@ -297,11 +279,6 @@ kit's evals. `classify`, `mcp-connector` and `tenancy` are invoked by name only;
 - `docs-owner`, replaced by `writing`; deprecated in 0.23.4 (deleted in 0.24.0).
 - `issue-filing`, replaced by `writing` and the work-item issue template; deprecated in 0.23.4 (deleted in 0.24.0).
 - `admin-api`, replaced by the companion's `shopify-admin` skill; deprecated in 0.23.4 (deleted in 0.24.0).
-
-### Budget
-
-- `CHANGELOG.md` 976 -> 992: this section. `skills/` 3460 -> 3300: kit-dev leaves, writing arrives.
-
 ## 0.23.3
 
 One small required check, `pr-check`, blocks a merge while a PR's text, lane, review, hold or the maintainer's typed
@@ -316,12 +293,6 @@ header and the sync output.
 - The review receipt gate, `hooks/review-gate.mjs` and `hooks/kit-review-gate.yml`, replaced by pr-check; deprecated in 0.23.3 (deleted in 0.24.0).
 - The `review-gate:override` label, which only the gate reads; deprecated in 0.23.3 (deleted in 0.24.0).
 - `review.independentFor` stays deprecated since 0.23.2; pr-check reads `review.guarded` only.
-
-### Budget
-
-- `hooks/` 2575 -> 2811 lines: pr-check (ceiling 220) and its workflow, while the deprecated gate stays a minor.
-  `test/` 4388 -> 4635: the pr-check rules, its recorded dry run and the workflow test. `CHANGELOG.md` 956 -> 976.
-
 ## 0.23.2
 
 One shape for each PR and issue, lane, hold and live-run labels, and manifest keys for guarded and UI paths.
@@ -331,11 +302,6 @@ Evidence: the kit shipped no PR template, and a consumer audit found 47.5% of sa
 
 - `templates/.github/ISSUE_TEMPLATE/work-item.md`, replaced by `work-item.yml`; deprecated in 0.23.2 (deleted in 0.24.0).
 - The `review.independentFor` manifest key, replaced by `review.guarded` (sync moves it); deprecated in 0.23.2 (deleted in 0.24.0), still valid and still read by the gate.
-
-### Budget
-
-- `templates/` 1288 -> 1517 lines: the five new `.github/` templates. `schemas/` 309 -> 324: three review keys. `test/` 4346 -> 4388: the new template, label and schema tests. `CHANGELOG.md` 950 -> 956.
-
 ## 0.23.1
 
 CI scans for secrets and the private-name tripwire gets harder to slip past. Evidence: the kit had no secret scan of
@@ -343,11 +309,6 @@ its own, `ci.yml` installed the Claude Code CLI unpinned, and the tripwire match
 32-character id or a spelling without separators passed. A gitleaks job (binary pinned by version and SHA-256) scans
 each PR's commits; `ci.yml` pins the CLI version and the release checklist names how it is bumped; the tripwire
 windows 32 characters, carries the separator-free form of a hyphenated term, and checks the PR's commit messages.
-
-### Budget
-
-- `test/` 4318 -> 4346 lines: the tripwire's windowing function, its commit-message test and its fixture test.
-
 ## 0.23.0
 
 A consumer session runs the kit release its manifest names. Evidence: the template bootstrap ran `marketplace update`

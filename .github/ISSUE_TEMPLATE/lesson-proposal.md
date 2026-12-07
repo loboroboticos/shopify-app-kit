@@ -36,7 +36,7 @@ assignees: ''
 ## What will cite it
 
 <!-- The artifact a session reads that will send it to the home: a SKILL.md step, an agent section, a
-     template rule seed, a workflow or a routine prompt. Without one the lesson cannot enter. -->
+     template rule seed, a workflow. Without one the lesson cannot enter. -->
 
 ## Irreversibility check
 

@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { kitRoot, walk, read } from './lib/fs.mjs';
 
-test('no skill, agent, workflow or routine calls gh pr or gh issue', () => {
+test('no skill, agent or workflow calls gh pr or gh issue', () => {
   const hits = [];
-  for (const dir of ['skills', 'agents', 'workflows', 'routines']) {
+  for (const dir of ['skills', 'agents', 'workflows']) {
     for (const f of walk(path.join(kitRoot, dir))) {
       fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => /\bgh (pr|issue) /.test(l) && hits.push(`${path.relative(kitRoot, f)}:${i + 1}`));
     }

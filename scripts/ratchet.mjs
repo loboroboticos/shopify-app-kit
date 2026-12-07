@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shopify-app-kit v0.23.23
+// shopify-app-kit v0.24.0
 // ratchet.mjs: holds every size ceiling in ratchets.json and lowers it as weight is cut. Zero dependencies.
 //   node scripts/ratchet.mjs --check [--base <ref>]   fail over a ceiling, or under one by more than 2%
 //   node scripts/ratchet.mjs --write                  lower every ceiling to its measured value; never raises
@@ -7,7 +7,7 @@
 // Options: --root <dir> (default: the current directory), --config <file> (default: <root>/ratchets.json).
 // ratchets.json: { "ratchets": { "<id>": { "metric", "glob", "per", "max", "reason" } } }
 //   metric   lines (as wc -l counts them), words, bytes, files (a count), or always-loaded (bytes of CLAUDE.md,
-//            unscoped .claude/rules/*.md and the frontmatter description of every skills/*/SKILL.md and agents/*.md)
+//            unscoped .claude/rules/*.md and the frontmatter description of every agents/*.md and skills/*/SKILL.md, except a skill with `disable-model-invocation: true`: its description is not in context)
 //   glob     a pattern or an array: * ? ** match; a leading ! removes files; dotfiles included, .git and node_modules skipped
 //   per      "total" (default: the sum over the matches) or "file" (the largest single match)
 //   max      the ceiling; a raise sets `reason` to a sentence naming what paid for the room
@@ -62,7 +62,7 @@ function measure(r) {
   if (r.metric === 'always-loaded') {
     const loaded = match(['CLAUDE.md', '.claude/CLAUDE.md', '.claude/rules/**/*.md']).filter((f) => !f.includes('/rules/') || !hasPaths(text(f)));
     const bytes = loaded.reduce((n, f) => n + Buffer.byteLength(text(f)), 0);
-    return bytes + match(r.glob ?? ['skills/*/SKILL.md', 'agents/*.md']).reduce((n, f) => n + Buffer.byteLength(description(text(f))), 0);
+    return bytes + match(r.glob ?? ['skills/*/SKILL.md', 'agents/*.md']).reduce((n, f) => n + (f.endsWith('/SKILL.md') && /^disable-model-invocation:[ \t]*true[ \t]*$/m.test(front(text(f))) ? 0 : Buffer.byteLength(description(text(f)))), 0);
   }
   const hits = match(r.glob);
   if (r.metric === 'files') return hits.length;
@@ -86,7 +86,7 @@ const unit = (r) => (r.metric === 'files' ? 'files' : r.metric === 'always-loade
 const what = (r) => `${r.id} (${r.per === 'file' ? 'largest file, ' : ''}${r.metric}${r.glob ? ` of ${[].concat(r.glob).join(', ')}` : ''})`;
 const over = ratchets.filter((r) => r.now > r.max);
 const under = ratchets.filter((r) => r.max - r.now > r.max * UNDER);
-const cmd = `node scripts/ratchet.mjs --write${opt.config ? ` --config ${rel}` : ''}`;
+const cmd = `node ${path.relative(opt.root, process.argv[1]).split(path.sep).join('/')} --write${opt.config ? ` --config ${rel}` : ''}`; // the running file, as vendored: .github/kit/ratchet.mjs
 
 if (opt.mode === 'write') {
   for (const r of ratchets.filter((x) => x.now < x.max)) { console.log(`lowered ${r.id}: ${r.max} -> ${r.now} ${unit(r)}`); doc.ratchets[r.id].max = r.now; }

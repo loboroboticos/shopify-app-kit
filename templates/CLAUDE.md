@@ -10,7 +10,7 @@
 A Shopify embedded app built on React Router and Prisma, scaffolded from the official Shopify template with the
 shopify-app-kit repo shell. Multi-tenant on one Postgres database with row-level security; expiring offline
 access tokens; App Pricing. The repo-specific facts (configs, branches, policies, pins, topics, targets) live in
-`.claude/shopify-app.json`; the kit's guard hooks, doctor and skills read them.
+`.claude/shopify-app.json`; the kit's guard hooks, preflight and skills read them.
 
 ## Commands
 
@@ -35,7 +35,7 @@ Each is enforced by the named hook or test; the sentence here is the pointer, no
 - A schema change ships with its migration; CI migrates from empty and runs `migrate diff --exit-code`.
 - No secret in git; `secret-scan.yml` scans the full history on every PR.
 - A `human:*` label says who does the work, not who closes the issue: a session closes it once that work is
-  done and its close condition is met, a routine never does (`.claude/rules/pr-and-issues.md`).
+  done and its close condition is met, a scheduled task never does (`.claude/rules/pr-and-issues.md`).
 
 ## Preflight
 
@@ -48,7 +48,7 @@ Each is enforced by the named hook or test; the sentence here is the pointer, no
 - Docs map: `docs/README.md`, "Docs map" section; one owner per fact.
 - Decisions: `docs/adr/` (`SEEDS.md` lists the ones still to take).
 - Path-scoped rules: `.claude/rules/` (billing, prisma, docs, PRs and issues).
-- Reviews: every PR into the default branch carries a current review receipt (`/shopify-app-kit:pre-pr-review`,
-  spliced into the body); a change to a `review.independentFor` path also needs `/shopify-app-kit:independent-review`.
-- Kit skills: `/shopify-app-kit:doctor`, `/shopify-app-kit:sync`, `/shopify-app-kit:review`, and the
-  model-invoked `dev-loop`, `admin-api`, `tenancy`, `mcp-connector`, `tripwire`, `docs-owner`, `issue-filing`.
+- Reviews: every PR into the default branch passes the required `shopify-app-kit/pr-check`; the review workflow
+  (`workflows/review.js`) is run by the lane skill.
+- Kit skills: `/shopify-app-kit:sync`, and the model-invoked `dev-loop`, `tenancy`, `mcp-connector`, `tripwire`,
+  `writing`, `lane`.

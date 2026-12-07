@@ -81,10 +81,17 @@ describe('--check', () => {
     const root = fixture({ slack: { metric: 'lines', glob: 'src/*.txt', max: 100 } });
     const r = run(root, '--check');
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /under: slack .* is 3 lines, 97 under its ceiling of 100 \(more than 2%\); run `node scripts\/ratchet\.mjs --write` to lower it/);
+    assert.match(r.stderr, /under: slack .* is 3 lines, 97 under its ceiling of 100 \(more than 2%\); run `node (\.\.\/)*[\w\/.-]*scripts\/ratchet\.mjs --write` to lower it/);
     config(root, { fine: { metric: 'lines', glob: 'src/**', max: 100 } });
     put(root, 'src/big.txt', '\n'.repeat(95));
     assert.equal(run(root, '--check').status, 0, 'a ceiling 2 above its measure holds');
+  });
+
+  test('the hint names the running file relative to the repository root, as vendored (#199)', () => {
+    const root = fixture({ slack: { metric: 'lines', glob: 'src/*.txt', max: 100 } });
+    put(root, '.github/kit/ratchet.mjs', read('scripts', 'ratchet.mjs'));
+    const r = spawnSync('node', ['.github/kit/ratchet.mjs', '--check'], { cwd: root, encoding: 'utf8' });
+    assert.match(r.stderr, /run `node \.github\/kit\/ratchet\.mjs --write` to lower it/);
   });
 
   test('--base lists every raise, fails one without a new reason and passes one with it', () => {
@@ -159,6 +166,18 @@ describe('review fixes', () => {
     const r = run(root, '--check', '--base', 'main');
     assert.equal(r.status, 0, r.stdout);
     assert.match(r.stdout, /removed: gone 0 files/);
+  });
+
+  test('always-loaded skips a skill with disable-model-invocation: true (its description is not in context) and counts one without it (#199)', () => {
+    const root = fixture({ loaded: { metric: 'always-loaded', max: 0 } });
+    put(root, 'skills/hidden/SKILL.md', '---\nname: hidden\ndescription: abcdefgh\ndisable-model-invocation: true\n---\nbody\n');
+    put(root, 'skills/shown/SKILL.md', '---\nname: shown\ndescription: abcd\ndisable-model-invocation: false\n---\nbody\n');
+    put(root, 'skills/plain/SKILL.md', '---\nname: plain\ndescription: ef\n---\nbody\n');
+    put(root, 'agents/a.md', '---\nname: a\ndescription: ghi\ndisable-model-invocation: true\n---\nbody\n');
+    config(root, { loaded: { metric: 'always-loaded', max: 9 } });
+    assert.equal(run(root, '--check').status, 0, 'shown 4 + plain 2 + the agent 3; the hidden skill adds nothing');
+    config(root, { loaded: { metric: 'always-loaded', max: 8 } });
+    assert.match(run(root, '--check').stderr, /over: loaded .* is 9 bytes, over its ceiling of 8/);
   });
 
   test('always-loaded reads the ratchet glob, CRLF rules and block-scalar descriptions', () => {

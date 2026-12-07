@@ -1,5 +1,5 @@
 # .github/ISSUE_TEMPLATE/work-item.yml (shopify-app-kit template)
-# The work-item form; replaces work-item.md. Lane, capabilities and Touches let the gate and the routines route it.
+# The work-item form. Lane, capabilities and Touches let pr-check and the lane skill route it.
 # Rules: .claude/rules/pr-and-issues.md.
 name: Work item
 description: A piece of work with a stated close condition, so the right executor picks it up

@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/loboroboticos/shopify-app-kit/main/schemas/shopify-app.v1.schema.json",
-  "$comment": ".claude/shopify-app.json (shopify-app-kit template). The starter manifest: a public embedded app with expiring offline tokens, App Pricing and RLS Postgres. Every guard hook, the doctor and the skills read this file; repoint $schema at a tag after the first /shopify-app-kit:sync.",
+  "$comment": ".claude/shopify-app.json (shopify-app-kit template). The starter manifest: a public embedded app with expiring offline tokens, App Pricing and RLS Postgres. Every guard hook, the preflight and the skills read this file; repoint $schema at a tag after the first /shopify-app-kit:sync.",
   "kit": {
     "schemaVersion": 1,
     "version": null

@@ -203,8 +203,7 @@ describe('scripts/apply-overlay.mjs on a stand-in template', () => {
       assert.ok(fs.statSync(path.join(dir, '.claude', 'hooks', 'kit', h)).mode & 0o100, `${h} is executable`);
     }
     assert.ok(fs.statSync(path.join(dir, '.claude', 'hooks', 'kit-bootstrap.sh')).mode & 0o100);
-    assert.equal(read('.github/kit/review-gate.mjs').split('\n')[1], `// shopify-app-kit v${KIT_VERSION}`, 'the review gate is vendored');
-    assert.equal(read('.github/workflows/kit-review-gate.yml').split('\n')[1], `# shopify-app-kit v${KIT_VERSION}`);
+    assert.ok(!fs.existsSync(path.join(dir, '.github', 'kit', 'review-gate.mjs')), 'the receipt gate is gone (0.24.0)');
     assert.equal(read('.github/kit/preflight.mjs').split('\n')[1], `// shopify-app-kit v${KIT_VERSION}`, 'preflight is vendored');
   });
 
@@ -234,7 +233,7 @@ describe('scripts/apply-overlay.mjs on a stand-in template', () => {
     assert.ok(adr.includes('shopify-app-template-react-router#0000000'));
     assert.match(adr, /## Consequences[\s\S]*1\. Backend and isolation model[\s\S]*13\. Branch model/);
     assert.match(read('docs/adr/README.md'), /^\| 0001 \| \[Scaffold .*\]\(0001-scaffold\.md\) \| accepted \| \d{4}-\d{2}-\d{2} \|$/m);
-    assert.ok(fs.existsSync(path.join(dir, '.github', 'ISSUE_TEMPLATE', 'work-item.md')));
+    assert.ok(fs.existsSync(path.join(dir, '.github', 'ISSUE_TEMPLATE', 'work-item.yml')));
   });
 
   test("the consumer's docs-consistency test passes on the fresh scaffold", () => {
