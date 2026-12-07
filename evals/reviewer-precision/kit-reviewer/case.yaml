@@ -1,7 +1,7 @@
 schema_version: "1.1"
 name: reviewer-precision-kit-reviewer
 description: "Arm 1 of 3: the kit's review-correctness agent reviews the seeded diff."
-tags: [reviewer-precision]
+tags: [reviewer-precision-retired]
 runs: 3
 context:
   scaffold_script: scaffold.sh

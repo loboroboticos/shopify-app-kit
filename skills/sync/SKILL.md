@@ -16,11 +16,12 @@ Guards are vendored so they fire even when the plugin has not loaded; the plugin
 2. **Copy the hooks.** `mkdir -p "<root>/.claude/hooks/kit"`, then `cp "${CLAUDE_PLUGIN_ROOT}/hooks/lib.sh"
    "${CLAUDE_PLUGIN_ROOT}"/hooks/guard-*.sh "<root>/.claude/hooks/kit/"`. Show a `diff -r` before and after when files
    existed (local edits are lost by design). Then delete every `.claude/hooks/kit/guard-*.sh` with no counterpart
-   under `${CLAUDE_PLUGIN_ROOT}/hooks/` (a guard the kit removed) together with its `settings.json` entry, and say
+   under `${CLAUDE_PLUGIN_ROOT}/hooks/` (a guard the kit removed) together with its `settings.json` entry, and every file under
+   `<root>/.github/kit/` and `kit-*.yml` under `<root>/.github/workflows/` that the kit no longer ships (the gate, 0.24.0), and say
    which; the preflight reports such a copy as stale. Then `hooks/{pr-check,preflight}.mjs`,
    `scripts/changelog-watch.mjs` and `scripts/{ratchet,next}.mjs` (as `ratchet.mjs`, `next.mjs`) to `<root>/.github/kit/` and `hooks/kit-pr-check.yml` to `<root>/.github/workflows/` (`mkdir -p` both). A workflow that runs `changelog-watch.mjs` grants `issues: write` and `contents: read`.
    Tell the maintainer, word for word: "Require `shopify-app-kit/pr-check` with GitHub Actions as its source (the
-   receipt gate is gone: drop `shopify-app-kit/review-gate` from the required checks and delete `.github/kit/review-gate.mjs` and `.github/workflows/kit-review-gate.yml`). Any session can write its pass marker, and a PR that adds or edits a workflow could
+   receipt gate is gone: drop `shopify-app-kit/review-gate` from the required checks). Any session can write its pass marker, and a PR that adds or edits a workflow could
    post the status from Actions, so it binds mistakes and sessions that follow instructions, not a hostile one."
 3. **Stamp the headers.** Line 2 of every copied file is `# shopify-app-kit v<version>`. The kit ships them
    stamped; verify with `awk 'FNR==2 {print FILENAME ": " $0}' "<root>"/.claude/hooks/kit/*.sh "<root>"/.github/kit/*.mjs

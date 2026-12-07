@@ -58,7 +58,7 @@ message), which is the price of catching every runner form; search with the Grep
 | `test/docs-consistency.test.mjs` | Fails when a file under `docs/` is missing from the map or a reference doc carries a dated heading; allowlist that only shrinks; repair string in every message. | `docs.*` |
 | `docs/adr/README.md` | The ADR series index and its rules (MADR-lite, one decision per file, newest number wins). | `docs.adrDir` |
 | `docs/adr/0000-template.md` | The record to copy for a new decision. | `docs/adr/README.md` |
-| `docs/adr/SEEDS.md` | The decisions a new Shopify app takes before Phase 1, each as a title and a question, no answers. | `skills/docs-owner/references/adr-shape.md` |
+| `docs/adr/SEEDS.md` | The decisions a new Shopify app takes before Phase 1, each as a title and a question, no answers. | `.claude/rules/docs.md` |
 | `.claude/settings.json` | Denies destructive database, deploy and release commands by permission rule (sync adds the dispatch rules for each protected workflow), pins the kit marketplace and plugin, registers the four vendored guards, the bootstrap hook and preflight (`.github/kit/preflight.mjs`). | `.claude/hooks/kit/*.sh`, `deploy.protectedWorkflows` |
 | `setup-script.sh` | The cloud environment's setup script, printed by sync for its approval: `npm ci --ignore-scripts` or the `pnpm` equivalent in each `packageManagers` directory that exists, then the kit at `v<kit.version>`. | `packageManagers`, `kit.version` |
 | `.claude/hooks/kit-bootstrap.sh` | SessionStart hook for remote sessions: installs the kit and the official Shopify companion plugin when absent, writes the telemetry opt-out, never fails the session. | `.claude/settings.json` |

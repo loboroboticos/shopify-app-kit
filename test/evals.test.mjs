@@ -48,6 +48,8 @@ describe('reviewer-precision eval', () => {
       assert.equal(p.slice(2).join('\n\n'), parts[0].slice(2).join('\n\n'), `${ARMS[i]} report contract`);
     }
     assert.match(prompt('kit-reviewer'), /shopify-app-kit:review-correctness/);
+    assert.doesNotMatch(yaml('kit-reviewer'), /^tags: \[reviewer-precision\]$/m, 'the rerun command must not select the arm whose agent is gone');
+    assert.match(yaml('code-review'), /^tags: \[reviewer-precision\]$/m);
     assert.match(prompt('code-review'), /\/code-review medium/);
     assert.match(yaml('plain-prompt'), /^ {2}disallowed_tools: \[Agent, Skill\]$/m);
   });
