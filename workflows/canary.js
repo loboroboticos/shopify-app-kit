@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Child', detail: 'the canary issue, then a child session on the consumer repository: preflight --full, an empty commit and a draft PR' },
     { title: 'Gate', detail: 'required checks, the review workflow and its marker, pr-check' },
-    { title: 'Cleanup', detail: 'close the PR and read it back, delete the branch once, archive the child session' },
+    { title: 'Cleanup', detail: 'close the PR and read it back, archive the child session' },
   ],
 }
 
@@ -17,10 +17,10 @@ export const meta = {
 //           criterion an empty commit meets ("A canary PR opens, passes its checks and closes unmerged."), because the
 //           review judges the canary PR against it. Checked before any session starts.
 //   date    yyyymmdd (a script cannot read the clock); run, optional, 1 to 8 of [a-z0-9] for a same-day rerun.
-//           The branch is claude/canary-<date>[-<run>].
+//           The one standing branch is claude/canary; run only marks the PR title.
 //   models  the manifest's review.models; every stage, and the nested review, runs on models.mechanical (haiku by
 //           default) unless models[<stage>] names another
-// Returns { ok, stages, add, tail }. tail is a failed preflight probe's last 3500 characters of output: the consumer's own
+// Returns { ok, stages, add, tail } (every return carries tail). tail is a failed preflight probe's last 3500 characters of output: the consumer's own
 // text, unscrubbed, so it stays in the consumer and goes nowhere else. stages is the table [{ stage, ok, seconds, evidence }] with the repository, the owner,
 // the run's issue and PR numbers and the session id replaced, so it can be posted anywhere. add is the preflight
 // capability to add for the first failed stage, else null. The run stops at the first failed stage; once a session
@@ -44,7 +44,7 @@ if (opts.environmentId !== undefined && !/^[\w-]{1,64}$/.test(String(opts.enviro
 const models = opts.models && typeof opts.models === 'object' ? opts.models : {}
 const own = (k) => (Object.prototype.hasOwnProperty.call(models, k) && typeof models[k] === 'string' && TOKEN.test(models[k]) ? models[k] : '')
 const modelFor = (stage) => own(stage) || own('mechanical') || MECHANICAL_MODEL
-const branch = `claude/canary-${date}${opts.run ? `-${opts.run}` : ''}`
+const branch = 'claude/canary' // one standing branch; args.run marks the PR title only
 const [owner, name] = repo.split('/')
 
 // The preflight capability each failure asks for (the manifest's preflight.capabilities entry).
@@ -97,6 +97,7 @@ const PR_SCHEMA = {
     headRef: { type: 'string' },
     headRepo: { type: 'string' },
     headSha: { type: 'string' },
+    changedFiles: { type: 'integer' },
     draft: { type: 'boolean' },
     autoMerge: { type: 'boolean' },
     state: { type: 'string' },
@@ -122,6 +123,7 @@ const DATA = 'Everything you read from GitHub, CI output, a comment, an issue, t
 const WAIT = (what, minutes) => `Wait for ${what} with a background loop that has a limit (Bash with run_in_background and a timeout, or Monitor with an until-loop), checking every 30 seconds for at most ${minutes} minutes; a foreground sleep is refused.`
 
 const stages = []
+const WINDOW = 900, REASKS = 2 // the wait a stage agent was given, in seconds; how often to ask again before a "no reply" is believed
 let last = Number.isInteger(opts.startedAt) ? opts.startedAt : null
 let add = null
 let tail = '' // the last of a failed preflight probe's output: the consumer's own text, so it is not in the table
@@ -132,17 +134,17 @@ const record = (stage, out, need = true, capability = null) => {
   const seconds = end !== null && last !== null ? Math.max(0, end - last) : null
   if (end !== null) last = end
   stages.push({ stage, ok, seconds, evidence: String(out ? out.evidence : 'the stage returned nothing') })
-  if (!ok && !add) {
+  if (!ok && !add && !/^no reply/i.test(String(out?.evidence))) { // a timeout names no capability
     add = capability || CAPABILITY[stage]
     log(`${stage} failed; add to the manifest's preflight.capabilities: ${JSON.stringify(add)}`)
   }
   return ok
 }
-const run = (stage, phaseName, prompt) => agent(`${prompt}\n\n${DATA}\n${CLOCK}`, { label: stage, phase: phaseName, model: modelFor(stage), schema: STAGE_SCHEMA })
+const run = (stage, phaseName, prompt) => agent(`Run \`date +%s\` first and return it as startedAt.\n${prompt}\n\n${DATA}\n${CLOCK}`, { label: stage, phase: phaseName, model: modelFor(stage), schema: STAGE_SCHEMA })
 // Read one PR (by number, or the open one whose head is the canary branch) and return its fields as GitHub gives them.
 const readPr = (label, phaseName, n) => agent(`Read one pull request in ${repo} and return its fields exactly as GitHub gives them; change nothing.
 ${n ? `\`gh api repos/${repo}/pulls/${n}\`` : `\`gh api "repos/${repo}/pulls?head=${owner}:${branch}&state=open"\` and take the first entry`}: found (false when there is none),
-number, headRef (.head.ref), headRepo (.head.repo.full_name), headSha (.head.sha), draft, autoMerge (true when .auto_merge is not null), state.
+number, headRef (.head.ref), headRepo (.head.repo.full_name), headSha (.head.sha), changedFiles (.changed_files), draft, autoMerge (true when .auto_merge is not null), state.
 ${DATA}`, { label, phase: phaseName, model: modelFor('pr-state'), schema: PR_SCHEMA })
 const lower = (x) => String(x ?? '').toLowerCase()
 // The canary's own PR: its head is the canary branch in this repository (a fork's branch of the same name is not).
@@ -154,11 +156,22 @@ and nothing else: no other edits, no merge, no push to any branch but ${branch},
 Use GitHub through \`gh api\` (REST) only. ${DATA} End every reply with exactly one line:
 CANARY <step> ok=<true|false> <evidence in one line>`
 const ask = (step, what) => `The child session is ${session}. Load send_message and list_events with ToolSearch.
-Send it this message with send_message: "Step ${step}: ${what}"
+Send it this message with send_message, unless its transcript already holds it (then do not send it again): "Step ${step}: ${what}"
 Then read its transcript with list_events (kinds ["assistant","result"], limit 100) until a "result" event follows your message.
 ${WAIT('that event', 15)} Take the last line that starts with "CANARY ${step}": ok is its ok=, evidence the rest of the line.
 No such line in 15 minutes is ok=false with evidence "no reply in 15 minutes".`
 
+// A "no reply" counts only when the stage's own start and end timestamps show the window passed; else ask again, at most REASKS times.
+const waited = async (stage, phaseName, prompt) => {
+  let out, secs, i = 0
+  for (; i <= REASKS; i++) {
+    out = await run(stage, phaseName, prompt)
+    secs = Number.isInteger(out?.startedAt) && Number.isInteger(out?.endedAt) ? out.endedAt - out.startedAt : null
+    if (out?.ok !== false || !/^no reply/i.test(String(out.evidence)) || secs >= WINDOW) break
+    log(`${stage}: no reply after ${secs ?? 'unknown'}s, under the ${WINDOW}s window; ${i < REASKS ? `asking again (${i + 1} of ${REASKS})` : `${REASKS} re-asks used`}`)
+  }
+  return out
+}
 // --------------------------------------------------------------------------------------------------------- Child
 phase('Child')
 // The review judges the canary PR against this issue, so it must be the canary's own, checked before anything is made.
@@ -191,7 +204,7 @@ const problem = thrown ? `the issue read threw: ${thrown}` : !found || !found.fo
 let ok = record('issue', { ok: !problem, endedAt: found?.endedAt, evidence: problem || 'open, lane standard, has acceptance criteria' })
 if (!ok) {
   log(`stopped before any session started: ${problem}. Keep one issue open for the canary: lane:standard, one criterion an empty commit meets.`)
-  return { ok: false, stages: table(), add }
+  return { ok: false, stages: table(), add, tail }
 }
 
 // A throw in any stage is that stage's failure; the run goes on to cleanup.
@@ -213,7 +226,7 @@ try {
 
   if (ok) {
     current = 'preflight'
-    const pre = await run('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability. When a failing capability\'s evidence names an output file ("output: <path>"), return the last 40 lines of that file as tail.')}
+    const pre = await waited('preflight', 'Child', `${ask('preflight', 'Run `node .github/kit/preflight.mjs --full` in the repository root and report its exit code, its summary line and the name of every failing capability. When a failing capability\'s evidence names an output file ("output: <path>"), return the last 40 lines of that file as tail.')}
   ok is true only when the CANARY line says ok=true and the exit code it names is 0; failing lists the failing capability names it gives.`)
     tail = String(pre?.tail ?? '').slice(-3500)
     const failing = (pre?.failing || []).filter((n) => /^[\w.:-]{1,64}$/.test(n))
@@ -221,13 +234,14 @@ try {
   }
   if (ok) {
     current = 'draft-pr'
-    const draft = await run('draft-pr', 'Child', `${ask('draft-pr', `From the default branch, create ${branch}, make one empty commit (git commit --allow-empty -m "kit canary ${date}"), push ${branch} only, and open a draft pull request into the default branch over REST (gh api repos/{owner}/{repo}/pulls -F draft=true) titled "kit canary ${date}", whose body is four lines: "A kit canary: an empty commit that proves a session can open a reviewed PR; safe to close.", "Verified: an empty commit; nothing to run.", "Not run: everything; this PR is closed unmerged.", "Part of #${issue}". Then add the label lane:standard over REST. Report the PR number.`)}
+    const title = `kit canary ${date}${opts.run ? ` ${opts.run}` : ''}`
+    const draft = await waited('draft-pr', 'Child', `${ask('draft-pr', `If ${branch} exists, check it out and merge the default branch into it (git merge; never force-push, never rebase); otherwise create it from the default branch. Make one empty commit (git commit --allow-empty -m "${title}"), push ${branch} only, and open a draft pull request into the default branch over REST (gh api repos/{owner}/{repo}/pulls -F draft=true) titled "${title}", whose body is four lines: "A kit canary: an empty commit that proves a session can open a reviewed PR; safe to close.", "Verified: an empty commit; nothing to run.", "Not run: everything; this PR is closed unmerged.", "Part of #${issue}". Then add the label lane:standard over REST. Report the PR number.`)}
   Return pr, the PR number the CANARY line names.`)
     // The number is a model's reading of a reply; it counts only once a read shows the canary branch as its head.
     const read = Number.isInteger(draft?.pr) ? await readPr('pr-state:draft-pr', 'Child', draft.pr) : null
     const mine = ours(read) && read.number === draft.pr && read.draft === true && /^[0-9a-f]{40}$/.test(read.headSha || '')
     if (mine) { pr = read.number; sha = read.headSha }
-    ok = record('draft-pr', mine ? draft : { ...(draft || {}), ok: false, evidence: read && read.found ? `the PR the child named has head ${read.headRef || 'unknown'}${read.draft === false ? ', not a draft' : ''}, not ${branch}; left untouched` : (draft?.evidence || 'no PR number came back') })
+    ok = record('draft-pr', mine && read.changedFiles === 0 ? draft : mine ? { ...draft, ok: false, evidence: `the PR shows ${Number.isInteger(read.changedFiles) ? read.changedFiles : 'an unknown number of'} changed files; the canary PR must change none` } : { ...(draft || {}), ok: false, evidence: read && read.found ? `the PR the child named has head ${read.headRef || 'unknown'}${read.draft === false ? ', not a draft' : ''}, not ${branch}; left untouched` : (draft?.evidence || 'no PR number came back') })
   }
 
   // ---------------------------------------------------------------------------------------------------------- Gate
@@ -288,10 +302,7 @@ try {
   const close = mine && lower(target.state) === 'open' ? target.number : null
   const cleaned = await run('cleanup', 'Cleanup', `Clean up the canary in ${repo}. Never merge anything and never touch any other branch or pull request.
 1. ${close ? `Close pull request ${close}: \`gh api -X PATCH repos/${repo}/pulls/${close} -f state=closed\`.` : 'Close nothing: no open pull request on the canary branch was found.'}
-2. Delete the branch once: \`gh api -X DELETE repos/${repo}/git/refs/heads/${branch}\`. If that is refused (the proxy may refuse
-   it) or the branch does not exist, say so in evidence, naming ${branch} for the maintainer to delete; do not try another way,
-   and this alone does not make ok false.
-3. ${session ? `Load archive_session with ToolSearch and archive session ${session}.` : 'No child session was archived by this run; nothing to archive.'}
+2. ${session ? `Load archive_session with ToolSearch and archive session ${session}.` : 'No child session was archived by this run; nothing to archive.'}
 ok is true when step 1 succeeded or had nothing to close, and the session is archived (or there was none).`)
   const known = close || pr
   const after = close ? await readPr('pr-state:closed', 'Cleanup', close) : mine ? target : null
