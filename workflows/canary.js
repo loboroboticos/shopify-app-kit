@@ -62,6 +62,8 @@ const CAPABILITY = {
 
 let pr = null
 let session = null
+const sessions = [] // every child session id any ask returned: cleanup archives them all
+const TIMEOUT = Symbol('timeout') // set only by run() on a timeout it believed; a spread keeps it, a model's JSON cannot carry it
 // The table leaves the run: no repository, owner, issue, PR number or session id survives in it.
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const word = (s) => new RegExp(`(?<![\\w.-])${esc(s)}(?![\\w-])`, 'gi')
@@ -135,7 +137,7 @@ const record = (stage, out, need = true, capability = null) => {
   const seconds = end !== null && last !== null ? Math.max(0, end - last) : null
   if (end !== null) last = end
   stages.push({ stage, ok, seconds, evidence: String(out ? out.evidence : 'the stage returned nothing') })
-  if (!ok && !add && !out?.timedOut) { // a timeout names no capability
+  if (!ok && !add && !out?.[TIMEOUT]) { // a believed timeout names no capability
     add = capability || CAPABILITY[stage]
     log(`${stage} failed; add to the manifest's preflight.capabilities: ${JSON.stringify(add)}`)
   }
@@ -148,11 +150,12 @@ const run = async (stage, phaseName, prompt, minutes = 0) => {
   let from, bad = false
   for (let i = 0; ; i++) {
     const out = await agent(`Run \`date +%s\` first and return it as startedAt.\n${prompt}\n\n${DATA}\n${CLOCK}`, { label: stage, phase: phaseName, model: modelFor(stage), schema: STAGE_SCHEMA })
+    if (/^[\w-]{1,128}$/.test(out?.sessionId || '') && !sessions.includes(out.sessionId)) sessions.push(out.sessionId)
     if (!minutes || out?.ok !== false || out.timedOut !== true) { if (i) log(`${stage}: ${i} re-asks used`); return out }
     const span = out.endedAt - out.startedAt, seen = Number.isInteger(out.startedAt) && Number.isInteger(out.endedAt) && out.startedAt >= (last ?? 0) && span >= 0 && span < 120 * minutes
     bad ||= !seen
     from ??= out.startedAt
-    const done = (evidence) => { if (i) log(`${stage}: ${i} re-asks used`); return { ...out, evidence } }
+    const done = (evidence) => { if (i) log(`${stage}: ${i} re-asks used`); return { ...out, evidence, [TIMEOUT]: true } }
     if (seen && span >= 60 * minutes) return done(`no reply in ${minutes} minutes (${span}s measured)`)
     if (i === REASKS) return done(`no reply after ${i + 1} asks (${bad ? 'timestamps unusable' : `${out.endedAt - from}s measured`}), under the ${minutes}-minute window`)
     log(`${stage}: no reply after ${seen ? span : 'unknown'}s, under the ${minutes}-minute window; asking again (${i + 1} of ${REASKS})`)
@@ -246,7 +249,7 @@ try {
     const read = Number.isInteger(draft?.pr) ? await readPr('pr-state:draft-pr', 'Child', draft.pr) : null
     const mine = ours(read) && read.number === draft.pr && read.draft === true && /^[0-9a-f]{40}$/.test(read.headSha || '')
     if (mine) { pr = read.number; sha = read.headSha }
-    ok = record('draft-pr', mine && read.changedFiles === 0 ? draft : mine ? { ...draft, ok: false, evidence: `the PR shows ${Number.isInteger(read.changedFiles) ? read.changedFiles : 'an unknown number of'} changed files; the canary PR must change none` } : { ...(draft || {}), ok: false, evidence: read && read.found ? (read.headRef === branch && lower(read.headRepo) === lower(repo) ? `PR ${read.number} is on ${branch} but is ${read.draft === false ? 'not a draft' : 'not the PR the child named'}; closed by cleanup` : `the PR the child named has head ${read.headRef || 'unknown'} in ${read.headRepo || 'unknown'}, not ${branch} in ${repo}; left untouched`) : (draft?.evidence || 'no PR number came back') })
+    ok = record('draft-pr', mine && read.changedFiles === 0 ? draft : mine ? { ...draft, ok: false, evidence: `the PR shows ${Number.isInteger(read.changedFiles) ? read.changedFiles : 'an unknown number of'} changed files; the canary PR must change none` } : { ...(draft || {}), ok: false, evidence: read && read.found ? (read.headRef === branch && lower(read.headRepo) === lower(repo) ? `PR ${read.number} is on ${branch} but is ${read.draft === false ? 'not a draft' : 'not the PR the child named'}; cleanup closes it if it is still open` : `the PR the child named has head ${read.headRef || 'unknown'} in ${read.headRepo || 'unknown'}, not ${branch} in ${repo}; left untouched`) : (draft?.evidence || 'no PR number came back') })
   }
 
   // ---------------------------------------------------------------------------------------------------------- Gate
@@ -290,7 +293,7 @@ try {
   \`gh api repos/${repo}/commits/${sha}/status\` until the ${PR_CHECK} context is there. ${WAIT('it', 10)}
   ok is true when its state is success; evidence is its state and description.`, 10))
     } else {
-      ok = record('pr-check', { ok: false, evidence: `PR ${pr} was not marked ready: its read showed head ${before?.headRef || 'unknown'}, draft ${before?.draft}, auto-merge ${before?.autoMerge}, head ${before?.headSha === sha ? 'as reviewed' : 'changed'}, ${before?.changedFiles} changed files` })
+      ok = record('pr-check', { ok: false, evidence: `PR ${pr} was not marked ready: its read showed head ${before?.headRef || 'unknown'}, draft ${before?.draft}, auto-merge ${before?.autoMerge}, head ${before?.headSha === sha ? 'as reviewed' : 'changed'}, ${before?.changedFiles ?? 'an unknown number of'} changed files` })
     }
   }
 } catch (e) {
@@ -307,7 +310,7 @@ try {
   const close = mine && lower(target.state) === 'open' ? target.number : null
   const cleaned = await run('cleanup', 'Cleanup', `Clean up the canary in ${repo}. Never merge anything and never touch any other branch or pull request.
 1. ${close ? `Close pull request ${close}: \`gh api -X PATCH repos/${repo}/pulls/${close} -f state=closed\`; say "closed by cleanup" in evidence.` : 'Close nothing: no open pull request on the canary branch was found.'}
-2. ${session ? `Load archive_session with ToolSearch and archive session ${session}.` : 'No child session was archived by this run; nothing to archive.'}
+2. ${sessions.length ? `Load archive_session with ToolSearch and archive these sessions: ${sessions.join(', ')}.` : 'No child session was archived by this run; nothing to archive.'}
 ok is true when step 1 succeeded or had nothing to close, and the session is archived (or there was none).`)
   const known = close || pr
   const after = close ? await readPr('pr-state:closed', 'Cleanup', close) : mine ? target : null
@@ -315,7 +318,7 @@ ok is true when step 1 succeeded or had nothing to close, and the session is arc
   if (known && !shut) log(`cleanup could not show PR ${known} closed; close it by hand`)
   record('cleanup', known && !shut ? { ...(cleaned || {}), ok: false, evidence: `PR ${known} is not shown closed (its read: ${after ? lower(after.state) || 'no state' : 'not found or not the canary branch'}); close it by hand. ${cleaned?.evidence || ''}` } : cleaned)
 } catch (e) {
-  if (pr || session) log(`cleanup threw;${pr ? ` close PR ${pr}` : ''}${pr && session ? ' and' : ''}${session ? ` archive session ${session}` : ''} by hand`)
+  if (pr || sessions.length) log(`cleanup threw;${pr ? ` close PR ${pr}` : ''}${pr && sessions.length ? ' and' : ''}${sessions.length ? ` archive sessions ${sessions.join(', ')}` : ''} by hand`)
   record('cleanup', { ok: false, evidence: `the cleanup stage threw: ${String((e && e.message) || e)}${pr ? `; PR ${pr} is not shown closed, close it by hand` : ''}` })
 }
 

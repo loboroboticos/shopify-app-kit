@@ -11,12 +11,12 @@ The canary fails only for something that happened and leaves nothing to tidy. Ev
 preflight, draft-pr, required-checks, pr-check) returns a `timedOut` field, which the script believes only when the
 stage's own timestamps show its window passed (the start not before the previous stage's end, the span under twice the
 window); otherwise it asks again, at most twice, and logs the re-asks used. When they run out the script writes the
-evidence itself, with its measured seconds, the asks made and the window. Only a believed timeout adds no capability.
+evidence itself, with its measured seconds, the asks made and the window. Only a timeout the script itself believed adds no capability.
 The canary works on one standing branch, `claude/canary` (the default branch is merged into it, never force-pushed or
 rebased); `args.run` marks the PR title only. The draft-pr stage fails, and cleanup closes the PR, when the PR shows
 any changed file, and it also covers an open PR already there and a merge conflict; marking a PR ready now also needs
 its head to be the reviewed sha and no changed file. Cleanup closes any open PR whose head is `claude/canary` in this
-repository and says "closed by cleanup"; it archives the child and deletes no branch. Every return carries `tail`;
+repository; it archives every child session any ask created and deletes no branch. Every return carries `tail`;
 preflight says "(output not kept)" when it cannot keep a file.
 https://github.com/loboroboticos/shopify-app-kit/issues/234
 

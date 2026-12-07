@@ -635,7 +635,7 @@ describe('canary under a stub runtime', () => {
     for (const l of ['session', 'required-checks', 'pr-check']) assert.match(prompt(l), /background loop that has a limit/, `${l} says how to wait`);
     assert.match(prompt('cleanup'), /pulls\/41 -f state=closed/);
     assert.doesNotMatch(prompt('cleanup'), /DELETE|delete|maintainer|git\/refs/, 'cleanup never deletes a branch or asks the maintainer to');
-    assert.match(prompt('cleanup'), /archive session session_x/);
+    assert.match(prompt('cleanup'), /archive these sessions: session_x\./);
   });
 
   test('a failed stage stops the run, prints the capability to add, and cleanup still runs', async () => {
@@ -760,12 +760,12 @@ describe('canary under a stub runtime', () => {
     for (const change of [{ headSha: 'e'.repeat(40) }, { changedFiles: 2 }, { changedFiles: undefined }]) {
       const { out, calls } = await go({ outs: { 'pr-state:pr-check': { ...prRead('x'), ...change } } });
       assert.ok(!calls.some((c) => c.opts.label === 'pr-check' || /ready_for_review/.test(c.prompt)), JSON.stringify(change));
-      assert.match(out.stages[6].evidence, /not marked ready: .*(head changed|changed files)/);
+      assert.match(out.stages[6].evidence, /not marked ready: .*(head changed|\d+ changed files|an unknown number of changed files)/);
     }
   });
   test('a PR on the canary branch that is not what the child named is closed by cleanup, and says so', async () => {
     const a = await go({ outs: { 'pr-state:draft-pr': { ...prRead('x'), draft: false } } });
-    assert.match(a.out.stages[3].evidence, /^PR 41 is on claude\/canary but is not a draft; closed by cleanup$/);
+    assert.match(a.out.stages[3].evidence, /^PR 41 is on claude\/canary but is not a draft; cleanup closes it if it is still open$/);
     assert.doesNotMatch(a.out.stages[3].evidence, /left untouched|not claude\/canary/);
     assert.match(a.prompt('cleanup'), /Close pull request 41[\s\S]*"closed by cleanup"/);
     const fork = await go({ outs: { 'pr-state:draft-pr': { ...prRead('x'), headRepo: 'someone/widget-app' }, 'pr-state:cleanup': { found: false } } });
@@ -777,6 +777,27 @@ describe('canary under a stub runtime', () => {
     assert.match(a.prompt('draft-pr'), /merge conflicts[^.]*git merge --abort, push nothing and report ok=false/);
     assert.match(a.prompt('draft-pr'), /-m "kit canary 20261206"/);
     assert.match(a.prompt('draft-pr'), /titled "kit canary 20261206 r2"/);
+  });
+  test('every session any ask created is archived by cleanup, and a stage that never started one archives none', async () => {
+    const ids = ['session_a', 'session_b', 'session_c'];
+    const a = await go({ outs: { session: (n) => (n < 3 ? { ...late(5000 + 100 * n, 61), sessionId: ids[n - 1] } : { ...pass('session'), sessionId: ids[2] }) } });
+    assert.deepEqual([at(a, 'session'), a.out.ok], [3, true]);
+    assert.match(a.prompt('cleanup'), /archive these sessions: session_a, session_b, session_c\./);
+    const thrown = await go({ outs: { session: (n) => { if (n === 2) throw new Error('boom'); return { ...late(5000, 61), sessionId: 'session_a' }; } } });
+    assert.match(thrown.prompt('cleanup'), /archive these sessions: session_a\./);
+    assert.match((await go({ outs: { session: { ok: true, endedAt: 1, evidence: 'created' } } })).prompt('cleanup'), /nothing to archive/);
+  });
+  test('only a timeout the script believed skips add: no window, or ok not literally false, is a plain failure', async () => {
+    const review = await go({ outs: { review: { ok: false, timedOut: true, startedAt: 5000, endedAt: 9000, evidence: 'posted nothing' } } });
+    assert.deepEqual(Object.keys(review.out.add), ['github-push']);
+    const cleanup = await go({ outs: { cleanup: { ok: false, timedOut: true, endedAt: 9999, evidence: 'x' } } });
+    assert.equal(cleanup.out.stages.at(-1).ok, false);
+    const noOk = await go({ outs: { 'required-checks': { timedOut: true, startedAt: 5000, endedAt: 9000, evidence: 'x' } } });
+    assert.deepEqual([at(noOk, 'required-checks'), Object.keys(noOk.out.add)], [1, ['default-branch-green']]);
+    const truthy = await go({ outs: { preflight: { ok: false, timedOut: 'yes', startedAt: 5000, endedAt: 9000, evidence: 'x' } } });
+    assert.deepEqual([at(truthy, 'preflight'), Object.keys(truthy.out.add)], [1, ['kit-preflight']]);
+    const believed = await go({ outs: { 'draft-pr': late(5000, 1000) } });
+    assert.deepEqual([believed.out.stages[3].evidence, believed.out.add], ['no reply in 15 minutes (1000s measured)', null], 'a believed timeout still adds nothing through draft-pr');
   });
   test('the canary PR shows any changed file: the draft-pr stage fails and the PR is closed', async () => {
     for (const changedFiles of [1, 3, undefined, '0']) {
@@ -790,7 +811,7 @@ describe('canary under a stub runtime', () => {
   });
   test('cleanup closes the PR and archives the child, and never deletes a branch', async () => {
     const a = await go();
-    assert.match(a.prompt('cleanup'), /1\. Close pull request 41[\s\S]*2\. Load archive_session[\s\S]*archive session session_x/);
+    assert.match(a.prompt('cleanup'), /1\. Close pull request 41[\s\S]*2\. Load archive_session[\s\S]*archive these sessions: session_x\./);
     assert.doesNotMatch(scripts.canary, /-X DELETE|git\/refs|for the maintainer to delete/);
   });
 
@@ -844,7 +865,7 @@ describe('canary under a stub runtime', () => {
   test('a throw in cleanup itself is reported with the PR to close', async () => {
     const { out, logs } = await go({ outs: { 'pr-state:cleanup': new Error('boom') } });
     assert.deepEqual([out.stages.at(-1).ok, out.stages.at(-1).evidence], [false, 'the cleanup stage threw: boom; PR <n> is not shown closed, close it by hand']);
-    assert.ok(logs.includes('cleanup threw; close PR 41 and archive session session_x by hand'));
+    assert.ok(logs.includes('cleanup threw; close PR 41 and archive sessions session_x by hand'));
   });
   test('a throw reading the issue stops before any session starts', async () => {
     const { out, labels } = await go({ outs: { issue: new Error('HTTP 502') } });
